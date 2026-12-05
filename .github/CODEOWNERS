@@ -38,15 +38,31 @@
 /app/api/keys/ @max-miller1204
 /app/api/stt/token/ @max-miller1204
 /components/settings/keys-section.tsx @max-miller1204
-/electron/*chatgpt* @max-miller1204
-/electron/*subscription* @max-miller1204
-/src/server/web-subscription* @max-miller1204
+/electron/chatgpt.cjs @max-miller1204
+/electron/chatgpt-ipc.cjs @max-miller1204
+/electron/remote-chatgpt.cjs @max-miller1204
+/electron/remote-chatgpt-ipc.cjs @max-miller1204
+/electron/subscriptions.cjs @max-miller1204
+/electron/subscription-store.cjs @max-miller1204
+/electron/subscription-ipc.cjs @max-miller1204
+/electron/web-subscription-browser.cjs @max-miller1204
+/src/server/web-subscriptions.ts @max-miller1204
+/src/server/web-subscription-http.ts @max-miller1204
 /electron-builder.yml @max-miller1204
 /build/entitlements.mac.plist @max-miller1204
 
 # Update feed and updater
 /selfhost/ @max-miller1204
-/electron/*update* @max-miller1204
+/electron/nightly-updater.cjs @max-miller1204
+/electron/update-machine.cjs @max-miller1204
+/electron/update-actions.cjs @max-miller1204
+/electron/update-everything.cjs @max-miller1204
+/electron/update-everything-ipc.cjs @max-miller1204
+/electron/update-everything-dialog.cjs @max-miller1204
+/electron/update-everything-dialog-preload.cjs @max-miller1204
+/electron/update-everything-dialog.html @max-miller1204
+/electron/update-everything-dialog.js @max-miller1204
+/electron/update-everything-dialog.css @max-miller1204
 /src/server/self-update.ts @max-miller1204
 /src/server/update-records.ts @max-miller1204
 /app/api/updates/ @max-miller1204

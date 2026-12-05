@@ -51,7 +51,7 @@ Whatever its paths, a diff is Held when it:
 - bumps the major version of `electron`, `electron-builder` or `electron-updater`, which sign, notarize and update the desktop app;
 - changes the shape of anything written to the data folder, or how an older record is read back;
 - deletes or weakens a test or check that guards a Held path or an invariant in `docs/invariants.md`;
-- adds a file that belongs to a Held category below but matches no Held path. That PR also adds a Held path for it, here and in `.github/CODEOWNERS`.
+- renames, moves or splits a Held file, or adds a file that belongs to a Held category below but matches no Held path. That PR updates the Held paths in the same PR, here and in `.github/CODEOWNERS`.
 
 ## Held paths
 
@@ -94,9 +94,16 @@ The self-host auth store, shared by the server and `lh`, is `selfhost/src/auth-s
 - `/app/api/keys/`: the API that reads, writes and deletes provider keys.
 - `/app/api/stt/token/`: mints short-lived dictation tokens from the stored Deepgram key.
 - `/components/settings/keys-section.tsx`: the API keys page.
-- `/electron/*chatgpt*`: ChatGPT sign-in (OAuth) for the desktop and remote windows, and its IPC.
-- `/electron/*subscription*`: subscription sign-in and credential storage (GitHub Copilot, Grok), and its IPC.
-- `/src/server/web-subscription*`: the web server's owner of subscription credential files, and its routes.
+- `/electron/chatgpt.cjs`: ChatGPT sign-in (OAuth) in the desktop main process.
+- `/electron/chatgpt-ipc.cjs`: the ChatGPT sign-in channel to the local server.
+- `/electron/remote-chatgpt.cjs`: ChatGPT sign-in for a remote server's window.
+- `/electron/remote-chatgpt-ipc.cjs`: the remote window's ChatGPT sign-in channel.
+- `/electron/subscriptions.cjs`: subscription sign-in (GitHub Copilot, Grok).
+- `/electron/subscription-store.cjs`: stores and validates subscription credentials.
+- `/electron/subscription-ipc.cjs`: the subscription channel to the local server.
+- `/electron/web-subscription-browser.cjs`: opens a provider's sign-in page outside the renderer.
+- `/src/server/web-subscriptions.ts`: the web server's owner of subscription credential files.
+- `/src/server/web-subscription-http.ts`: the routes that drive subscription sign-in on the web server.
 - `/electron-builder.yml`: macOS code signing, hardened runtime, notarization and the desktop update publish settings.
 - `/build/entitlements.mac.plist`: the entitlements the signed macOS app runs with.
 
@@ -105,7 +112,16 @@ The auth key file adapter is `src/store/auth.ts`, under `/src/store/`. Feed sign
 ### Update feed and updater
 
 - `/selfhost/`: the `lh` launcher and `install.sh`: install, update, rollback and previews, signed feed verification (`feed-signature.ts`, `trusted-keys.ts`), and the scripts that build, sign and check the feed.
-- `/electron/*update*`: the desktop nightly updater and Update Everything.
+- `/electron/nightly-updater.cjs`: the desktop nightly updater: the feed it reads and what it installs.
+- `/electron/update-machine.cjs`: the desktop app's update state, one reducer step per updater event.
+- `/electron/update-actions.cjs`: the updater actions behind Update Everything and Check for Updates.
+- `/electron/update-everything.cjs`: Update Everything: from the desktop app, brings a self-hosted server and the app up to date.
+- `/electron/update-everything-ipc.cjs`: Update Everything's channel from a remote server's window, answered only for that window's main frame.
+- `/electron/update-everything-dialog.cjs`: the Update Everything window.
+- `/electron/update-everything-dialog-preload.cjs`: the Update Everything window's bridge.
+- `/electron/update-everything-dialog.html`: the Update Everything window's page.
+- `/electron/update-everything-dialog.js`: the Update Everything window's script.
+- `/electron/update-everything-dialog.css`: the Update Everything window's styles, held with the rest of that window.
 - `/src/server/self-update.ts`: the in-app updater.
 - `/src/server/update-records.ts`: the per-server update records in the data folder.
 - `/app/api/updates/`: the update check, download and install routes.
