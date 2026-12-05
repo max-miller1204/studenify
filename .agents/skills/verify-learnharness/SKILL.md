@@ -121,8 +121,8 @@ the scenario fell through to its fallback.
 
 **What e2e does not drive.** The web target reaches the web UI and the HTTP API
 only. Not driven: the Electron desktop window and the self-hosted `lh`
-launcher (`selfhost/`) with its update and rollback flow
-([#447](https://github.com/max-miller1204/learnharness-nightly/issues/447)).
+launcher (`selfhost/`) with its update and rollback flow, which have no
+scripted drive beyond their unit tests.
 For those, run their own tests (`node --test selfhost/tests/*.test.ts`) and say
 in the handover that the surface was not driven.
 

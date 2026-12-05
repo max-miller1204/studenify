@@ -27,7 +27,7 @@ export async function dockAcceptsAnswers(browser: Browser) {
  * Picks the option named `label` and presses Submit answer.
  *
  * While the turn that asked is still settling, the app drops a submit with no sign on screen,
- * even though the button is enabled (https://github.com/max-miller1204/learnharness-nightly/issues/449).
+ * even though the button is enabled.
  * Until that is fixed, press it again, as a learner would, until the dock goes. A dropped press
  * sends nothing, so repeating cannot send a second answer unless the app does: the tests count
  * the tool results stored for the question (`probeResults`, read once the turn has
