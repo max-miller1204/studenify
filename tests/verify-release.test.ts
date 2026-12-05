@@ -1,6 +1,7 @@
 /**
- * The final release gate (scripts/verify-release.ts) — pure-function tests
- * plus CLI end-to-end runs, all offline against fixtures. The expected asset
+ * The desktop asset and feed rules (scripts/verify-release.ts), which
+ * scripts/verify-nightly.ts builds on: pure-function tests plus runs of its
+ * select/verify commands, all offline against fixtures. The expected asset
  * names asserted here are the ones verified against the INSTALLED
  * app-builder-lib 26.15.3 (see the script header for the derivation):
  * 11 assets — 4 installers (dmg / NSIS exe / AppImage / deb), the mac
@@ -330,7 +331,7 @@ describe("release gate — CLI (offline, repo config)", () => {
 		return { root, release };
 	}
 
-	it("select emits machine JSON for the workflow's download step", () => {
+	it("select emits machine JSON that locates the draft and its asset ids", () => {
 		const { root, release } = workspace();
 		try {
 			const result = run(["select", path.join(root, "releases.json"), "--tag", TAG]);
