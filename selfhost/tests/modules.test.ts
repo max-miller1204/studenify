@@ -44,7 +44,7 @@ describe("versions and feed", () => {
 		// even on the same day, must sort above any of them or installs never update.
 		const { version } = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 		const first = `${version}-nightly.20261205.1`;
-		// A known shipped one, and the highest any 0.7.0 nightly can be.
+		// A known shipped one, and a far-future one.
 		for (const shipped of ["0.7.0-nightly.20261205.182", "0.7.0-nightly.99991231.99999"]) {
 			assert.ok(compareVersions(first, shipped) > 0, `${first} must sort above ${shipped}`);
 			assert.equal(isNewerVersion(first, shipped), true, shipped);

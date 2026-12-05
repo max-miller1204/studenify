@@ -13,9 +13,9 @@ const OLD = "learnharness" + "-nightly";
 const old = (pattern) => new RegExp(pattern.replaceAll("OLD", OLD), "g");
 /** The desktop app's product name, in its own case (also spelled in parts). */
 const PRODUCT = "Learn" + "Harness-Nightly";
-/** The installers' file names, `<PRODUCT>-<version>...`, and the prefix constant `"<PRODUCT>"`. A repo
- *  path segment (`.../<PRODUCT>/...`) is not followed by `-` or `"`, so it is never covered. */
-const installerName = () => new RegExp(String.raw`(?<![\w-])${PRODUCT}(?=[-"])`, "g");
+/** The installers' file names, `<PRODUCT>-<version>...`. A repo name, as a path segment or a quoted
+ *  repo root (`.../<PRODUCT>/...`, `"owner/<PRODUCT>"`), is never followed by `-`, so it is never covered. */
+const installerName = () => new RegExp(String.raw`(?<![\w-])${PRODUCT}(?=-)`, "g");
 const installerNameReason = "The desktop installers' file names (electron-builder's artifactName), from the app's product name, kept until the rebrand spec.";
 
 /**
@@ -52,6 +52,11 @@ const ALLOWLIST = [
 	},
 	{ path: "electron-builder.yml", pattern: installerName(), reason: installerNameReason },
 	{ path: "scripts/verify-release.ts", pattern: installerName(), reason: `${installerNameReason} The release gate checks them.` },
+	{
+		path: "scripts/verify-release.ts",
+		pattern: new RegExp(String.raw`^const ARTIFACT_PREFIX = "${PRODUCT}";$`, "g"),
+		reason: "The release gate's installer name prefix, the bare product name those file names start with.",
+	},
 	{ path: "tests/verify-release.test.ts", pattern: installerName(), reason: "Fixture asset names for the release gate's tests." },
 	{ path: "tests/nightly-updater.test.ts", pattern: installerName(), reason: "Fixture installer names for the desktop updater's tests." },
 	{
@@ -130,11 +135,16 @@ test("an old-repo link fails in any case, even on a line or in a file the allowl
 		{ file: "selfhost/tests/preview.test.ts", text: `"${OLD}-bot[bot]" ${url}\n` },
 		{ file: "docs/self-hosting.md", text: `curl -fsSL https://github.com/max-miller1204/${OLD}/releases/download/nightly/install.sh\n` },
 		{ file: "README.md", text: `https://github.com/max-miller1204/${OLD.toUpperCase()}/issues/3\n` },
+		{ file: "tests/nightly-updater.test.ts", text: `\`\${root}v1/${PRODUCT}-1.exe\`\n	repo: "https://github.com/max-miller1204/${PRODUCT}",\n` },
+		{ file: "scripts/verify-release.ts", text: `const ARTIFACT_PREFIX = "${PRODUCT}";\nconst REPO = "max-miller1204/${PRODUCT}";\nconst NAME = "${PRODUCT}";\n *     dmg    ${PRODUCT}-<v>-arm64.dmg\n` },
 		{ file: "docs/specs/x.md", text: `${url}\n` },
 	];
-	const allowlist = ALLOWLIST.filter((entry) => ["electron-builder.yml", "selfhost/tests/preview.test.ts", "docs/specs/"].includes(entry.path ?? entry.prefix));
+	const allowlist = ALLOWLIST.filter((entry) => ["electron-builder.yml", "selfhost/tests/preview.test.ts", "tests/nightly-updater.test.ts", "scripts/verify-release.ts", "docs/specs/"].includes(entry.path ?? entry.prefix));
 	const { hits, stale } = scan(files, allowlist);
-	assert.deepEqual(hits.map((hit) => hit.split(": ")[0]), ["electron-builder.yml:3", "electron-builder.yml:4", "selfhost/tests/preview.test.ts:1", "docs/self-hosting.md:1", "README.md:1"]);
+	assert.deepEqual(hits.map((hit) => hit.split(": ")[0]), [
+		"electron-builder.yml:3", "electron-builder.yml:4", "selfhost/tests/preview.test.ts:1", "docs/self-hosting.md:1", "README.md:1",
+		"tests/nightly-updater.test.ts:2", "scripts/verify-release.ts:2", "scripts/verify-release.ts:3",
+	]);
 	assert.deepEqual(stale, []);
 });
 
