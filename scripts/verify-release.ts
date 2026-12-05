@@ -220,7 +220,7 @@ export function parseReleases(entries: unknown[]): { ok: true; releases: Release
 }
 
 // ---------------------------------------------------------------------------
-// Draft selection (replicates the draft job's + builder's matching, fail-closed)
+// Draft selection (replicates electron-builder's matching, fail-closed)
 // ---------------------------------------------------------------------------
 
 export function selectDraft(releases: ReleaseRecord[], tag: string, version: string): DraftSelection {
@@ -229,7 +229,7 @@ export function selectDraft(releases: ReleaseRecord[], tag: string, version: str
 		return {
 			ok: false,
 			errors: [
-				`no release matches "${tag}" or "${version}" — the draft job should have prepared exactly one draft; refusing to pass`,
+				`no release matches "${tag}" or "${version}": expected exactly one draft for this version; refusing to pass`,
 			],
 		};
 	}
