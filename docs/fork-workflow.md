@@ -188,6 +188,11 @@ A reusable workflow sees only the secrets its caller passes, even in a job that 
 | `lastReviewedCommit` | The full 40-character SHA of the commit that tag points to |
 | `$comment` | A pointer to this section |
 
-Every upstream release whose version is above `lastReviewedRelease` is still to be reviewed. Releases are reviewed oldest first. Reviewing one means filing one issue labeled `upstream` for each change in it worth taking; the PR that records the review sets `lastReviewedRelease` and `lastReviewedCommit` to that release and nothing else. When the tag of `lastReviewedRelease` no longer points to `lastReviewedCommit`, upstream moved the tag: stop and ask the owner instead of guessing.
+Every upstream release whose version is above the recorded one is still to be reviewed, oldest first. A review:
+
+1. **Reads the record.** It is `upstream.json` on `main`, unless an open PR changes `upstream.json`: that PR is the record in flight, so its value counts, and a review updates that PR instead of opening a second one.
+2. **Checks the tag.** Upstream tags are annotated, so look up the commit a tag points to with `git ls-remote https://github.com/amosblomqvist/learnharness.git 'refs/tags/vX.Y.Z^{}'` (without `^{}` it names the tag object, not the commit). When the recorded tag no longer points to `lastReviewedCommit`, upstream moved it: stop and ask the owner.
+3. **Files issues once.** One issue labeled `upstream` per change worth taking, its body starting with the hidden marker `<!-- upstream-change: amosblomqvist/learnharness vX.Y.Z <change> -->`, where `<change>` is the upstream PR (`#123`), or the commit SHA for a change with no PR. Before filing, it reads the bodies of all issues labeled `upstream`, open and closed, and files nothing for a `<change>` that a marker already names, in any release.
+4. **Records the review** in that one PR, which sets `lastReviewedRelease` to the release's tag and `lastReviewedCommit` to the commit that tag points to (looked up as in step 2), and changes nothing else.
 
 `.github/scripts/upstream-json.test.cjs` (in `Lint`) checks the file's shape.
