@@ -18,6 +18,9 @@ function slugify(title: string): string {
 	const slug = title
 		.toLowerCase()
 		.normalize("NFKD")
+		// NFKD splits "é" into "e" plus a combining accent; drop the accent so
+		// "Résumé" slugs to "resume", not "re-sume".
+		.replace(/\p{M}+/gu, "")
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "");
 	return slug.length > 0 ? slug : "session";

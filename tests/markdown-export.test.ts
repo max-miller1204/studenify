@@ -59,6 +59,14 @@ describe("GET /api/chats/:id/markdown", () => {
 		assert.ok(!body.includes("m1"), "anchorless — no message-id provenance in the user-facing export");
 	});
 
+	it("accented letters keep their base letter, not a dash", async () => {
+		const chat = createChat("Résumé of Gödel’s Théorème");
+		saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);
+		const res = await GET(new Request("http://x/api"), { params: Promise.resolve({ id: chat.id }) });
+		assert.equal(res.status, 200);
+		assert.ok((res.headers.get("content-disposition") ?? "").includes('filename="resume-of-godel-s-theoreme.md"'));
+	});
+
 	it("an unsalvageable title falls back to 'session'", async () => {
 		const chat = createChat("日本語"); // no ascii alphanumerics survive the slug
 		saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);
