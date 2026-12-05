@@ -43,7 +43,7 @@ describe("CitationCommentEditor", () => {
 		const document = documentFor(<CitationCommentEditor initial={undefined} onDraftChange={() => {}} onSave={() => {}} onCancel={() => {}} />);
 		const area = document.querySelector("textarea")!;
 		assert.equal(area.getAttribute("aria-label"), "Comment on selected text");
-		assert.equal(area.getAttribute("placeholder"), "Add an optional comment...");
+		assert.equal(area.getAttribute("placeholder"), "Add an optional comment…");
 		assert.deepEqual([...document.querySelectorAll("button")].map((b) => b.textContent), ["Cancel", "Save"]);
 	});
 	it("blocks saving an over-length comment and says why", () => {
