@@ -1,3 +1,76 @@
-# The owner is the code owner of every file, so a `main` ruleset that requires
-# code owner review requires the owner's approval.
-* @max-miller1204
+# The Held paths of the merge gate (.agents/merge-gate.md), each owned by the
+# owner. The `main` ruleset requires code owner review, so GitHub blocks a PR
+# that touches any path below until the owner approves it, and lets every
+# other PR merge after `Check`. These patterns and the gate's Held paths must
+# match exactly (.github/scripts/merge-gate.test.cjs). Every line names the
+# same owner, so their order never changes who owns a file.
+
+# Auth, pairing and sessions
+/proxy.ts @max-miller1204
+/src/server/auth.ts @max-miller1204
+/src/server/auth-routes.ts @max-miller1204
+/src/server/startup-pairing.ts @max-miller1204
+/src/server/desktop-access.ts @max-miller1204
+/app/api/auth/ @max-miller1204
+/app/oauth/ @max-miller1204
+/app/pair/ @max-miller1204
+/app/.well-known/ @max-miller1204
+/components/pair-screen.tsx @max-miller1204
+/lib/browser-pair-handoff.ts @max-miller1204
+/scripts/pair.ts @max-miller1204
+/src/client-protocol/ @max-miller1204
+/electron/desktop-api.cjs @max-miller1204
+/electron/remote-server.cjs @max-miller1204
+/electron/remote-window.cjs @max-miller1204
+/electron/server-list-store.cjs @max-miller1204
+/electron/server-list.cjs @max-miller1204
+
+# Keys and signing
+/src/server/keys.ts @max-miller1204
+/src/core/auth-keys.ts @max-miller1204
+/src/core/auth-env.ts @max-miller1204
+/src/core/custom-provider-auth.ts @max-miller1204
+/src/server/custom-provider-auth.ts @max-miller1204
+/app/api/keys/ @max-miller1204
+/app/api/stt/token/ @max-miller1204
+/components/settings/keys-section.tsx @max-miller1204
+/electron/*chatgpt* @max-miller1204
+/electron/*subscription* @max-miller1204
+/src/server/web-subscription* @max-miller1204
+/electron-builder.yml @max-miller1204
+/build/entitlements.mac.plist @max-miller1204
+
+# Update feed and updater
+/selfhost/ @max-miller1204
+/electron/*update* @max-miller1204
+/src/server/self-update.ts @max-miller1204
+/src/server/update-records.ts @max-miller1204
+/app/api/updates/ @max-miller1204
+
+# Release and nightly workflows
+/scripts/verify-nightly.ts @max-miller1204
+/scripts/verify-release.ts @max-miller1204
+/scripts/generate-release-notes.ts @max-miller1204
+
+# Permissions and secrets handling
+/src/agent/tools/fs-shared.ts @max-miller1204
+/src/agent/tools/file-access.ts @max-miller1204
+/src/server/file-access.ts @max-miller1204
+/src/core/file-access.ts @max-miller1204
+
+# Migrations and schema
+/src/store/ @max-miller1204
+/src/core/contracts/chat.ts @max-miller1204
+/src/core/contracts/graph.ts @max-miller1204
+/src/core/settings.ts @max-miller1204
+/config.ts @max-miller1204
+/plugins/flashcards/src/store.cjs @max-miller1204
+
+# LICENSE and legal text
+**/*LICENSE* @max-miller1204
+**/THIRD-PARTY.md @max-miller1204
+**/licenses/ @max-miller1204
+
+# .github/ and the gate
+/.github/ @max-miller1204
+/.agents/merge-gate.md @max-miller1204
