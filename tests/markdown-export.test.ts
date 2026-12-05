@@ -60,11 +60,17 @@ describe("GET /api/chats/:id/markdown", () => {
 	});
 
 	it("accented letters keep their base letter, not a dash", async () => {
-		const chat = createChat("Résumé of Gödel’s Théorème");
-		saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);
-		const res = await GET(new Request("http://x/api"), { params: Promise.resolve({ id: chat.id }) });
-		assert.equal(res.status, 200);
-		assert.ok((res.headers.get("content-disposition") ?? "").includes('filename="resume-of-godel-s-theoreme.md"'));
+		for (const [title, file] of [
+			["Résumé of Gödel’s Théorème", "resume-of-godel-s-theoreme.md"],
+			["İstanbul", "istanbul.md"],
+			["Exercise 1️⃣2", "exercise-1-2.md"], // a keycap's marks still separate numbers
+		]) {
+			const chat = createChat(title);
+			saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);
+			const res = await GET(new Request("http://x/api"), { params: Promise.resolve({ id: chat.id }) });
+			assert.equal(res.status, 200);
+			assert.equal(res.headers.get("content-disposition"), `attachment; filename="${file}"`, title);
+		}
 	});
 
 	it("an unsalvageable title falls back to 'session'", async () => {

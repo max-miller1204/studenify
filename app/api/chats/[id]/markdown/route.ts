@@ -18,9 +18,10 @@ function slugify(title: string): string {
 	const slug = title
 		.toLowerCase()
 		.normalize("NFKD")
-		// NFKD splits "é" into "e" plus a combining accent; drop the accent so
-		// "Résumé" slugs to "resume", not "re-sume".
-		.replace(/\p{M}+/gu, "")
+		// NFKD splits "é" into "e" plus a combining accent; drop an accent on a
+		// letter so "Résumé" slugs to "resume", not "re-sume". Marks on anything
+		// else (a keycap's on a digit) still separate words below.
+		.replace(/(\p{L})\p{Mn}+/gu, "$1")
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "");
 	return slug.length > 0 ? slug : "session";
