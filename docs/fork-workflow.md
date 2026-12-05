@@ -176,3 +176,18 @@ A reusable workflow sees only the secrets its caller passes, even in a job that 
 | `.github/actions/fork-bot-token/` | Mints the fork bot App token for workflows that push, open PRs or mirror issues |
 | `.github/CODEOWNERS` | Makes the owner the code owner of every file, so a `main` ruleset that requires code owner review requires the owner's approval |
 | [`fork-roadmap.md`](fork-roadmap.md) | Work considered and deliberately deferred |
+
+## Upstream releases
+
+`upstream.json` at the repository root records the last upstream release reviewed for ports, so no release is read twice or skipped:
+
+| Field | Value |
+|---|---|
+| `repository` | The upstream repository as `owner/name`: `amosblomqvist/learnharness` |
+| `lastReviewedRelease` | That release's tag, `vX.Y.Z`. Only stable `vX.Y.Z` tags count as releases; prerelease tags such as `v0.3.5-preview.1` are skipped |
+| `lastReviewedCommit` | The full 40-character SHA of the commit that tag points to |
+| `$comment` | A pointer to this section |
+
+Every upstream release whose version is above `lastReviewedRelease` is still to be reviewed. Releases are reviewed oldest first. Reviewing one means filing one issue labeled `upstream` for each change in it worth taking; the PR that records the review sets `lastReviewedRelease` and `lastReviewedCommit` to that release and nothing else. When the tag of `lastReviewedRelease` no longer points to `lastReviewedCommit`, upstream moved the tag: stop and ask the owner instead of guessing.
+
+`.github/scripts/upstream-json.test.cjs` (in `Lint`) checks the file's shape.
