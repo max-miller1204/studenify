@@ -8,8 +8,8 @@ import { createPairingLink } from "../../selfhost/src/auth-store.ts";
 import { instance } from "./support/instance.ts";
 import { type Frame, parse, StreamBag, streamStatus } from "./support/sse.ts";
 
-// The client protocol (docs/specs/client-protocol.md) as a native client such
-// as the phone app uses it: raw HTTP against the instance, no browser.
+// The client protocol (docs/specs/client-protocol.md) as a native client
+// uses it: raw HTTP against the instance, no browser.
 const SERVER_INFO = "/.well-known/learnharness/server";
 const PROTOCOL = "x-learnharness-protocol";
 const FORM = { "content-type": "application/x-www-form-urlencoded" };

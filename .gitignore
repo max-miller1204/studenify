@@ -47,3 +47,6 @@ xai-credentials.json*
 .e2e/videos/
 .e2e/proof/
 .e2e/bugbash/
+
+# Tool state (for example gh's device id) written here when a tool runs without HOME.
+.local/
