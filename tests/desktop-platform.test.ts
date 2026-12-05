@@ -314,7 +314,7 @@ describe("workflow action versions", () => {
 	const yaml = require("js-yaml") as { load(source: string): Workflow };
 
 	// CI installs through its own composite action, which caches node_modules
-	// instead of the npm store (docs/specs/ci-foundation.md); releases stay cold.
+	// instead of the npm store (docs/specs/ci-foundation.md); nightlies stay cold.
 	const sources: Record<string, { path: string; expected: string[]; npmCache: boolean }> = {
 		"ci.yml": {
 			path: "../.github/workflows/ci.yml",
@@ -326,9 +326,9 @@ describe("workflow action versions", () => {
 			expected: ["actions/setup-node@v7", "actions/cache/restore@v6", "actions/cache/save@v6", "actions/cache@v6"],
 			npmCache: false,
 		},
-		"release.yml": {
-			path: "../.github/workflows/release.yml",
-			expected: ["actions/checkout@v7", "actions/setup-node@v7", "actions/github-script@v9", "actions/upload-artifact@v7", "maxim-lobanov/setup-xcode@v1"],
+		"nightly-desktop.yml": {
+			path: "../.github/workflows/nightly-desktop.yml",
+			expected: ["actions/checkout@v7", "actions/setup-node@v7", "actions/upload-artifact@v7", "maxim-lobanov/setup-xcode@v1"],
 			npmCache: true,
 		},
 	};
@@ -337,21 +337,14 @@ describe("workflow action versions", () => {
 			const parsed = yaml.load(readFileSync(new URL(source, import.meta.url), "utf8")) as Workflow & { runs?: { steps: Step[] } };
 			const jobs = parsed.runs ? [["composite", parsed.runs] as const] : Object.entries(parsed.jobs);
 			const observed = new Set<string>();
-			for (const [id, { steps }] of jobs) {
+			for (const [, { steps }] of jobs) {
 				for (const step of steps) {
 					if (!step.uses) continue;
 					assert.ok(expected.includes(step.uses), `unexpected Action reference: ${step.uses}`);
 					observed.add(step.uses);
 					if (step.uses === "actions/setup-node@v7") {
-						// The phone app's job builds it on Node 22, as EAS does.
-						if (filename === "ci.yml" && id === "mobile") {
-							assert.equal(step.with?.["node-version"], "22");
-							assert.equal(step.with?.cache, "npm");
-							assert.equal(step.with?.["cache-dependency-path"], "apps/mobile/package-lock.json");
-						} else {
-							assert.equal(step.with?.["node-version"], "26");
-							assert.equal(step.with?.cache, npmCache ? "npm" : undefined);
-						}
+						assert.equal(step.with?.["node-version"], "26");
+						assert.equal(step.with?.cache, npmCache ? "npm" : undefined);
 					}
 					if (step.uses === "actions/upload-artifact@v7") {
 						assert.equal(step.with?.archive ?? true, true, "multi-file installers remain zipped artifacts");
@@ -363,120 +356,42 @@ describe("workflow action versions", () => {
 	}
 });
 
-describe("desktop release workflow", () => {
-	type Step = {
-		if?: string; run?: string; uses?: string; env?: Record<string, string>;
-		with?: { script?: string; "xcode-version"?: string };
-	};
-	type Workflow = {
-		concurrency: { group: string; "cancel-in-progress": boolean };
-		jobs: Record<string, {
-			if?: string; needs?: string | string[]; steps: Step[]; "runs-on"?: string;
-			strategy?: { matrix: { include: { os: string; platform: string; builder_args?: string }[] } };
-		}>;
-	};
-	const yaml = require("js-yaml") as { load(source: string): Workflow };
-	const workflow = yaml.load(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"));
-	const draft = workflow.jobs.draft;
-	const packaging = workflow.jobs.package;
-	assert.ok(draft && packaging);
-	const prepare = draft.steps[0];
-	assert.ok(prepare?.with);
-	const script = prepare.with.script;
-	assert.ok(script);
-	type Release = { id: number; tag_name: string; draft: boolean };
+describe("nightly desktop workflow", () => {
+	type Step = { if?: string; run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> };
+	type Job = { steps: Step[]; "runs-on"?: string; strategy?: { matrix: { include: { os: string; platform: string; builder_args?: string }[] } } };
+	const yaml = require("js-yaml") as { load(source: string): { jobs: Record<string, Job> } };
+	const workflow = yaml.load(readFileSync(new URL("../.github/workflows/nightly-desktop.yml", import.meta.url), "utf8"));
+	const ci = yaml.load(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+	const macJobs = ["package-mac", "package-mac-signed"];
 
-	/** Execute the REAL action script with an in-memory GitHub API. */
-	async function prepareDraft(releases: Release[]) {
-		const created: Record<string, unknown>[] = [];
-		const listReleases = () => {};
-		await runInNewContext(`(async () => { ${script} })()`, {
-			context: { repo: { owner: "test-owner", repo: "test-repo" }, ref: "refs/tags/v0.3.0" },
-			core: { info() {} },
-			github: {
-				paginate: async (method: unknown, options: unknown) => {
-					assert.equal(method, listReleases);
-					assert.deepEqual(JSON.parse(JSON.stringify(options)), {
-						owner: "test-owner", repo: "test-repo", per_page: 100,
-					});
-					return releases;
-				},
-				rest: { repos: {
-					listReleases,
-					createRelease: async (options: Record<string, unknown>) => {
-						created.push(JSON.parse(JSON.stringify(options)));
-						return { data: { id: 123 } };
-					},
-				} },
-			},
-		});
-		return created;
-	}
-
-	it("prepares once after gates, never on rehearsals, before parallel packaging", () => {
-		assert.equal(draft.needs, "quality");
-		assert.equal(prepare.if, "github.event_name == 'push'");
-		assert.deepEqual(packaging.needs, ["quality", "draft"]);
-		assert.equal(workflow.concurrency.group, "release-${{ github.ref }}");
-		assert.equal(workflow.concurrency["cancel-in-progress"], false);
-		for (const filename of ["ci.yml", "release.yml"]) {
-			const config = yaml.load(readFileSync(new URL(`../.github/workflows/${filename}`, import.meta.url), "utf8"));
-			const job = config.jobs[filename === "ci.yml" ? "standalone" : "package"];
-			assert.ok(job);
-			const steps = job.steps;
-			const native = steps.find(step => step.run?.includes("pdf-native-render.test.ts"));
-			assert.ok(native);
-			assert.ok(native.run?.startsWith("npx electron --import tsx --test "));
-			assert.equal(native.env?.ELECTRON_RUN_AS_NODE, "1");
-			assert.ok(steps.some(step => step.run === "node scripts/smoke-server.mjs --electron"));
+	it("runs the native renderer tests and the Electron server smoke, as CI's standalone job does", () => {
+		for (const [name, job] of [["ci.yml standalone", ci.jobs.standalone], ...macJobs.map(id => [id, workflow.jobs[id]] as const)] as const) {
+			assert.ok(job, name);
+			const native = job.steps.find(step => step.run?.includes("pdf-native-render.test.ts"));
+			assert.ok(native, name);
+			assert.ok(native.run?.startsWith("npx electron --import tsx --test "), name);
+			assert.equal(native.env?.ELECTRON_RUN_AS_NODE, "1", name);
+			assert.ok(job.steps.some(step => step.run === "node scripts/smoke-server.mjs --electron"), name);
 		}
 	});
 
-	it("gates every tagged desktop job behind the upstream-only quality job", () => {
-		assert.equal(workflow.jobs.quality?.if, "github.repository == 'amosblomqvist/learnharness'");
-		assert.equal(draft.needs, "quality");
-		assert.deepEqual(packaging.needs, ["quality", "draft"]);
-		assert.equal(workflow.jobs.verify?.needs, "package");
-	});
-
 	it("pairs Icon Composer packaging with macOS 26 and Xcode selection, retaining macOS 15 CI", () => {
-		const mac = packaging.strategy?.matrix.include.find(entry => entry.platform === "mac-arm64");
-		assert.equal(mac?.os, "macos-26", "actool's .icon compiler needs macOS 26 host frameworks, not just newer Xcode");
-		assert.equal(mac?.builder_args, "--mac --arm64");
-		assert.equal(packaging["runs-on"], "${{ matrix.os }}");
-		const xcodeIndex = packaging.steps.findIndex(step => step.uses === "maxim-lobanov/setup-xcode@v1");
-		assert.ok(xcodeIndex >= 0);
-		const xcode = packaging.steps[xcodeIndex];
-		assert.equal(xcode?.if, "runner.os == 'macOS'");
-		assert.equal(xcode?.with?.["xcode-version"], "latest-stable");
-		const buildIndex = packaging.steps.findIndex(step => step.run?.includes("electron-builder"));
-		assert.ok(buildIndex > xcodeIndex, "select Xcode before packaging compiles the icon");
-
-		const ci = yaml.load(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+		for (const id of macJobs) {
+			const packaging = workflow.jobs[id];
+			assert.ok(packaging, id);
+			const mac = packaging.strategy?.matrix.include.find(entry => entry.platform === "mac-arm64");
+			assert.equal(mac?.os, "macos-26", "actool's .icon compiler needs macOS 26 host frameworks, not just newer Xcode");
+			assert.equal(mac?.builder_args, "--mac --arm64");
+			assert.equal(packaging["runs-on"], "${{ matrix.os }}");
+			const xcodeIndex = packaging.steps.findIndex(step => step.uses === "maxim-lobanov/setup-xcode@v1");
+			assert.ok(xcodeIndex >= 0, id);
+			const xcode = packaging.steps[xcodeIndex];
+			assert.equal(xcode?.if, "runner.os == 'macOS'");
+			assert.equal(xcode?.with?.["xcode-version"], "latest-stable");
+			const buildIndex = packaging.steps.findIndex(step => step.run?.includes("electron-builder"));
+			assert.ok(buildIndex > xcodeIndex, "select Xcode before packaging compiles the icon");
+		}
 		const ciMac = ci.jobs.standalone?.strategy?.matrix.include.find(entry => entry.platform === "mac-arm64");
 		assert.equal(ciMac?.os, "macos-15", "ordinary CI keeps older macOS build/boot coverage");
-	});
-
-	it("creates exactly one unpublished draft when none matches", async () => {
-		assert.deepEqual(await prepareDraft([{ id: 9, tag_name: "v0.2.0", draft: false }]), [{
-			owner: "test-owner", repo: "test-repo", tag_name: "v0.3.0", name: "0.3.0", draft: true,
-		}]);
-	});
-
-	it("reuses an existing draft without creating another", async () => {
-		assert.deepEqual(await prepareDraft([{ id: 10, tag_name: "v0.3.0", draft: true }]), []);
-		// Match the publisher's support for legacy unprefixed tags too.
-		assert.deepEqual(await prepareDraft([{ id: 10, tag_name: "0.3.0", draft: true }]), []);
-	});
-
-	it("refuses to modify an already-published release", async () => {
-		await assert.rejects(prepareDraft([{ id: 10, tag_name: "v0.3.0", draft: false }]), /already published/);
-	});
-
-	it("refuses an ambiguous set of drafts instead of splitting assets", async () => {
-		await assert.rejects(prepareDraft([
-			{ id: 10, tag_name: "v0.3.0", draft: true },
-			{ id: 11, tag_name: "v0.3.0", draft: true },
-		]), /Multiple releases match/);
 	});
 });

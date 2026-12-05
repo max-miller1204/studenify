@@ -32,9 +32,9 @@ const WORKFLOWS = path.join(__dirname, "..", "workflows");
 // Secret and environment names are case-insensitive in GitHub; keys here are
 // upper case and environments lower case.
 const ENVIRONMENT_SECRETS = {
-	APPLE_API_ISSUER: ["desktop-signing", "mobile-release"],
-	APPLE_API_KEY: ["desktop-signing", "mobile-release"],
-	APPLE_API_KEY_ID: ["desktop-signing", "mobile-release"],
+	APPLE_API_ISSUER: ["desktop-signing"],
+	APPLE_API_KEY: ["desktop-signing"],
+	APPLE_API_KEY_ID: ["desktop-signing"],
 	MAC_CSC_LINK: ["desktop-signing"],
 	MAC_CSC_KEY_PASSWORD: ["desktop-signing"],
 	// The nightly's AI release notes only (OPENROUTER_ONLY_FOR).
@@ -43,12 +43,6 @@ const ENVIRONMENT_SECRETS = {
 
 // The one job that may take the `openrouter` environment.
 const OPENROUTER_ONLY_FOR = { workflow: "nightly.yml", job: "feed" };
-
-// Upstream's desktop release: disabled in this fork (docs/fork-workflow.md,
-// "One-time repository settings") and kept as upstream wrote it so the sync
-// merges cleanly. With no repository-level copies of these secrets it reads
-// nothing. It is still held to the `secrets: inherit` and id-token rules.
-const UPSTREAM_ONLY = new Set(["release.yml"]);
 
 function workflows() {
 	return fs
@@ -267,7 +261,6 @@ function workflowProblems(files) {
 		for (const [id, job] of Object.entries(jobs)) {
 			if (job?.secrets === "inherit") problems.push(`${name} job ${id}: \`secrets: inherit\` hands every secret to ${job.uses}`);
 		}
-		if (UPSTREAM_ONLY.has(name)) continue;
 		const top = secretProblems(name, outside);
 		problems.push(...top.problems, ...top.read.map((secret) => `${name}: reads ${secret} outside a job`));
 		for (const [id, job] of Object.entries(jobs)) {
@@ -393,7 +386,7 @@ test("an environment is approved only when every result is one of the secret's e
 	envIs("openrouter", ["openrouter"]);
 	envIs({ name: "openrouter", deployment: false }, ["openrouter"]);
 	envIs("${{ matrix.platform == 'mac-arm64' && !inputs.dry_run && 'desktop-signing' || '' }}", ["desktop-signing", ""]);
-	envIs("${{ inputs.sign && 'desktop-signing' || 'mobile-release' }}", ["desktop-signing", "mobile-release"]);
+	envIs("${{ inputs.sign && 'desktop-signing' || 'openrouter' }}", ["desktop-signing", "openrouter"]);
 	envIs("${{ cond && 'desktop-signing' }}", [UNKNOWN, "desktop-signing"]);
 	envIs("${{ inputs.environment }}", [UNKNOWN]);
 	envIs("${{ vars.ENV || 'openrouter' }}", [UNKNOWN, "openrouter"]);
@@ -402,8 +395,9 @@ test("an environment is approved only when every result is one of the secret's e
 
 	const reads = (environment) => one({ a: stepEnv({ K: "${{ secrets.APPLE_API_KEY }}" }, { environment }) });
 	assert.deepEqual(reads("desktop-signing"), []);
-	assert.deepEqual(reads("Mobile-Release"), []);
-	assert.deepEqual(reads("${{ inputs.sign && 'desktop-signing' || 'mobile-release' }}"), []);
+	assert.deepEqual(reads("Desktop-Signing"), []);
+	assert.deepEqual(reads("${{ inputs.sign && 'desktop-signing' || 'Desktop-Signing' }}"), []);
+	assert.equal(reads("${{ inputs.sign && 'desktop-signing' || 'openrouter' }}").length, 1);
 	assert.equal(reads(undefined).length, 1);
 	assert.equal(reads("openrouter").length, 1);
 	assert.match(reads("${{ cond && 'desktop-signing' || '' }}")[0], /no environment/);
