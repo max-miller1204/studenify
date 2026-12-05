@@ -17,7 +17,7 @@ Nothing else: each version ships its own Node 26, and updates check signatures w
 ## Install
 
 ```sh
-curl -fsSL https://github.com/max-miller1204/learnharness-nightly/releases/download/nightly/install.sh | sh
+curl -fsSL https://github.com/max-miller1204/studenify/releases/download/nightly/install.sh | sh
 ```
 
 The installer reads the update feed, checks its signature against the keys built into the installer, picks your CPU's build, checks its SHA-256 against the signed feed, unpacks it and runs `lh up`, which asks a few questions:

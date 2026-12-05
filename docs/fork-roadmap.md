@@ -1,6 +1,6 @@
 # Fork roadmap
 
-Future work for `max-miller1204/learnharness-nightly` that was considered while planning the self-hosted nightly server and deliberately **not built**. Each entry is a starting spec, not a commitment. An entry's number is a stable ID from the planning conversation (not a priority), so references to an item never change.
+Future work for `max-miller1204/studenify` that was considered while planning the self-hosted nightly server and deliberately **not built**. Each entry is a starting spec, not a commitment. An entry's number is a stable ID from the planning conversation (not a priority), so references to an item never change.
 
 How to read an entry:
 
@@ -36,7 +36,7 @@ One structural rule carries over to every entry: **the launcher stays a separate
 
 **Decided.** Dropped as the main path because a container can't use the host's `claude` program, its login or the host's Chromium. A Docker attempt was built and then reverted.
 
-**Proposed design (not approved).** Build the image **from the same nightly tarball**: `FROM debian:bookworm-slim`, copy in `node/` and `server/`, add `chromium`, data on a `/data` volume. Push `ghcr.io/max-miller1204/learnharness-nightly:nightly` and `:<version>` for amd64 and arm64. Document that API-key and subscription providers work but CLI providers (Claude Code) don't, unless installed in the image.
+**Proposed design (not approved).** Build the image **from the same nightly tarball**: `FROM debian:bookworm-slim`, copy in `node/` and `server/`, add `chromium`, data on a `/data` volume. Push `ghcr.io/max-miller1204/studenify:nightly` and `:<version>` for amd64 and arm64. Document that API-key and subscription providers work but CLI providers (Claude Code) don't, unless installed in the image.
 
 **Open questions.** Should the container run `lh __service` (rollback, backups) or `server.js` directly and leave updates to the container platform? How should it be protected?
 

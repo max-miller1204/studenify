@@ -1,7 +1,7 @@
 #!/bin/sh
 # LearnHarness nightly installer (self-hosted server: Linux x64/arm64, macOS on Apple silicon).
 #
-#   curl -fsSL https://github.com/max-miller1204/learnharness-nightly/releases/download/nightly/install.sh | sh
+#   curl -fsSL https://github.com/max-miller1204/studenify/releases/download/nightly/install.sh | sh
 #
 # Reads the newest nightly's latest.json and latest.json.sig, checks the
 # feed's Ed25519 signature against the trusted keys below and the archive's
@@ -18,7 +18,7 @@
 # `lh up`, e.g. "--no-tailscale --no-linger").
 set -eu
 
-FEED_URL="${LH_FEED_URL:-https://github.com/max-miller1204/learnharness-nightly/releases/download/nightly/latest.json}"
+FEED_URL="${LH_FEED_URL:-https://github.com/max-miller1204/studenify/releases/download/nightly/latest.json}"
 LH_HOME="${LH_HOME:-$HOME/.learnharness}"
 
 # The keys a feed signature may come from, one per line: key id, name, and the
@@ -33,7 +33,7 @@ die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 refuse() { die "Update refused ($1): $2 Not installing."; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
 
-[ -n "$TRUSTED_KEYS" ] || die "this copy of install.sh carries no trusted keys. Use the one from the nightly release: curl -fsSL https://github.com/max-miller1204/learnharness-nightly/releases/download/nightly/install.sh | sh"
+[ -n "$TRUSTED_KEYS" ] || die "this copy of install.sh carries no trusted keys. Use the one from the nightly release: curl -fsSL https://github.com/max-miller1204/studenify/releases/download/nightly/install.sh | sh"
 
 case "$(uname -s)" in
 	Linux)

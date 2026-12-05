@@ -28,7 +28,7 @@ describe("preview helpers", () => {
 	});
 
 	it("finds the preview release next to the nightly feed", () => {
-		assert.equal(previewFeedUrl(12), "https://github.com/max-miller1204/learnharness-nightly/releases/download/preview-pr-12/latest.json");
+		assert.equal(previewFeedUrl(12), "https://github.com/max-miller1204/studenify/releases/download/preview-pr-12/latest.json");
 		assert.equal(previewFeedUrl(3, "file:///tmp/x/nightly/latest.json"), "file:///tmp/x/preview-pr-3/latest.json");
 		assert.throws(() => previewFeedUrl(3, "https://mirror.example/feed.json"), /--feed-url/);
 	});
