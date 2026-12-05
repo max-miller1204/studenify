@@ -8,7 +8,7 @@
 
 ## How to get to it (user POV)
 
-The phone app and the desktop app pointed at a server use it; there is no screen for it in the web UI.
+Native clients, such as the desktop app pointed at a server, use it; there is no screen for it in the web UI.
 
 ## Driving it with e2e
 

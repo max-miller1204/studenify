@@ -16,7 +16,7 @@
 - [Architecture](architecture.md) — runtime flows, storage, and integration boundaries.
 - [Prompt composition](../src/agent/prompts/README.md) — source fragments and user overrides.
 - [Tool-content recovery](tool-content-recovery.md) — display-only recovery of model-authored escaping defects.
-- [Fork workflow](fork-workflow.md): the upstream Sync PR, importing upstream PRs, and repository setup.
+- [Fork workflow](fork-workflow.md): CI, PR previews, the fork bot, dependency updates, secrets, and repository setup.
 - [Fork roadmap](fork-roadmap.md): work considered for this fork and deliberately deferred.
 - [Decisions](decisions/): recorded design decisions, starting with [signed self-host updates](decisions/0001-signed-self-host-updates.md).
 - [Invariants](invariants.md): properties every release must keep, and what enforces them.

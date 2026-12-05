@@ -6,14 +6,13 @@ How to read an entry:
 
 - **Decided** lists choices already made with the owner. Treat them as settled unless you reopen them on purpose.
 - **Proposed design** is a starting point only. **Nothing in it is approved.** Settle the open questions with the owner before building.
-- **Touches core** says whether the work edits app code. That's allowed: this fork is expected to change the core heavily, and upstream arrives only through a reviewed Sync PR. The note is there so you can judge how much each item adds to future Sync PR conflicts.
+- **Touches core** says whether the work edits app code. That's allowed: this repository is expected to change the core heavily. The note is there so you can judge how much harder each item makes porting upstream changes by hand.
 
 Baseline the entries build on (the self-hosting plan):
 - Update logic lives in the server (`src/server/self-update.ts`, `/api/updates`, `/api/health`), and the sidebar update button and Settings row are shared with the desktop through a web transport.
 - The separate `lh` launcher in `selfhost/` swaps versions, health-checks, rolls back and keeps snapshots.
 - Versioned installs under `~/.learnharness/runtime/versions/`, and the `learnharness.service` systemd user unit.
 - The server binds 127.0.0.1:3774, with optional Tailscale Serve on 8443.
-- Upstream is mirrored hourly to `upstream-main` with a standing Sync PR. Upstream PRs and issues are hand-picked: the "Import upstream PR" and "Mirror upstream issues" workflows bring in one each (as the fork bot GitHub App), and each import or mirror links its upstream item by URL, so upstream's timeline shows a "mentioned this" entry (`docs/specs/upstream-handpicked.md`, `docs/specs/simplify-upstream-intake.md`). The fork bot's key is a secret of the `main`-only `fork-bot` environment, and the sync pauses when upstream changes `.github/`.
 
 One structural rule carries over to every entry: **the launcher stays a separate process from the server.** It's what recovers from a broken version, so recovery logic must never depend on the server working.
 
@@ -25,9 +24,9 @@ One structural rule carries over to every entry: **the launcher stays a separate
 
 **Decided.** Not now, mainly to keep item 1 (Electron desktop nightlies, [docs/specs/electron-nightlies.md](specs/electron-nightlies.md)) possible.
 
-**Proposed design (not approved).** Delete `electron/`, `electron-builder.yml`, `release.yml`, the `desktop:*` npm scripts and the desktop docs. Remove desktop-only branches in `src/` (`src/server/desktop-access.ts` desktop-secret path, the Electron transport in `useUpdateState`, subscription bridges that assume Electron main). In Sync PRs, upstream edits to deleted files show up as "you deleted it, they changed it" conflicts. Resolve those by keeping them deleted, or mark the paths `merge=ours` in `.gitattributes`.
+**Proposed design (not approved).** Delete `electron/`, `electron-builder.yml`, `nightly-desktop.yml`, the `desktop:*` npm scripts and the desktop docs. Remove desktop-only branches in `src/` (`src/server/desktop-access.ts` desktop-secret path, the Electron transport in `useUpdateState`, subscription bridges that assume Electron main).
 
-**Open questions.** Is `merge=ours` acceptable, given it hides upstream's desktop changes?
+**Open questions.** Upstream's desktop changes would no longer be worth porting. Is that acceptable?
 
 **Touches core.** Yes (deletions plus removing desktop branches).
 
@@ -114,13 +113,13 @@ Decided in [docs/decisions/0001-signed-self-host-updates.md](decisions/0001-sign
 
 ## Review workflow
 
-### 28. Offering fork fixes upstream
+### 28. Offering fixes upstream
 
-**Why.** Picked upstream issues get fixed here first (`docs/specs/upstream-handpicked.md`). Those fixes could go back upstream as PRs.
+**Why.** Fixes made here could go back upstream as PRs.
 
-**Decided.** Upstream can already find the fork's copy of each picked item through the link the import or mirror writes, which shows as a "mentioned this" entry on upstream's timeline (`docs/specs/simplify-upstream-intake.md`). This item is only about sending the fix itself upstream as a PR. Carried over from item 13 (upstream issue intake, [docs/specs/upstream-issue-mirror.md](specs/upstream-issue-mirror.md)).
+**Decided.** Nothing beyond keeping it as an idea.
 
-**Open questions.** Offer fork fixes back upstream at all? As PRs from which branch, and who opens them?
+**Open questions.** Offer fixes back upstream at all? As PRs from which branch, and who opens them?
 
 **Touches core.** No.
 
@@ -168,7 +167,7 @@ Decided in [docs/decisions/0001-signed-self-host-updates.md](decisions/0001-sign
 
 ### 17. Failure and conflict notifications
 
-**Why.** If a nightly fails, a Sync PR conflicts, or an install rolls back, you only find out by looking.
+**Why.** If a nightly fails or an install rolls back, you only find out by looking.
 
 **Decided.** First release: GitHub's own emails for failed workflows. The in-app rolled-back notice from the self-hosting plan covers the install side.
 
