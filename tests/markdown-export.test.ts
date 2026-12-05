@@ -64,6 +64,7 @@ describe("GET /api/chats/:id/markdown", () => {
 			["Résumé of Gödel’s Théorème", "resume-of-godel-s-theoreme.md"],
 			["İstanbul", "istanbul.md"],
 			["Exercise 1️⃣2", "exercise-1-2.md"], // a keycap's marks still separate numbers
+			["ℹ️Help", "i-help.md"], // an emoji's variation selector is not an accent
 		]) {
 			const chat = createChat(title);
 			saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);

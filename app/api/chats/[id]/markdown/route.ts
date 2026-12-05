@@ -20,8 +20,9 @@ function slugify(title: string): string {
 		.normalize("NFKD")
 		// NFKD splits "é" into "e" plus a combining accent; drop an accent on a
 		// letter so "Résumé" slugs to "resume", not "re-sume". Marks on anything
-		// else (a keycap's on a digit) still separate words below.
-		.replace(/(\p{L})\p{Mn}+/gu, "$1")
+		// else (a keycap's on a digit) and emoji variation selectors (ℹ️) still
+		// separate words below.
+		.replace(/(\p{L})(?:(?![\u034F\uFE00-\uFE0F\u{E0100}-\u{E01EF}])\p{Mn})+/gu, "$1")
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "");
 	return slug.length > 0 ? slug : "session";
