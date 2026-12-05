@@ -364,8 +364,12 @@ describe("nightly desktop workflow", () => {
 	const ci = yaml.load(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
 	const macJobs = ["package-mac", "package-mac-signed"];
 
-	it("runs the native renderer tests and the Electron server smoke, as CI's standalone job does", () => {
-		for (const [name, job] of [["ci.yml standalone", ci.jobs.standalone], ...macJobs.map(id => [id, workflow.jobs[id]] as const)] as const) {
+	it("runs the native renderer tests and the Electron server smoke on every platform, as CI's standalone job does", () => {
+		const windowsLinux = workflow.jobs.package?.strategy?.matrix.include.map(entry => entry.platform).sort();
+		assert.deepEqual(windowsLinux, ["linux-x64", "windows-x64"]);
+		const packagingJobs = ["package", ...macJobs];
+		assert.deepEqual(Object.keys(workflow.jobs).sort(), [...packagingJobs].sort(), "every nightly-desktop job is checked here");
+		for (const [name, job] of [["ci.yml standalone", ci.jobs.standalone], ...packagingJobs.map(id => [id, workflow.jobs[id]] as const)] as const) {
 			assert.ok(job, name);
 			const native = job.steps.find(step => step.run?.includes("pdf-native-render.test.ts"));
 			assert.ok(native, name);
