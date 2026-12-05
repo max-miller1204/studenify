@@ -59,6 +59,25 @@ describe("GET /api/chats/:id/markdown", () => {
 		assert.ok(!body.includes("m1"), "anchorless — no message-id provenance in the user-facing export");
 	});
 
+	it("accented letters keep their base letter, not a dash", async () => {
+		for (const [title, file] of <[string, string][]>[
+			["Résumé of Gödel’s Théorème", "resume-of-godel-s-theoreme.md"],
+			["İstanbul", "istanbul.md"],
+			["Exercise 1️⃣2", "exercise-1-2.md"], // a keycap's marks still separate numbers
+			["ℹ️Help", "i-help.md"], // an emoji's variation selector is not an accent
+			["Products v⃗w", "products-v-w.md"], // a vector arrow is not an accent
+			["Linear Algebra a̸b", "linear-algebra-a-b.md"], // nor is a slash overlay
+			["Boolean algebra A̅B", "boolean-algebra-a-b.md"], // nor an overline
+			["Tiếng Việt", "tieng-viet.md"], // stacked accents on one letter
+		]) {
+			const chat = createChat(title);
+			saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);
+			const res = await GET(new Request("http://x/api"), { params: Promise.resolve({ id: chat.id }) });
+			assert.equal(res.status, 200);
+			assert.equal(res.headers.get("content-disposition"), `attachment; filename="${file}"`, title);
+		}
+	});
+
 	it("an unsalvageable title falls back to 'session'", async () => {
 		const chat = createChat("日本語"); // no ascii alphanumerics survive the slug
 		saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);
