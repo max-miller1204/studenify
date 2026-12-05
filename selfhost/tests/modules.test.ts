@@ -38,15 +38,17 @@ describe("versions and feed", () => {
 		assert.throws(() => compareVersions("latest", "0.6.1"));
 	});
 
-	it("sorts the first studenify nightly above every nightly the old repo shipped", () => {
+	it("sorts the first studenify nightly above every 0.7.0 nightly the old repo shipped", () => {
 		// Nightly versions are <package.json version>-nightly.<date>.<run>, and run numbers restart at 1
-		// in max-miller1204/studenify. Installs updated from the old repo up to this version, so the
-		// new repo's first run, even on the same day, must sort above it or they never update.
+		// in max-miller1204/studenify. The old repo shipped 0.7.0 nightlies, so the new repo's first run,
+		// even on the same day, must sort above any of them or installs never update.
 		const { version } = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 		const first = `${version}-nightly.20261205.1`;
-		const highestShipped = "0.7.0-nightly.20261205.182";
-		assert.ok(compareVersions(first, highestShipped) > 0, `${first} must sort above ${highestShipped}`);
-		assert.equal(isNewerVersion(first, highestShipped), true);
+		// A known shipped one, and the highest any 0.7.0 nightly can be.
+		for (const shipped of ["0.7.0-nightly.20261205.182", "0.7.0-nightly.99991231.99999"]) {
+			assert.ok(compareVersions(first, shipped) > 0, `${first} must sort above ${shipped}`);
+			assert.equal(isNewerVersion(first, shipped), true, shipped);
+		}
 	});
 
 	it("parses latest.json and rejects bad checksums", () => {
