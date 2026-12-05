@@ -67,6 +67,8 @@ describe("GET /api/chats/:id/markdown", () => {
 			["ℹ️Help", "i-help.md"], // an emoji's variation selector is not an accent
 			["Products v⃗w", "products-v-w.md"], // a vector arrow is not an accent
 			["Linear Algebra a̸b", "linear-algebra-a-b.md"], // nor is a slash overlay
+			["Boolean algebra A̅B", "boolean-algebra-a-b.md"], // nor an overline
+			["Tiếng Việt", "tieng-viet.md"], // stacked accents on one letter
 		]) {
 			const chat = createChat(title);
 			saveMessages(chat.id, [{ id: "m1", role: "user", content: "hello" }]);

@@ -19,11 +19,11 @@ function slugify(title: string): string {
 		.toLowerCase()
 		.normalize("NFKD")
 		// NFKD splits "é" into "e" plus a combining accent; drop an accent on a
-		// letter so "Résumé" slugs to "resume", not "re-sume". Other marks (a
-		// keycap's on a digit, an emoji variation selector in ℹ️, a vector
-		// arrow in v⃗, the overlays U+0334–U+0338 as in a̸) still separate
-		// words below.
-		.replace(/(\p{L})(?:(?=\p{Diacritic})(?![\u0334-\u0338])\p{Mn})+/gu, "$1")
+		// letter so "Résumé" slugs to "resume", not "re-sume". Only the marks
+		// that accented Latin letters (U+00C0–U+024F, U+1E00–U+1EFF) decompose
+		// into: every other mark (a keycap, ℹ️'s variation selector, a vector
+		// arrow, a slash or an overline) still separates words below.
+		.replace(/(\p{L})[\u0300-\u0304\u0306-\u030C\u030F\u0311\u031B\u0323-\u0328\u032D\u032E\u0330\u0331]+/gu, "$1")
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "");
 	return slug.length > 0 ? slug : "session";
