@@ -1,5 +1,7 @@
 # Mobile session basics (mobile parity area 4)
 
+> The Expo app (`apps/mobile`) this spec built was removed in M3a (max-miller1204/slack-agent#42). The server side stays: the `session-basics-v1` capability and its rename, delete and Markdown export routes in the client protocol. The rest is kept as written.
+
 Approved by the owner on 2026-11-18 (playback confirmed in four parts, no vetoes). The phone's session list gets the web sidebar's search, kind switch, Rename, Export as Markdown and Delete. This is area 4 in the owner's plan to bring every web and desktop feature to the phone. It builds on the [mobile beta spec](mobile-beta.md) and the [client protocol](client-protocol.md).
 
 T3 references are to github.com/pingdotgg/t3code at `158394194c6ba4a3e2b0cd1c2bab28ceacdca7e1` (2026-11-18), under `apps/mobile/src/`.
@@ -137,7 +139,7 @@ Irreversible effect: deleting a session's record (and with the checkbox, its gra
 
 - `apps/mobile` tests (`npm test`).
 - The root test suite.
-- The ThinkPad's Android emulator, through T3 device tools, against a disposable HTTPS server with the browser on the same server, following the [mobile proof recipe](../../.claude/skills/prove-learnharness/references/features/mobile-beta.md).
+- The ThinkPad's Android emulator, through T3 device tools, against a disposable HTTPS server with the browser on the same server, following the mobile proof recipe of the former prove-learnharness skill.
 - The pinned `bfb1e5d` server for the old-server check.
 
 Set up first: the graph-traces fixture (first task) and a fresh APK with the new native packages.
