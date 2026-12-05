@@ -48,6 +48,7 @@ Whatever its paths, a diff is Held when it:
 - removes or changes a license, a copyright notice, an attribution for ported code, or the upstream credit and AGPL notice (`README.md`, the `license` and `author` fields of `package.json`, source comments naming where code came from);
 - reads, stores, sends, logs or redacts a credential, token, API key, signing key or other secret;
 - changes which requests need a login session, or where auth, pairing or the updater is wired in, wherever that code lives;
+- bumps the major version of `electron`, `electron-builder` or `electron-updater`, which sign, notarize and update the desktop app;
 - changes the shape of anything written to the data folder, or how an older record is read back;
 - deletes or weakens a test or check that guards a Held path or an invariant in `docs/invariants.md`;
 - adds a file that belongs to a Held category below but matches no Held path. That PR also adds a Held path for it, here and in `.github/CODEOWNERS`.

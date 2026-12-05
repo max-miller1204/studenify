@@ -103,7 +103,7 @@ Security fixes don't wait for Monday. They arrive as one grouped PR per ecosyste
 | PR | How it merges |
 |---|---|
 | Minor/patch batch, or a security PR whose biggest change is minor or patch | The fork bot merges it (squash) once `Check` passes. `.github/workflows/dependabot-merge.yml` runs on `workflow_run` after CI, so it always runs `main`'s copy, and merges the exact commit `Check` passed on with the fork bot App token, so the merge runs CI and the nightly on `main`. The App is a bypass actor of the `main` ruleset, so no review is needed; GitHub auto-merge would wait for one, because it never uses a bypass. |
-| A major, or a security PR that needs a major | Waits for an agent, then goes through the merge gate (`.agents/merge-gate.md`) like any other PR. |
+| A major, or a security PR that needs a major | Waits for an agent, then goes through the merge gate (`.agents/merge-gate.md`) like any other PR. A major of `electron`, `electron-builder` or `electron-updater`, and any GitHub Actions update (it changes `.github/`), are Held for the owner. |
 | `pi`, or any PR touching Pi or typebox | Arrives red by design. The SDK plugins' lockfiles pin Pi and typebox through their generated `.sdk/package.json`. An agent runs `npm install` at the root, then `npm run sdk && npm install` in each SDK plugin, adapts code to Pi's changes, pushes to the Dependabot branch, and then treats it like a major. |
 
 Dependabot reads the SDK plugins through their committed `.sdk/package.json` (only that file is committed; the rest of `.sdk/` stays generated). `Lint` fails when one is missing or differs from what `npm run sdk` writes.
