@@ -45,7 +45,7 @@ Whatever its paths, a diff is Held when it:
 
 - removes or changes a license, a copyright notice, an attribution for ported code, or the upstream credit and AGPL notice (`README.md`, the `license` and `author` fields of `package.json`, source comments naming where code came from);
 - reads, stores, sends, logs or redacts a credential, token, API key, signing key or other secret;
-- changes which requests need a login session, or how startup wires auth, pairing or the updater (`instrumentation.ts`, `electron/main.cjs`);
+- changes which requests need a login session, or where auth, pairing or the updater is wired in, wherever that code lives;
 - changes the shape of anything written to the data folder, or how an older record is read back;
 - deletes or weakens a test or check that guards a Held path or an invariant in `docs/invariants.md`;
 - adds a file that belongs to a Held category below but matches no Held path. That PR also adds a Held path for it, here and in `.github/CODEOWNERS`.
@@ -74,6 +74,10 @@ Each entry is a CODEOWNERS pattern. `.github/CODEOWNERS` lists exactly these pat
 - `/electron/remote-window.cjs`: attaches the remote server's bearer token to that window's requests.
 - `/electron/server-list-store.cjs`: stores remote-server pairing tokens with the OS keychain (`safeStorage`).
 - `/electron/server-list.cjs`: the remote-server list and its pairing flow.
+- `/electron/server-list-preload.cjs`: the server list page's bridge, including `pair(origin, code)`.
+- `/src/server/server-info.ts`: the bootstrap and session methods the server advertises to clients, and the session cookie name.
+- `/components/settings/devices-section.tsx`: Settings, Devices: one-time pairing links, their QR code, and client revoke.
+- `/instrumentation.ts`: server startup, which wires the startup pairing link and the in-app updater.
 
 The self-host auth store, shared by the server and `lh`, is `selfhost/src/auth-store.ts`, under `/selfhost/`.
 
@@ -117,6 +121,11 @@ The workflows themselves are under `/.github/`.
 - `/src/agent/tools/file-access.ts`: the learner-source file access policy agents run under.
 - `/src/server/file-access.ts`: wires the learner's file access preferences into that policy.
 - `/src/core/file-access.ts`: the shape of those preferences.
+- `/electron/main.cjs`: the desktop main process: the permission request and check handlers, `safeStorage`, and the desktop update feed it selects.
+- `/electron/preload.cjs`: the bridge the local app page gets to the filesystem and providers.
+- `/electron/remote-preload.cjs`: the only bridges a remote server's page gets: the updater and ChatGPT sign-in.
+- `/next.config.ts`: keeps `auth.json`, credential files and `.env*` out of the server bundle, and sets `frame-ancestors 'none'` and `X-Frame-Options`, which protect the pairing page.
+- `/scripts/build-server.mjs`: refuses to build a server that would ship dev secrets.
 
 Secrets in CI are under `/.github/` (environments, `workflow-secrets.test.cjs`). Provider keys and their storage are under "Keys and signing".
 

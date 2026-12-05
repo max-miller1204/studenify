@@ -24,6 +24,10 @@
 /electron/remote-window.cjs @max-miller1204
 /electron/server-list-store.cjs @max-miller1204
 /electron/server-list.cjs @max-miller1204
+/electron/server-list-preload.cjs @max-miller1204
+/src/server/server-info.ts @max-miller1204
+/components/settings/devices-section.tsx @max-miller1204
+/instrumentation.ts @max-miller1204
 
 # Keys and signing
 /src/server/keys.ts @max-miller1204
@@ -57,6 +61,11 @@
 /src/agent/tools/file-access.ts @max-miller1204
 /src/server/file-access.ts @max-miller1204
 /src/core/file-access.ts @max-miller1204
+/electron/main.cjs @max-miller1204
+/electron/preload.cjs @max-miller1204
+/electron/remote-preload.cjs @max-miller1204
+/next.config.ts @max-miller1204
+/scripts/build-server.mjs @max-miller1204
 
 # Migrations and schema
 /src/store/ @max-miller1204
