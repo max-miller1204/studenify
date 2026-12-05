@@ -22,6 +22,7 @@ import { compareVersions, currentArch, FEED_NOTES_KEEP, installedVersions, isIns
 import { nightlyFeed, verifiedFeed } from "./signed-feeds.ts";
 import { launchdLabel, launchdPath, parseLaunchdState, renderPlist, renderUnit, repointService, repointUnitText, serviceManager, shimPath, unitVersion } from "../src/service.ts";
 import { MAC_APP_CLI, tailscaleBin } from "../src/tailscale.ts";
+import { isNewerVersion } from "../src/version-order.ts";
 import { pruneVersions } from "../src/versions.ts";
 
 let home: string;
@@ -35,6 +36,19 @@ describe("versions and feed", () => {
 		const sorted = [V("20261117", 3), "0.6.1", V("20261116", 9), "0.7.0-nightly.20261101.1", V("20261116", 10)].sort(compareVersions);
 		assert.deepEqual(sorted, [V("20261116", 9), V("20261116", 10), V("20261117", 3), "0.6.1", "0.7.0-nightly.20261101.1"]);
 		assert.throws(() => compareVersions("latest", "0.6.1"));
+	});
+
+	it("sorts the first studenify nightly above every 0.7.0 nightly the old repo shipped", () => {
+		// Nightly versions are <package.json version>-nightly.<date>.<run>, and run numbers restart at 1
+		// in max-miller1204/studenify. The old repo shipped 0.7.0 nightlies, so the new repo's first run,
+		// even on the same day, must sort above any of them or installs never update.
+		const { version } = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
+		const first = `${version}-nightly.20261205.1`;
+		// A known shipped one, and a far-future one.
+		for (const shipped of ["0.7.0-nightly.20261205.182", "0.7.0-nightly.99991231.99999"]) {
+			assert.ok(compareVersions(first, shipped) > 0, `${first} must sort above ${shipped}`);
+			assert.equal(isNewerVersion(first, shipped), true, shipped);
+		}
 	});
 
 	it("parses latest.json and rejects bad checksums", () => {

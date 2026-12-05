@@ -9,7 +9,7 @@ const { releaseNoteGroups } = require("../electron/release-notes.cjs");
 const { GitHubProvider } = require("electron-updater/out/providers/GitHubProvider");
 const semver = createRequire(require.resolve("electron-updater"))("semver");
 
-const root = "https://github.com/example/learnharness-nightly/releases/download/";
+const root = "https://github.com/example/studenify/releases/download/";
 const current = "0.6.1-nightly.20261118.1";
 const version = "0.6.1-nightly.20261118.3";
 const newer = "0.6.1-nightly.20261118.4";
@@ -37,7 +37,7 @@ function fixture(platform: string, manifest: string, extension: string) {
 				requests.push(pathname);
 				if (pathname.endsWith(".atom")) {
 					const previews = Array.from({ length: 10 }, (_, i) =>
-						`<entry><link href="https://github.com/example/learnharness-nightly/releases/tag/preview-pr-${i}"/></entry>`);
+						`<entry><link href="https://github.com/example/studenify/releases/tag/preview-pr-${i}"/></entry>`);
 					return `<feed>${previews.join("")}</feed>`;
 				}
 				if (pathname.endsWith("/nightly/latest.json")) return JSON.stringify(feed);
@@ -49,8 +49,8 @@ function fixture(platform: string, manifest: string, extension: string) {
 		},
 	};
 	return {
-		provider: new NightlyProvider({ repository: "example/learnharness-nightly" }, updater, options),
-		atom: new GitHubProvider({ owner: "example", repo: "learnharness-nightly" }, updater, options),
+		provider: new NightlyProvider({ repository: "example/studenify" }, updater, options),
+		atom: new GitHubProvider({ owner: "example", repo: "studenify" }, updater, options),
 		requests,
 		setFeed: (value: unknown) => { feed = value; },
 		setManifestVersion: (value: string) => { manifestVersion = value; },
@@ -71,8 +71,8 @@ for (const [platform, manifest, extension] of [
 
 		const info = await provider.getLatestVersion();
 		assert.deepEqual(requests, [
-			"/example/learnharness-nightly/releases/download/nightly/latest.json",
-			`/example/learnharness-nightly/releases/download/v${version}/${manifest}`,
+			"/example/studenify/releases/download/nightly/latest.json",
+			`/example/studenify/releases/download/v${version}/${manifest}`,
 		]);
 		assert.equal(info.version, version);
 		assert.equal(info.releaseDate, pointer.publishedAt);
@@ -127,7 +127,7 @@ test("a pinned retry reads exactly that release, never the moving pointer", asyn
 	NightlyProvider.pinned = version;
 	const info = await provider.getLatestVersion();
 	assert.equal(info.version, version, "the pinned version, though the pointer has moved on");
-	assert.deepEqual(requests, [`/example/learnharness-nightly/releases/download/v${version}/latest-mac.yml`]);
+	assert.deepEqual(requests, [`/example/studenify/releases/download/v${version}/latest-mac.yml`]);
 	NightlyProvider.pinned = null;
 	assert.equal((await provider.getLatestVersion()).version, newer, "unpinned: the newest again");
 	NightlyProvider.pinned = "../evil";

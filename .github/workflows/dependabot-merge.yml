@@ -33,7 +33,7 @@ jobs:
     # runs Dependabot started (its PR opening or its push) on its own
     # branches in this repository; the script checks all of this again.
     if: >-
-      github.repository == 'max-miller1204/learnharness-nightly' &&
+      github.repository == 'max-miller1204/studenify' &&
       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.actor.login == 'dependabot[bot]' &&

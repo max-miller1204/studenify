@@ -986,7 +986,7 @@ describe("self-hosted updater", () => {
 
 describe("one exact release's feed (Update everything)", () => {
 	it("sits beside the nightly pointer, under the version's own tag", () => {
-		assert.equal(releaseFeedUrl(NEXT), `https://github.com/max-miller1204/learnharness-nightly/releases/download/v${NEXT}/latest.json`);
+		assert.equal(releaseFeedUrl(NEXT), `https://github.com/max-miller1204/studenify/releases/download/v${NEXT}/latest.json`);
 		assert.equal(releaseFeedUrl(NEXT, "file:///tmp/x/nightly/latest.json"), `file:///tmp/x/v${NEXT}/latest.json`);
 		assert.throws(() => releaseFeedUrl(NEXT, "https://mirror.example/feed.json"), /next to the feed/);
 		assert.throws(() => releaseFeedUrl("../../evil"), /not an exact version/);

@@ -1,6 +1,6 @@
 # Fork workflow
 
-`max-miller1204/learnharness-nightly` started from [`amosblomqvist/learnharness`](https://github.com/amosblomqvist/learnharness) and diverges from it on purpose. Nothing from upstream lands on its own: a change worth having is ported by hand as an ordinary PR. Every push to `main` that passes CI becomes a nightly (see [self-hosting](self-hosting.md)).
+`max-miller1204/studenify` started from [`amosblomqvist/learnharness`](https://github.com/amosblomqvist/learnharness) and diverges from it on purpose. Nothing from upstream lands on its own: a change worth having is ported by hand as an ordinary PR. Every push to `main` that passes CI becomes a nightly (see [self-hosting](self-hosting.md)).
 
 ## CI and the `Check` gate
 
@@ -32,17 +32,17 @@ The App holds Contents, Pull requests, Issues and Workflows write on this reposi
 To create it (once, as the repository owner):
 
 1. Open <https://github.com/settings/apps/new>.
-2. **GitHub App name:** any globally unique name; PRs show it as `<name>[bot]`. **Homepage URL:** `https://github.com/max-miller1204/learnharness-nightly`.
+2. **GitHub App name:** any globally unique name; PRs show it as `<name>[bot]`. **Homepage URL:** `https://github.com/max-miller1204/studenify`.
 3. **Webhook:** untick **Active**.
 4. **Repository permissions:** Contents: Read and write; Pull requests: Read and write; Issues: Read and write; Workflows: Read and write. Metadata: Read is set automatically. Nothing under Organization or Account permissions.
 5. **Where can this GitHub App be installed?** Only on this account. **Create GitHub App**.
 6. Copy the **Client ID** from the App's page. Under **Private keys**, **Generate a private key**; a `.pem` downloads.
-7. **Install App** (left menu) → your account → **Only select repositories** → `learnharness-nightly` → **Install**.
+7. **Install App** (left menu) → your account → **Only select repositories** → `studenify` → **Install**.
 8. Store both as secrets of the `fork-bot` environment, then delete the `.pem` (or keep it in a password manager):
 
    ```sh
-   gh secret set FORK_BOT_CLIENT_ID --env fork-bot -R max-miller1204/learnharness-nightly   # paste the Client ID
-   gh secret set FORK_BOT_PRIVATE_KEY --env fork-bot -R max-miller1204/learnharness-nightly < path/to/key.pem
+   gh secret set FORK_BOT_CLIENT_ID --env fork-bot -R max-miller1204/studenify   # paste the Client ID
+   gh secret set FORK_BOT_PRIVATE_KEY --env fork-bot -R max-miller1204/studenify < path/to/key.pem
    ```
 
 **The key is main-only.** `fork-bot` is an environment whose deployment branch rule allows `main` only (Settings → Environments; design: [specs/simplify-upstream-intake.md](specs/simplify-upstream-intake.md)). The Dependabot merge, the only job that mints the token, uses it with `deployment: false`, so it leaves no deployment records. Any other branch's workflows can't read the key. So the merge can't be test-run from a branch: dispatched from one, the job is refused the environment. Never store the App values as repository secrets again; every branch can read those.
@@ -76,10 +76,10 @@ Dependabot rebases its own PRs when `main` moves, unless someone else has pushed
 Once, right after the PR that added this merged, the agent turned on Dependabot alerts and security updates (Settings → Code security) and read both back:
 
 ```sh
-gh api -X PUT repos/max-miller1204/learnharness-nightly/vulnerability-alerts
-gh api -X PUT repos/max-miller1204/learnharness-nightly/automated-security-fixes
-gh api -i repos/max-miller1204/learnharness-nightly/vulnerability-alerts    # 204 = enabled
-gh api repos/max-miller1204/learnharness-nightly/automated-security-fixes   # {"enabled":true,...}
+gh api -X PUT repos/max-miller1204/studenify/vulnerability-alerts
+gh api -X PUT repos/max-miller1204/studenify/automated-security-fixes
+gh api -i repos/max-miller1204/studenify/vulnerability-alerts    # 204 = enabled
+gh api repos/max-miller1204/studenify/automated-security-fixes   # {"enabled":true,...}
 ```
 
 ## Secrets
