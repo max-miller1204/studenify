@@ -25,6 +25,8 @@
 /electron/server-list-store.cjs @max-miller1204
 /electron/server-list.cjs @max-miller1204
 /electron/server-list-preload.cjs @max-miller1204
+/electron/server-list.html @max-miller1204
+/electron/server-list.js @max-miller1204
 /src/server/server-info.ts @max-miller1204
 /components/settings/devices-section.tsx @max-miller1204
 /instrumentation.ts @max-miller1204

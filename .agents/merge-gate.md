@@ -78,6 +78,8 @@ Each entry is a CODEOWNERS pattern. `.github/CODEOWNERS` lists exactly these pat
 - `/electron/server-list-store.cjs`: stores remote-server pairing tokens with the OS keychain (`safeStorage`).
 - `/electron/server-list.cjs`: the remote-server list and its pairing flow.
 - `/electron/server-list-preload.cjs`: the server list page's bridge, including `pair(origin, code)`.
+- `/electron/server-list.html`: the server list page, whose Content Security Policy guards the pairing window.
+- `/electron/server-list.js`: turns a pasted pairing link into the server's origin and code, and calls `pair`.
 - `/src/server/server-info.ts`: the bootstrap and session methods the server advertises to clients, and the session cookie name.
 - `/components/settings/devices-section.tsx`: Settings, Devices: one-time pairing links, their QR code, and client revoke.
 - `/instrumentation.ts`: server startup, which wires the startup pairing link and the in-app updater.
