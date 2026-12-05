@@ -132,7 +132,7 @@ const other = (filename) => ({ filename, status: "modified", reads: [] });
 
 // A finished CI run on a Dependabot PR, as the API returns it.
 const SHA = "54a73e1e77c2d7288dfbfb15b21c105a4f0da770";
-const REPO = "max-miller1204/learnharness-nightly";
+const REPO = "max-miller1204/studenify";
 const run = (over = {}) => ({
 	id: 47156134850,
 	status: "completed",

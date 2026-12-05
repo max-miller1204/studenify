@@ -1,0 +1,6 @@
+{
+	"$comment": "The last upstream release reviewed for ports into this repository. See docs/fork-workflow.md, \"Upstream releases\".",
+	"repository": "amosblomqvist/learnharness",
+	"lastReviewedRelease": "v0.7.0",
+	"lastReviewedCommit": "0292b85bcce080cc685f85d174a8cb2cc553a0ad"
+}

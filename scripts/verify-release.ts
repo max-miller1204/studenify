@@ -1,12 +1,12 @@
 /**
- * verify-release.ts — the final desktop-release gate (2026-10-13).
+ * verify-release.ts: the desktop asset and update-feed rules.
  *
- * Runs in the release workflow's LAST job, after all three packaging jobs
- * have uploaded to the tag's single draft GitHub Release, and fails the
- * workflow unless that draft holds exactly what end users and
- * electron-updater need. The workflow never publishes; this script only
- * reads (release list via the workflow's read-only token, update feeds
- * downloaded by the workflow's own gh steps).
+ * A library first: scripts/verify-nightly.ts builds on expectedAssets,
+ * verifyAssets, feedExpectations and verifyMetadataFiles to check that a
+ * nightly release holds exactly what end users and electron-updater need.
+ * The select/verify commands below run the same checks, plus draft
+ * selection, by hand against a draft release's saved metadata. Nothing
+ * here writes to GitHub.
  *
  * Every expected file name below was verified against the INSTALLED
  * builder (app-builder-lib 26.15.3), with the fork’s explicit filename prefix.
@@ -35,20 +35,21 @@
  * files[].url equals the uploaded asset name.
  *
  * Draft selection is FAIL-CLOSED and replicates the existing matching used
- * by the workflow's draft job and electron-builder's GitHub publisher:
+ * by electron-builder's GitHub publisher:
  * tag_name equals the tag ("v0.2.0") OR the bare version ("0.2.0"). Zero
  * matches, 2+ matches, or a published match → fail. A draft matched only
  * via the bare unprefixed form is a reported hazard: electron-builder
  * matches both spellings, so a later run could create a SECOND draft under
  * the v-tag and split the assets across two releases.
  *
- * CLI (cwd = the checked-out tag revision):
+ * By hand (cwd = the checked-out tag revision; releases.json is the
+ * repository's release list, saved with `gh api --paginate --slurp`):
  *   tsx scripts/verify-release.ts select <releases.json> --tag <tag>
  *     → one JSON object on stdout: {releaseId, matchedTagName, warnings,
- *       assets:[{id,name,size,state}]}; diagnostics on stderr. Used by the
- *       workflow to locate the draft and its asset ids.
+ *       assets:[{id,name,size,state}]}, which locates the draft and its
+ *       asset ids; diagnostics on stderr.
  *   tsx scripts/verify-release.ts verify <releases.json> <metadata-dir> --tag <tag>
- *     → full gate; human report on stdout; exit 0 only when everything
+ *     → the full check; human report on stdout; exit 0 only when everything
  *       below passes.
  *
  * The gate checks, and fails closed on any of:
@@ -219,7 +220,7 @@ export function parseReleases(entries: unknown[]): { ok: true; releases: Release
 }
 
 // ---------------------------------------------------------------------------
-// Draft selection (replicates the draft job's + builder's matching, fail-closed)
+// Draft selection (replicates electron-builder's matching, fail-closed)
 // ---------------------------------------------------------------------------
 
 export function selectDraft(releases: ReleaseRecord[], tag: string, version: string): DraftSelection {
@@ -228,7 +229,7 @@ export function selectDraft(releases: ReleaseRecord[], tag: string, version: str
 		return {
 			ok: false,
 			errors: [
-				`no release matches "${tag}" or "${version}" — the draft job should have prepared exactly one draft; refusing to pass`,
+				`no release matches "${tag}" or "${version}": expected exactly one draft for this version; refusing to pass`,
 			],
 		};
 	}
@@ -241,7 +242,7 @@ export function selectDraft(releases: ReleaseRecord[], tag: string, version: str
 	if (!match.draft) {
 		return {
 			ok: false,
-			errors: [`release #${match.id} (${match.tag_name}) is already published — the workflow never modifies a published release`],
+			errors: [`release #${match.id} (${match.tag_name}) is already published; a published release is never modified`],
 		};
 	}
 	const warnings: string[] = [];
@@ -499,8 +500,8 @@ function loadReleases(file: string): { ok: true; releases: ReleaseRecord[] } | {
 	return parseReleases(normalized.releases);
 }
 
-/** Reads package.json (version) + electron-builder.yml from the cwd — the
- *  workflow checks out the tagged revision before running the gate. */
+/** Reads package.json (version) + electron-builder.yml from the cwd, which
+ *  must be the tagged revision. */
 function loadRepoConfig(): { ok: true; pkg: unknown; config: unknown } | { ok: false; errors: Issues } {
 	const pkg = readJson("package.json");
 	if (!pkg.ok) return { ok: false, errors: [pkg.error] };
@@ -519,7 +520,7 @@ function loadRepoConfig(): { ok: true; pkg: unknown; config: unknown } | { ok: f
 
 function fail(errors: Issues): number {
 	for (const error of errors) console.error(`ERROR: ${error}`);
-	console.error("FAILED: the draft release gate found problems — do not publish; fix and re-run the release workflow.");
+	console.error("FAILED: the draft release check found problems: do not publish; fix them and check again.");
 	return 1;
 }
 

@@ -51,7 +51,7 @@ export function currentArch(platform: string = process.platform, arch: string = 
 // ---------------------------------------------------------------------------
 // Feed: latest.json on the fixed `nightly` release.
 
-export const DEFAULT_FEED_URL = "https://github.com/max-miller1204/learnharness-nightly/releases/download/nightly/latest.json";
+export const DEFAULT_FEED_URL = "https://github.com/max-miller1204/studenify/releases/download/nightly/latest.json";
 
 export interface FeedAsset {
 	url: string;

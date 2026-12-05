@@ -95,7 +95,7 @@ Read the relevant installed Next guide under `node_modules/next/dist/docs/` befo
 
 ## Client protocol
 
-A few routes form a contract for clients released separately from the server (the phone app, the desktop app pointed at a remote server): server info at `/.well-known/learnharness/server`, the token exchange, and the core chat flow. The contract is [`src/client-protocol/index.ts`](../src/client-protocol/index.ts), and the list of routes is in [the spec](specs/client-protocol.md). Client and server must speak the same `CLIENT_PROTOCOL_VERSION` exactly. When you change one of these routes or a type they return:
+A few routes form a contract for clients released separately from the server (a native phone app, the desktop app pointed at a remote server): server info at `/.well-known/learnharness/server`, the token exchange, and the core chat flow. The contract is [`src/client-protocol/index.ts`](../src/client-protocol/index.ts), and the list of routes is in [the spec](specs/client-protocol.md). Client and server must speak the same `CLIENT_PROTOCOL_VERSION` exactly. When you change one of these routes or a type they return:
 
 - If it breaks a client built against the old contract, bump `CLIENT_PROTOCOL_VERSION`.
 - If a client can live without it, add a capability string to `serverInfo()` in `src/server/server-info.ts` instead.

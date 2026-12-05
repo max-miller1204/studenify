@@ -1,7 +1,7 @@
 /**
  * The LearnHarness client protocol (roadmap item 21,
  * docs/specs/client-protocol.md): the contract a client released separately
- * from the server (the Expo phone app, the desktop app pointed at a remote
+ * from the server (a phone app, the desktop app pointed at a remote
  * server) codes against. Modeled on T3 Code's packages/contracts (MIT,
  * Copyright (c) 2026 T3 Tools Inc.): its environment descriptor, its
  * ORCHESTRATION_PROTOCOL_VERSION and its compatibility messages.
