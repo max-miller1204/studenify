@@ -83,3 +83,4 @@
 # .github/ and the gate
 /.github/ @max-miller1204
 /.agents/merge-gate.md @max-miller1204
+/docs/invariants.md @max-miller1204

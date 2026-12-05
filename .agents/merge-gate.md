@@ -15,6 +15,8 @@ This file decides whether jeb merges a pull request in this repository on its ow
 2. Otherwise **Cosmetic** when every change only alters how the app looks or reads: copy, spacing, color, icons, layout, docs and comments, with no change to what it does.
 3. Everything else is **Logic**.
 
+Not every doc is Cosmetic. `docs/invariants.md` is Held, because the Held content rules rest on it. `AGENTS.md` and anything under `.agents/skills/` steer the agents and the verification the Logic tier relies on, so changes to them are Logic.
+
 A PR that mixes tiers takes the strictest one: Held over Logic over Cosmetic. Any doubt means Held: when jeb cannot describe the change in one short sentence, cannot verify it, or cannot say that a wrong merge would be cheap to revert, it holds the PR.
 
 ## Tiers
@@ -148,3 +150,4 @@ Secrets in CI are under `/.github/` (environments, `workflow-secrets.test.cjs`).
 
 - `/.github/`: workflows (CI, nightly, release), CODEOWNERS, Dependabot settings and CI scripts.
 - `/.agents/merge-gate.md`: this file.
+- `/docs/invariants.md`: the invariants the Held content rules protect.
