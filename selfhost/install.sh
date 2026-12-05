@@ -13,7 +13,7 @@
 # The signature check needs OpenSSL 3 (on macOS: `brew install openssl@3`,
 # found under HOMEBREW_PREFIX, or /opt/homebrew and /usr/local when it is
 # unset) or Node.js on PATH. Environment: LH_HOME (default ~/.learnharness),
-# LH_FEED_URL (default: this fork's latest.json; its signature is read from
+# LH_FEED_URL (default: this repo's latest.json; its signature is read from
 # <LH_FEED_URL>.sig), LH_YES=1 (no questions), LH_UP_ARGS (extra flags for
 # `lh up`, e.g. "--no-tailscale --no-linger").
 set -eu
