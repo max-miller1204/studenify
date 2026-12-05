@@ -202,12 +202,11 @@ jobs:
           if [ -f previous-latest.json ] && info=$(node selfhost/scripts/verify-feed.ts previous-latest.json previous-latest.json.sig); then
             prev=$(node -p 'JSON.parse(process.argv[1]).tag' "$info")
           else
-            # This repo continues from the old repo's last nightly
-            # (v0.7.0-nightly.20261205.182), built from 204e8cb6, where this
-            # repo's history starts. With no signed nightly here to compare
-            # with, the notes and stats start there, not at the first commit.
-            # Every commit after it is this repo's, so a "(#N)" names one of
-            # this repo's PRs (PR numbers restarted with the repo).
+            # 204e8cb6 is the last commit carried over from the old repo, where
+            # this repo's history continues. With no signed nightly here to
+            # compare with, the notes and stats start there, not at the first
+            # commit. Every commit after it is this repo's, so a "(#N)" names
+            # one of this repo's PRs (PR numbers restarted with the repo).
             prev=204e8cb62926323e26bc0394f02c89b1e5606130
             echo "::warning::The previous nightly feed is missing or doesn't verify, so its notes are not used and the changes are listed since ${prev::12}."
           fi
@@ -242,25 +241,14 @@ jobs:
               echo "$summary"
               echo
             fi
-            if [ -n "$PREV" ]; then
-              echo "<details>"
-              echo "<summary>Full changelog</summary>"
-              echo
-              echo "### Changes since $PREV"
-              git log -n 200 --no-merges --format='- %s (%h)' "$PREV..$SHA"
-              echo
-              echo "</details>"
-              echo
-            else
-              # A nightly with no signed one before it still folds a (short) list, so clients read the summary above as one.
-              echo "<details>"
-              echo "<summary>Full changelog</summary>"
-              echo
-              echo "There is no earlier signed nightly to compare with."
-              echo
-              echo "</details>"
-              echo
-            fi
+            echo "<details>"
+            echo "<summary>Full changelog</summary>"
+            echo
+            echo "### Changes since $PREV"
+            git log -n 200 --no-merges --format='- %s (%h)' "$PREV..$SHA"
+            echo
+            echo "</details>"
+            echo
             echo "Nightly build of \`${SHA::12}\` from \`main\`."
             echo
             echo "Desktop installers are in Assets. For the server, see [self-hosting](${FORK_HOMEPAGE}/blob/main/docs/self-hosting.md)."

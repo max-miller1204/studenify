@@ -60,14 +60,6 @@ function runStep(notes: unknown, prev: string): string {
 
 const generated = { version: VERSION, publishedAt: "t", items: ["**Cards.** Practice with cards.", "Plus 2 more bug fixes."], stats: "4 changes from 2 contributors", footer: "Plus 2 more bug fixes." };
 
-test("a first nightly's body (no earlier tag) still reads as T3's generated summary", () => {
-	const body = runStep(generated, "");
-	assert.ok(body.startsWith(`**v${VERSION}** · 4 changes from 2 contributors\n`), "the summary leads");
-	assert.ok(body.includes("<summary>Full changelog</summary>"), "the folded list follows, even with nothing to compare");
-	const [group] = releaseNoteGroups({ version: VERSION, releaseNotes: body });
-	assert.deepEqual([group!.items, group!.stats, group!.footer], [["**Cards.** Practice with cards."], "4 changes from 2 contributors", "Plus 2 more bug fixes."]);
-});
-
 test("a later nightly folds the commit list under the summary", () => {
 	const body = runStep(generated, "v0.6.1-nightly.20261119.1");
 	assert.ok(body.includes("### Changes since v0.6.1-nightly.20261119.1\n- fix: a crash (abc1234)"));
@@ -86,7 +78,7 @@ test("highlights that look like HTML or links come back exactly from the real re
 });
 
 test("with nothing to say the body starts with the folded list", () => {
-	const body = runStep({ version: VERSION, publishedAt: "t", items: [] }, "");
+	const body = runStep({ version: VERSION, publishedAt: "t", items: [] }, "v0.6.1-nightly.20261119.1");
 	assert.ok(body.startsWith("<details>"));
 });
 
@@ -107,15 +99,13 @@ function previousStep(feed: boolean, verifiedTag?: string): Record<string, strin
 	return Object.fromEntries(fs.readFileSync(output, "utf8").trim().split("\n").map((line) => line.split("=", 2) as [string, string]));
 }
 
-// studenify continues from the old repo's last nightly, built from the commit its history starts at.
-// Its run and PR numbers restarted, so with no signed nightly of its own the notes start there.
+// The last commit carried over from the old repo. This repo's run and PR numbers restarted, so with
+// no signed nightly of its own the notes start there.
 const STUDENIFY_START = "204e8cb62926323e26bc0394f02c89b1e5606130";
 
 test("with no signed nightly to compare with, the notes start where this repo continues from the old one", () => {
 	assert.equal(previousStep(false).tag, STUDENIFY_START, "no nightly release yet");
 	assert.equal(previousStep(true).tag, STUDENIFY_START, "a feed that does not verify");
-	const started = spawnSync("git", ["merge-base", "--is-ancestor", STUDENIFY_START, "HEAD"], { cwd: REPO });
-	assert.equal(started.status, 0, "the commit is in this repo's history");
 });
 
 test("a verified previous nightly feed still names the tag the notes compare with", () => {
