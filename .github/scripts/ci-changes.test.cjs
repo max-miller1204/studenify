@@ -6,8 +6,8 @@ const path = require("node:path");
 const test = require("node:test");
 const { decide, pathsFile } = require("./ci-changes.cjs");
 
-const none = { typecheck: false, test: false, selfhost: false, standalone: false, mobile: false };
-const all = { typecheck: true, test: true, selfhost: true, standalone: true, mobile: false };
+const none = { typecheck: false, test: false, selfhost: false, standalone: false };
+const all = { typecheck: true, test: true, selfhost: true, standalone: true };
 
 test("docs-only and other inert changes skip every gated job", () => {
 	assert.deepEqual(decide(["docs/self-hosting.md", "README.md", ".claude/skills/x/SKILL.md", ".agents/skills/x/SKILL.md", ".mcp.json", ".codex/config.toml", "docs/specs/ci-foundation.md"]), none);
@@ -35,15 +35,8 @@ test("native renderer tests, helpers, fixtures and the e2e suite also run the st
 
 test("app code, workflows, the launcher and unknown paths run everything", () => {
 	for (const file of ["src/server/self-update.ts", ".github/workflows/ci.yml", ".github/scripts/ci-changes.cjs", "selfhost/lh.ts", "package-lock.json", "plugins/flashcards/x.js", "some-new-dir/file"]) {
-		assert.deepEqual(decide([file]), { ...all, mobile: file.startsWith(".github/") || file === "package-lock.json" }, file);
+		assert.deepEqual(decide([file]), all, file);
 	}
-});
-
-test("mobile changes use the isolated gate and shared core changes use both", () => {
-	assert.deepEqual(decide(["apps/mobile/package-lock.json"]), { ...none, mobile: true });
-	assert.deepEqual(decide(["src/client-protocol/index.ts"]), { ...all, mobile: true });
-	assert.deepEqual(decide(["src/core/view.ts"]), { ...all, mobile: true });
-	assert.deepEqual(decide(["public/fonts/cmunbx.ttf"]), { ...all, mobile: true });
 });
 
 test("one non-inert file in a docs change runs its gates", () => {
@@ -52,8 +45,8 @@ test("one non-inert file in a docs change runs its gates", () => {
 });
 
 test("--full and an unknown diff fail open", () => {
-	assert.deepEqual(decide(null, true), { ...all, mobile: true });
-	assert.deepEqual(decide(null), { ...all, mobile: true });
+	assert.deepEqual(decide(null, true), all);
+	assert.deepEqual(decide(null), all);
 });
 
 test("the command line prints one gate per line for GITHUB_OUTPUT", () => {
@@ -63,10 +56,10 @@ test("the command line prints one gate per line for GITHUB_OUTPUT", () => {
 		fs.writeFileSync(list, "docs/a.md\0tests/jobs.test.ts\0");
 		const script = path.join(__dirname, "ci-changes.cjs");
 		const run = (...args) => execFileSync(process.execPath, [script, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-		assert.equal(run("--paths", list), "typecheck=true\ntest=true\nselfhost=false\nstandalone=false\nmobile=false\n");
-		assert.equal(run("--paths", list, "--full"), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\nmobile=true\n");
-		assert.equal(run("--full"), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\nmobile=true\n");
-		assert.equal(run(), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\nmobile=true\n");
+		assert.equal(run("--paths", list), "typecheck=true\ntest=true\nselfhost=false\nstandalone=false\n");
+		assert.equal(run("--paths", list, "--full"), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\n");
+		assert.equal(run("--full"), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\n");
+		assert.equal(run(), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\n");
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
@@ -82,9 +75,9 @@ test("names Git would quote (non-ASCII, a newline) reach the gates as they are, 
 		git("add", "-A");
 		git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "base");
 		const names = [
-			"apps/mobile/src/\u00e9.ts",
+			"src/\u00e9.ts",
 			// Git never quoted a space; kept as a guard that splitting stays NUL-only.
-			"apps/mobile/src/course notes.ts",
+			"src/course notes.ts",
 			// Windows can't create a name with a newline.
 			...(process.platform === "win32" ? [] : ["docs/line\nbreak.md"]),
 		];
@@ -94,7 +87,7 @@ test("names Git would quote (non-ASCII, a newline) reach the gates as they are, 
 		}
 		git("add", "-A");
 		git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "names");
-		const gates = { ...none, mobile: true };
+		const gates = all;
 		const expected = [...names].sort();
 
 		// A pull request: ci.yml writes the diff to a file, the same command as the workflow's.
@@ -114,14 +107,14 @@ test("a --paths file that isn't NUL-separated runs every job instead of skipping
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-newline-paths-"));
 	try {
 		const list = path.join(dir, "paths");
-		// The old newline format: read as one name it would match nothing and skip Mobile.
-		fs.writeFileSync(list, "docs/a.md\napps/mobile/src/App.tsx\n");
+		// The old newline format: read as one name it would count as a doc and skip every job.
+		fs.writeFileSync(list, "docs/a.md\nsrc/App.tsx\n");
 		const script = path.join(__dirname, "ci-changes.cjs");
 		const run = () => execFileSync(process.execPath, [script, "--paths", list], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-		assert.equal(run(), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\nmobile=true\n");
+		assert.equal(run(), "typecheck=true\ntest=true\nselfhost=true\nstandalone=true\n");
 		// An empty diff is still an empty diff.
 		fs.writeFileSync(list, "");
-		assert.equal(run(), "typecheck=false\ntest=false\nselfhost=false\nstandalone=false\nmobile=false\n");
+		assert.equal(run(), "typecheck=false\ntest=false\nselfhost=false\nstandalone=false\n");
 		assert.equal(pathsFile("docs/a.md"), null);
 		assert.deepEqual(pathsFile("docs/a.md\0"), ["docs/a.md"]);
 	} finally {
