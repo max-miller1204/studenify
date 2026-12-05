@@ -62,7 +62,7 @@ jobs:
           declare -A dirs
           # Every published nightly the list returns, in any order: feed-check.ts
           # promotes the highest signed version among the feeds that verify, so
-          # when a release was published says nothing. max_candidates stays well
+          # the order the releases were published in does not matter. max_candidates stays well
           # above what nightly.yml's prune step keeps; past it the rest are left
           # out, with a warning.
           max_candidates=100
