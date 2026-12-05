@@ -11,11 +11,18 @@ const test = require("node:test");
 
 const OLD = "learnharness" + "-nightly";
 const old = (pattern) => new RegExp(pattern.replaceAll("OLD", OLD), "g");
+/** The desktop app's product name, in its own case (also spelled in parts). */
+const PRODUCT = "Learn" + "Harness-Nightly";
+/** The installers' file names, `<PRODUCT>-<version>...`, and the prefix constant `"<PRODUCT>"`. A repo
+ *  path segment (`.../<PRODUCT>/...`) is not followed by `-` or `"`, so it is never covered. */
+const installerName = () => new RegExp(String.raw`(?<![\w-])${PRODUCT}(?=[-"])`, "g");
+const installerNameReason = "The desktop installers' file names (electron-builder's artifactName), from the app's product name, kept until the rebrand spec.";
 
 /**
  * Each entry covers the occurrences its `pattern` matches in one file (`path`) or under a folder
- * (`prefix`). A line passes when no occurrence of the old name is left after every matching
- * entry's pattern is removed from it, so a new old-repo URL on a covered line still fails.
+ * (`prefix`). A line passes when no occurrence of the old name, in any case, is left after every
+ * matching entry's pattern (case as written) is removed from it, so a new old-repo URL on a
+ * covered line still fails.
  */
 const ALLOWLIST = [
 	{
@@ -43,6 +50,10 @@ const ALLOWLIST = [
 		pattern: old(String.raw`\x60OLD\.desktop\x60`),
 		reason: "Documents the desktop app's packaged Linux desktop entry.",
 	},
+	{ path: "electron-builder.yml", pattern: installerName(), reason: installerNameReason },
+	{ path: "scripts/verify-release.ts", pattern: installerName(), reason: `${installerNameReason} The release gate checks them.` },
+	{ path: "tests/verify-release.test.ts", pattern: installerName(), reason: "Fixture asset names for the release gate's tests." },
+	{ path: "tests/nightly-updater.test.ts", pattern: installerName(), reason: "Fixture installer names for the desktop updater's tests." },
 	{
 		prefix: "docs/specs/",
 		pattern: old("OLD"),
@@ -56,24 +67,26 @@ const ALLOWLIST = [
 ];
 
 const covers = (entry, file) => (entry.path ? file === entry.path : file.startsWith(entry.prefix));
+/** The old name in any case: GitHub matches owner and repo names case-insensitively. */
+const namesOld = (text) => text.toLowerCase().includes(OLD);
 
 /** Every occurrence the allowlist does not cover, and the entries that covered nothing. */
 function scan(files, allowlist) {
 	const used = new Set();
 	const hits = [];
 	for (const { file, text } of files) {
-		if (file.includes(OLD)) hits.push(`${file} (the path)`);
-		if (!text.includes(OLD)) continue;
+		if (namesOld(file)) hits.push(`${file} (the path)`);
+		if (!namesOld(text)) continue;
 		const entries = allowlist.filter((entry) => covers(entry, file));
 		text.split("\n").forEach((line, index) => {
-			if (!line.includes(OLD)) return;
+			if (!namesOld(line)) return;
 			let rest = line;
 			for (const entry of entries) {
 				const stripped = rest.replace(entry.pattern, "");
 				if (stripped !== rest) used.add(entry);
 				rest = stripped;
 			}
-			if (rest.includes(OLD)) hits.push(`${file}:${index + 1}: ${line.trim()}`);
+			if (namesOld(rest)) hits.push(`${file}:${index + 1}: ${line.trim()}`);
 		});
 	}
 	const stale = allowlist.filter((entry) => !used.has(entry)).map((entry) => entry.path ?? entry.prefix);
@@ -110,17 +123,18 @@ test("every tracked file names studenify, except the allowlisted uses of the old
 	assert.deepEqual(stale, [], "These allowlist entries cover nothing any more; remove them.");
 });
 
-test("an old-repo link fails even on a line or in a file the allowlist covers", () => {
+test("an old-repo link fails in any case, even on a line or in a file the allowlist covers", () => {
 	const url = `https://github.com/max-miller1204/${OLD}/issues/1`;
 	const files = [
-		{ file: "electron-builder.yml", text: `  name: ${OLD}\n  # see ${url}\n` },
+		{ file: "electron-builder.yml", text: `  name: ${OLD}\n  artifactName: "${PRODUCT}-\${version}.\${ext}"\n  # see ${url}\n  # see https://github.com/Max-Miller1204/${PRODUCT}/issues/2\n` },
 		{ file: "selfhost/tests/preview.test.ts", text: `"${OLD}-bot[bot]" ${url}\n` },
 		{ file: "docs/self-hosting.md", text: `curl -fsSL https://github.com/max-miller1204/${OLD}/releases/download/nightly/install.sh\n` },
+		{ file: "README.md", text: `https://github.com/max-miller1204/${OLD.toUpperCase()}/issues/3\n` },
 		{ file: "docs/specs/x.md", text: `${url}\n` },
 	];
 	const allowlist = ALLOWLIST.filter((entry) => ["electron-builder.yml", "selfhost/tests/preview.test.ts", "docs/specs/"].includes(entry.path ?? entry.prefix));
 	const { hits, stale } = scan(files, allowlist);
-	assert.deepEqual(hits.map((hit) => hit.split(":")[0]), ["electron-builder.yml", "selfhost/tests/preview.test.ts", "docs/self-hosting.md"]);
+	assert.deepEqual(hits.map((hit) => hit.split(": ")[0]), ["electron-builder.yml:3", "electron-builder.yml:4", "selfhost/tests/preview.test.ts:1", "docs/self-hosting.md:1", "README.md:1"]);
 	assert.deepEqual(stale, []);
 });
 
