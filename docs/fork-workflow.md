@@ -62,7 +62,7 @@ Security fixes don't wait for Monday. They arrive as one grouped PR per ecosyste
 | PR | How it merges |
 |---|---|
 | Minor/patch batch, or a security PR whose biggest change is minor or patch | The fork bot merges it (squash) once `Check` passes. `.github/workflows/dependabot-merge.yml` runs on `workflow_run` after CI, so it always runs `main`'s copy, and merges the exact commit `Check` passed on with the fork bot App token, so the merge runs CI and the nightly on `main`. The App is a bypass actor of the `main` ruleset, so no review is needed; GitHub auto-merge would wait for one, because it never uses a bypass. |
-| A major, or a security PR that needs a major | Waits for an agent: one review round and a `verify-learnharness` run, then `gh pr merge <N> --auto --squash`, which merges once the owner approves. |
+| A major, or a security PR that needs a major | Waits for an agent, then goes through the merge gate (`.agents/merge-gate.md`) like any other PR. In the gate, a major of `electron`, `electron-builder` or `electron-updater`, or of a GitHub Action (it changes `.github/`), is Held for the owner. The minor and patch updates the fork bot merges (first row) do not go through the gate. |
 | `pi`, or any PR touching Pi or typebox | Arrives red by design. The SDK plugins' lockfiles pin Pi and typebox through their generated `.sdk/package.json`. An agent runs `npm install` at the root, then `npm run sdk && npm install` in each SDK plugin, adapts code to Pi's changes, pushes to the Dependabot branch, and then treats it like a major. |
 
 Dependabot reads the SDK plugins through their committed `.sdk/package.json` (only that file is committed; the rest of `.sdk/` stays generated). `Lint` fails when one is missing or differs from what `npm run sdk` writes.
@@ -112,7 +112,7 @@ A reusable workflow sees only the secrets its caller passes, even in a job that 
 - **Enable Actions.** GitHub turns off workflows inherited by a fork until you click "I understand my workflows, go ahead and enable them" on the Actions tab. Nothing builds until then.
 - **Branch protection on `main`:** require the `Check` status check, nothing else.
 - **The secret environments** in "Secrets" above, each with a deployment branch rule for `main` only, created before any workflow names them (GitHub creates a missing environment on first use, with no branch rule). Keep a spending cap on the OpenRouter key at OpenRouter. Optional: an `OPENROUTER_MODEL` repository variable to change the model.
-- **Rulesets on `main` and the bot branches.** The `main` ruleset requires a PR approved by the code owner (`.github/CODEOWNERS`), with the owner and the fork bot App as bypass actors. The Dependabot merge relies on the App's bypass. A second ruleset, `protected-branches`, lets only the owner, the fork bot and Dependabot create, push or delete branches matching `refs/heads/dependabot/**/*`, `refs/heads/upstream-*` and `refs/heads/upstream-*/**/*`. The two `upstream-*` patterns are left over from the removed upstream workflows: they block only branches named `upstream-*`, which nothing creates.
+- **Rulesets on `main` and the bot branches.** The `main` ruleset requires a PR, and the code owner's approval when the PR touches a path `.github/CODEOWNERS` owns, with the owner and the fork bot App as bypass actors. The Dependabot merge relies on the App's bypass. A second ruleset, `protected-branches`, lets only the owner, the fork bot and Dependabot create, push or delete branches matching `refs/heads/dependabot/**/*`, `refs/heads/upstream-*` and `refs/heads/upstream-*/**/*`. The two `upstream-*` patterns are left over from the removed upstream workflows: they block only branches named `upstream-*`, which nothing creates.
 - Optional: `PAUSE_NIGHTLY=true` as a repository variable stops publishing nightlies.
 
 ## What lives where
@@ -129,7 +129,7 @@ A reusable workflow sees only the secrets its caller passes, even in a job that 
 | `.github/workflows/pr-preview.yml`, `pr-preview-publish.yml` | PR preview builds, their publishing and cleanup (`lh preview` in `selfhost/src/preview.ts`) |
 | `.github/dependabot.yml`, `.github/workflows/dependabot-merge.yml`, `.github/scripts/dependabot-merge.cjs` | Dependency update PRs and the fork bot's merge of minor/patch ones |
 | `.github/actions/fork-bot-token/` | Mints the fork bot App token for the Dependabot merge |
-| `.github/CODEOWNERS` | Makes the owner the code owner of every file, so a `main` ruleset that requires code owner review requires the owner's approval |
+| `.agents/merge-gate.md`, `.github/CODEOWNERS` | The merge gate: which PRs an agent may merge and which wait for the owner. CODEOWNERS names the owner on the gate's Held paths, so the `main` ruleset's code owner review blocks a Held PR until the owner approves (`.github/scripts/merge-gate.test.cjs` keeps the two in sync) |
 | [`fork-roadmap.md`](fork-roadmap.md) | Work considered and deliberately deferred |
 
 ## Upstream releases
