@@ -60,7 +60,7 @@ describe("GET /api/chats/:id/markdown", () => {
 	});
 
 	it("accented letters keep their base letter, not a dash", async () => {
-		for (const [title, file] of [
+		for (const [title, file] of <[string, string][]>[
 			["Résumé of Gödel’s Théorème", "resume-of-godel-s-theoreme.md"],
 			["İstanbul", "istanbul.md"],
 			["Exercise 1️⃣2", "exercise-1-2.md"], // a keycap's marks still separate numbers
