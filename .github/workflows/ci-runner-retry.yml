@@ -24,7 +24,7 @@ jobs:
     # `workflows: [CI]` matches by name, so the path pins it to ci.yml rather
     # than any workflow a PR adds under the same name.
     if: >-
-      github.repository == 'max-miller1204/learnharness-nightly' &&
+      github.repository == 'max-miller1204/studenify' &&
       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.conclusion != 'success'
     # One decision per CI run at a time; a later completion of the same run

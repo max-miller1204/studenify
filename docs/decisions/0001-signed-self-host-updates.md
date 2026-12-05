@@ -50,5 +50,5 @@ Installs activate code only from a feed that carries a valid Ed25519 signature f
 - A token that can only write releases can no longer get code onto an install: it can withhold updates (the stale warning shows that), but anything it publishes is refused.
 - Signing does not protect against code that lands on `main`: the nightly builds and signs whatever passes CI there. Protecting `main` is separate work.
 - A fresh install is trust on first use: `install.sh` itself is fetched from the release unauthenticated. Updates after that are verified.
-- Windows and Linux desktop apps and the phone app's over-the-air updates are outside this decision; the Mac desktop app relies on Apple's code signing.
+- Windows and Linux desktop apps are outside this decision; the Mac desktop app relies on Apple's code signing.
 - Versions installed before installs checked signatures can't be activated by hand without `--allow-unverified`.

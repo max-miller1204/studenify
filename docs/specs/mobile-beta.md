@@ -1,5 +1,7 @@
 # LearnHarness Nightly mobile beta (roadmap #22)
 
+> The Expo app (`apps/mobile`) this spec built was removed in M3a (max-miller1204/slack-agent#42), with its CI job and release workflow. The server side stays: the client protocol, pairing and the capabilities in "Practice and optional capabilities" below. The rest is kept as written.
+
 Approved by the owner on 2026-11-18 as “Approve the revised mobile plan.” See the [approved revised plan and evidence](t3-thread://v2/7b5ba43d-a4e4-4388-a505-3d60b101c0fc/thread:delegated-task:command%3Amcp%3Acabf6398-4973-4ebf-9e10-a839e574d62a%3Adelegate-task%3Aprepare-roadmap-item22-mobile-plan-1), [owner decisions in #240](https://github.com/max-miller1204/learnharness-nightly/pull/240), and [protocol #246](https://github.com/max-miller1204/learnharness-nightly/pull/246).
 
 Session list search, the kind switch, Rename, Export as Markdown and Delete (mobile parity area 4) are specified in [mobile session basics](mobile-session-basics.md).
@@ -10,7 +12,7 @@ Session list search, the kind switch, Rename, Export as Markdown and Delete (mob
 - Scan the same QR shown by `lh pair` and Settings → Devices with `expo-camera`. Request camera permission when the learner chooses Scan. Show the decoded HTTPS destination and wait for Connect. Paste the pairing link or type the HTTPS origin and one-time code as fallbacks.
 - Read the public server descriptor before pairing and on connect or reconnect. Use exact protocol 1. Send the version header, display the protocol's client-too-old and server-too-old messages, and handle a later 426. Against a server without either optional capability, ordinary pairing, teaching, and the main practice loop still work.
 - List, create, and resume teaching sessions. Send text, answer built-in questions, see teacher replies live, stop a turn, and retry a failed reply. Render settled text and existing session image snapshots. The server's record is the authority after a send, stream settlement, foreground, or reconnect. Use both SSE routes and detach and invalidate old streams on a server change. When a write's response is lost, reconcile with the record before offering a fresh send. Protocol 1 has no client write idempotency key.
-- Provider setup and other genuinely web-only interactions use the browser. The full graph and folder browser, side questions, mid-turn steering, and dictation are deferred. Push notifications are outside beta 1. OTA updates follow [mobile auto updates](mobile-auto-updates.md). Photos and individual files upload as in follow-up 2 below. Folder uploads follow in a later mobile PR.
+- Provider setup and other genuinely web-only interactions use the browser. The full graph and folder browser, side questions, mid-turn steering, and dictation are deferred. Push notifications are outside beta 1. OTA updates had their own spec, removed with the app. Photos and individual files upload as in follow-up 2 below. Folder uploads follow in a later mobile PR.
 
 ## Practice and optional capabilities
 
@@ -24,9 +26,9 @@ Start from a topic, bring a problem, or resume a session. Create with `POST /api
 
 ## Package and release
 
-`apps/mobile` is an independent Expo npm project with its own lockfile, TypeScript, ESLint, Metro and EAS configuration. It imports the shared protocol and portable core source. React and React Native resolve from the mobile installation; the root Next app excludes mobile files from its typecheck and lint. Required CI **Check** includes an isolated mobile install, Expo dependency checks, lint, typecheck, tests, and iOS and Android bundle exports for mobile, shared-source and CI changes.
+`apps/mobile` is an independent Expo npm project with its own lockfile, TypeScript, ESLint, Metro and EAS configuration. It imports the shared protocol and portable core source. React and React Native resolve from the mobile installation; the root Next app excludes mobile files from its typecheck and lint. Until the app was removed, required CI **Check** included an isolated mobile install, Expo dependency checks, lint, typecheck, tests, and iOS and Android bundle exports for mobile, shared-source and CI changes.
 
-Both stores display **LearnHarness Nightly**. The iOS bundle ID and the Android package are both `com.maxmiller.learnharness.nightly`, under the owner's namespace rather than upstream's `com.learnharness`. EAS builds store binaries for TestFlight and Play internal testing. iOS beta updates arrive as OTA updates, with a new build only when the native fingerprint changes ([mobile auto updates](mobile-auto-updates.md)). The owner designates accounts, testers and a tailnet test server before signing and submission. See the [mobile release runbook](../../apps/mobile/README.md).
+Both stores display **LearnHarness Nightly**. The iOS bundle ID and the Android package are both `com.maxmiller.learnharness.nightly`, under the owner's namespace rather than upstream's `com.learnharness`. EAS builds store binaries for TestFlight and Play internal testing. iOS beta updates arrive as OTA updates, with a new build only when the native fingerprint changes. The owner designates accounts, testers and a tailnet test server before signing and submission.
 
 ## Acceptance proof
 
@@ -34,7 +36,7 @@ Both stores display **LearnHarness Nightly**. The iOS bundle ID and the Android 
 - **Android emulator, beta server:** Also prove graph-picked practice start, repeated thinking, no early reveal, conclusion and Next, discard with no new turn, and handoff to the exact session. Compare device counts for signed-out and already-paired browser handoff. Record an emulator camera limitation as a proof gap if virtual camera capture is unavailable.
 - **Owner iPhone and Play:** On the exact TestFlight build over Tailscale, scan both QR generators, cold-relaunch into the default, create and answer a teaching session, observe live reply, background and resume, stop a hanging turn, and revoke and re-pair. Complete a native practice problem through reveal and Next. Exercise signed-out and repeated signed-in browser handoff. Compare the saved transcript in the browser. Record build numbers, server revision, and OS versions. Confirm the matching AAB can be installed from Play internal testing.
 
-The verifier uses the [mobile proof recipe](../../.claude/skills/prove-learnharness/references/features/mobile-beta.md). Build and emulator work use the coordinated ThinkPad slot. Interact with devices through T3 device tools.
+The verifier used the mobile proof recipe of the former prove-learnharness skill. Build and emulator work use the coordinated ThinkPad slot. Interact with devices through T3 device tools.
 
 ## Full lesson view (follow-up 1)
 

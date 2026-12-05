@@ -2,7 +2,7 @@ name: Set up dependencies
 description: >-
   Node 26 plus the root and plugin node_modules, restored from a cache keyed
   exactly on the lockfiles, or installed with npm ci and saved. CI only:
-  nightly.yml and release.yml keep cold installs. See docs/specs/ci-foundation.md.
+  nightly.yml and nightly-desktop.yml keep cold installs. See docs/specs/ci-foundation.md.
 inputs:
   electron:
     description: Set to "true" to restore the Electron download cache and fetch the Electron binary up front

@@ -120,13 +120,11 @@ goal); each line names the rule it matched, and a rule that never fired means
 the scenario fell through to its fallback.
 
 **What e2e does not drive.** The web target reaches the web UI and the HTTP API
-only. Not driven: the Electron desktop window, the phone app (`apps/mobile`)
-unless the config has a mobile target, and the self-hosted `lh` launcher
-(`selfhost/`) with its update and rollback flow
-([#447](https://github.com/max-miller1204/learnharness-nightly/issues/447)).
-For those, run their own tests (`node --test selfhost/tests/*.test.ts`,
-`cd apps/mobile && npm test`) and say in the handover that the surface was not
-driven.
+only. Not driven: the Electron desktop window and the self-hosted `lh`
+launcher (`selfhost/`) with its update and rollback flow, which have no
+scripted drive beyond their unit tests.
+For those, run their own tests (`node --test selfhost/tests/*.test.ts`) and say
+in the handover that the surface was not driven.
 
 Signed self-host updates are checked by hand against a test-key build and the
 feed fixture (`mise run feed:keys`, `selfhost:test-build`, `feed:publish`,

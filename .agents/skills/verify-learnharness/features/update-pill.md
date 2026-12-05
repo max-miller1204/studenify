@@ -22,4 +22,4 @@ Which footer control has focus after each key (`document.activeElement`'s test i
 ## Gotchas
 
 - A question dock does not claim Enter right after it shows; the test waits before it picks an answer.
-- The self-host update and rollback flow and the Electron window are not driven by e2e ([#447](https://github.com/max-miller1204/learnharness-nightly/issues/447)).
+- The self-host update and rollback flow and the Electron window are not driven by e2e; only their unit tests cover them.

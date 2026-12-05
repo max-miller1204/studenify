@@ -36,7 +36,6 @@ jobs:
       test: ${{ steps.detect.outputs.test }}
       selfhost: ${{ steps.detect.outputs.selfhost }}
       standalone: ${{ steps.detect.outputs.standalone }}
-      mobile: ${{ steps.detect.outputs.mobile }}
     steps:
       # Depth 2 brings the base commit the PR's merge commit is diffed against.
       - uses: actions/checkout@v7
@@ -246,52 +245,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  mobile:
-    name: Mobile
-    needs: changes
-    if: needs.changes.outputs.mobile == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      EXPO_NO_TELEMETRY: "1"
-    defaults:
-      run:
-        working-directory: apps/mobile
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: apps/mobile/package-lock.json
-      - run: npm ci
-      - run: npm run deps:check
-      # OTA config and the fingerprint guard. See docs/specs/mobile-auto-updates.md.
-      - name: Update config is complete
-        run: |
-          npx expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
-          node ../../.github/scripts/mobile-release.cjs check-config "$RUNNER_TEMP/expo-config.json" eas.json
-      - name: The iOS fingerprint hashes Expo native modules
-        run: |
-          npx expo-updates runtimeversion:resolve --platform ios > "$RUNNER_TEMP/runtime.json"
-          node ../../.github/scripts/mobile-release.cjs expo-modules "$RUNNER_TEMP/runtime.json"
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      # The production export, with the dev-only session opener set on
-      # purpose: a release or update bundle must never carry it
-      # (apps/mobile/src/workspace-view.ts).
-      - name: export:ios, with the CI-only session opener set
-        env:
-          EXPO_PUBLIC_CI_OPEN_SESSIONS: chat_zzcicanary_a,chat_zzcicanary_b
-        run: |
-          npm run export:ios
-          if grep -rlaE "EXPO_PUBLIC_CI_OPEN_SESSIONS|zzcicanary" dist/ios; then
-            echo "::error::the production iOS bundle carries the CI-only session opener"
-            exit 1
-          fi
-      - run: npm run export:android
-
   # The required status check for main. It fails when any other job fails, is
   # cancelled, or is skipped although `changes` said it was needed, so splitting
   # or resharding jobs needs no branch-protection change. Add every new job to
@@ -300,7 +253,7 @@ jobs:
   check:
     name: Check
     if: ${{ always() }}
-    needs: [changes, lint, typecheck, test, selfhost, standalone, mobile]
+    needs: [changes, lint, typecheck, test, selfhost, standalone]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
