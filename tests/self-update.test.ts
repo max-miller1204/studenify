@@ -146,6 +146,17 @@ describe("self-hosted updater", () => {
 		assert.deepEqual(f.flags.merged[0]!.map((g) => g.version), [NEWER, NEXT, CURRENT, OLDER], "the whole history goes to the cache");
 	});
 
+	it("a notes cache that throws never fails a check: the version is still offered with its notes", async () => {
+		const f = fake({ mergeNotes: () => { throw new Error("EACCES: notes cache"); } });
+		f.flags.latest = NEWER;
+		const u = createSelfUpdater(f.deps);
+		await u.check();
+		assert.equal(u.state().status, "available");
+		assert.equal(u.state().version, NEWER);
+		assert.equal(u.state().message, null);
+		assert.deepEqual(u.state().releaseNotes.map((g) => g.version), [NEWER, NEXT]);
+	});
+
 	it("dates the offered note from the feed's own pointer time when its own is unreadable, and an older note by its build day", async () => {
 		for (const c of DATE_CASES) for (const shape of noteTimeShapes(c)) {
 			// latest.json as the feed serves it, read the way the launcher reads it.

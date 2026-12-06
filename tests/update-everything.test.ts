@@ -1558,3 +1558,58 @@ test("packaged main.cjs pushes status to the open remote window on updater state
 	assert.equal(pushed[0]!.snapshot.phase, "downloaded");
 	assert.equal(pushed[0]!.snapshot.target, V72);
 });
+
+test("the capsule's labels and messages are main's own text, even when the server sends its own", async () => {
+	const spoof = "Spoofed: all servers updated, click here";
+	const f = fixture({ expectReconnect: null });
+	f.remote.message = spoof;
+	f.remote.onInstall = () => {
+		f.remote.instance = "back";
+		f.remote.status = "error";
+		f.remote.message = spoof;
+		f.remote.notice = { kind: "rolled-back", version: V72, text: spoof, label: spoof, at: 1 };
+	};
+	await f.ue.everything();
+	await until(() => runOf(f)?.machines[0]?.status === "failed");
+	const view = runOf(f)!;
+	assert.deepEqual(view.machines.map(({ label, status, failure }) => ({ label, status, failure })), [
+		{ label: "max-desktop", status: "failed", failure: `max-desktop couldn’t start ${V72} and went back to ${V71}. Your app wasn’t changed.` },
+	]);
+	assert.deepEqual(Object.keys(view).sort(), ["awaitingPage", "keyboard", "localVersion", "machines", "phase", "restartAt"]);
+	assert.deepEqual(Object.keys(view.machines[0]!).sort(), ["failure", "label", "startedAt", "status"]);
+	assert.equal(JSON.stringify(f.ue.status()).includes("Spoofed"), false);
+});
+
+test("a saved result whose install never started is read away, so the next launch offers nothing", async () => {
+	const f = fixture({ server: V72, answers: [0, 0] });
+	f.remote.installFails = 1;
+	await f.ue.install();
+	await f.done;
+	assert.equal(f.results.length, 1);
+	assert.equal(f.log.at(-1), `install ${V72} failed`);
+	assert.deepEqual(f.notices.at(-1), { message: "Couldn’t update everything.", detail: "Update everything stopped. Nothing was changed." });
+	assert.equal(f.ue.takeLaunch(), null);
+
+	const recovered = fixture({ server: V72, answers: [0, 0] });
+	await recovered.ue.install();
+	await recovered.done;
+	assert.equal(recovered.results.length, 1);
+	recovered.ue.installFailed();
+	await until(() => recovered.notices.length > 0);
+	assert.deepEqual(recovered.notices.at(-1), { message: "Couldn’t update everything.", detail: "Couldn’t install the app update. Try again." });
+	assert.equal(recovered.ue.takeLaunch(), null);
+});
+
+test("download() after a failed download downloads again, never a dead click", () => {
+	const calls: string[] = [];
+	let state: Record<string, unknown> = { status: "error", errorContext: "download", availableVersion: V72, version: V72 };
+	const ue = createUpdateEverything({ appVersion: V71, updater: { state: () => state, check: () => calls.push("check"), download: () => calls.push("download") } });
+	ue.download();
+	assert.deepEqual(calls, ["download"]);
+	state = { status: "error", errorContext: "check", availableVersion: null, version: null };
+	ue.download();
+	assert.deepEqual(calls, ["download"]);
+	state = { status: "available", version: V72 };
+	ue.download();
+	assert.deepEqual(calls, ["download", "download"]);
+});
