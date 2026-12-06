@@ -11,7 +11,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Specs and docs
 
 - New specs are GitHub issues titled `Spec: <topic>`, published by idea-to-spec and revised in place. `docs/specs/` keeps the specs of shipped work.
-- Docs and code comments hold only what stays true: no status tables, done or later lists, counts, or "currently", "not yet" or "today" claims. Specs are exempt.
+- Docs hold only what stays true: no status tables, done or later lists, counts, or "currently", "not yet" or "today" claims. Specs are exempt.
+- Comments are banned in the TS, JS and CSS files the repo owns; vendored and generated files are left as they are. Only these stay: `@ts-expect-error` with no other text, while TypeScript still needs it; bundler hints such as `turbopackIgnore`; an `eslint-disable` that names its rule; a `#!` line; `/** */` doc comments in the sources the plugin SDK is built from (`scripts/build-plugin-types.mjs`) that the published API reference prints: its types, their members and the supporting types they use (`scripts/build-plugin-api-reference.mjs`, kept in sync by `tests/plugin-api-reference.test.ts`); and in a ported file its license notice and any comment crediting where the code came from, which stay as they are: changing one is Held under `.agents/merge-gate.md`. Put the why in the PR description or the Spec issue.
+- Upstream ports are written with no comments beyond those forms.
 
 ## Verification
 
