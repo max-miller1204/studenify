@@ -98,12 +98,12 @@ test("a saved CLI background job is refused before model execution while opt-in 
 });
 
 test("providerKeyPresent('claude-code') is true when enabled+installed even with an unauthenticated CLI status", { skip: process.platform === "win32" }, async (t) => {
+	const original = process.env.PATH;
 	setup(t);
 	const dir = mkdtempSync(join(tmpdir(), "claude-signed-out-"));
 	writeFileSync(join(dir, "claude"), "#!/bin/sh\necho '{\"loggedIn\":false}'\nexit 1\n", { mode: 0o755 });
-	const path = process.env.PATH;
-	process.env.PATH = `${dir}${delimiter}${path ?? ""}`;
-	t.after(() => { process.env.PATH = path; rmSync(dir, { recursive: true, force: true }); });
+	process.env.PATH = `${dir}${delimiter}${process.env.PATH ?? ""}`;
+	t.after(() => { process.env.PATH = original; rmSync(dir, { recursive: true, force: true }); });
 	assert.equal(providerKeyPresent("claude-code"), false);
 	assert.equal((await save({ enabled: true })).status, 200);
 	assert.equal(claudeCodeAvailable(), true);
