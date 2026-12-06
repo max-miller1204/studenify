@@ -57,6 +57,9 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 	const models = scenario.models ?? ["e2e-strong", "e2e-cheap", "e2e-vision"];
 	const vars = options.vars ?? {};
 	const fired = new Map<string, number>();
+	// Bumped by /__fake/reset, so a hold taken before a reset can't free a
+	// count made after it.
+	let generation = 0;
 	let requests = 0;
 	let failMode: FailMode = "none";
 
@@ -79,7 +82,8 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 	const firedKey = (rule: Rule, body: Body) => `${textOf((body.messages ?? []).find((x) => x.role === "user")?.content)}\u0000${rule.id}`;
 	// A times-limited rule is held as soon as it is picked, so a request that
 	// arrives while its reply is still pending doesn't get it too. `release`
-	// gives the hold back when the reply is never sent; it runs at most once.
+	// gives the hold back when the reply is never sent; it runs at most once,
+	// and not at all after a reset.
 	const pick = (body: Body): { id: string; reply: Reply; release: () => void } => {
 		for (const rule of scenario.rules ?? []) {
 			if (!matches(rule, body)) continue;
@@ -87,8 +91,9 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 			const key = firedKey(rule, body);
 			fired.set(key, (fired.get(key) ?? 0) + 1);
 			let held = true;
+			const heldIn = generation;
 			const release = () => {
-				if (!held) return;
+				if (!held || heldIn !== generation) return;
 				held = false;
 				const left = (fired.get(key) ?? 1) - 1;
 				if (left > 0) fired.set(key, left);
@@ -130,6 +135,7 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 		if (req.method === "GET" && url.pathname === "/__fake/state") return json(res, 200, { requests, fail: failMode });
 		if (req.method === "POST" && url.pathname === "/__fake/reset") {
 			fired.clear();
+			generation++;
 			return json(res, 200, { reset: true });
 		}
 		if (req.method === "POST" && url.pathname === "/__fake/fail") {

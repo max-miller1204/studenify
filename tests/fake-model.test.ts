@@ -1,5 +1,5 @@
 /**
- * The e2e fake model (#446): tests/e2e/support/fake-model.ts. A `times`
+ * The e2e fake model: tests/e2e/support/fake-model.ts. A `times`
  * rule counts only once its scripted reply is sent, so an injected failure
  * (http500, broken-stream, hang) or a request that closes before its delayed
  * reply leaves the rule for the retry.
@@ -17,13 +17,14 @@ const scenario = path.join(root, "scenario.json");
 fs.writeFileSync(scenario, JSON.stringify({
 	rules: [
 		{ id: "once", match: { lastIncludes: "goal" }, reply: { text: "zz-once" }, times: 1 },
-		{ id: "slow", match: { lastIncludes: "slow" }, reply: { text: "zz-slow", delayMs: 300 }, times: 1 },
+		{ id: "slow", match: { lastIncludes: "slow" }, reply: { text: "zz-slow", delayMs: 1000 }, times: 1 },
 	],
 	fallback: { text: "zz-fallback" },
 }));
 
+const log = path.join(root, "model.jsonl");
 let fake: Awaited<ReturnType<typeof startFakeModel>>;
-before(async () => { fake = await startFakeModel({ scenario, log: path.join(root, "model.jsonl") }); });
+before(async () => { fake = await startFakeModel({ scenario, log }); });
 after(async () => {
 	await fake.close();
 	fs.rmSync(root, { recursive: true, force: true });
@@ -45,6 +46,14 @@ const reply = async (text: string) => {
 	const res = await ask(text);
 	assert.equal(res.status, 200);
 	return ((await res.json()) as { choices: Array<{ message: { content: string } }> }).choices[0]?.message.content;
+};
+// The fake model logs each request once it has picked a rule for it.
+const logged = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0);
+const until = async (ok: () => boolean | Promise<boolean>, what: string) => {
+	for (const end = Date.now() + 5000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 10))) {
+		if (await ok()) return;
+	}
+	assert.fail(`timed out waiting for ${what}`);
 };
 // `delayMs` holds back streamed replies only.
 const streamed = async (text: string) => {
@@ -87,19 +96,36 @@ describe("fake model times-limited rules", () => {
 
 	it("keeps the rule when the request closes before its delayed reply", async () => {
 		const stop = new AbortController();
+		const seen = logged();
 		const pending = ask("slow", { stream: true, signal: stop.signal });
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await until(() => logged() > seen, "the first request to be picked");
 		stop.abort();
 		await assert.rejects(pending);
-		await new Promise((resolve) => setTimeout(resolve, 50));
-		assert.equal(await streamed("slow"), "zz-slow");
+		// Until the server sees the close, the rule is still held and a retry
+		// gets the fallback; once it does, the retry gets the scripted reply.
+		await until(async () => (await streamed("slow")) === "zz-slow", "the held rule to be released");
 		assert.equal(await streamed("slow"), "zz-fallback");
 	});
 
 	it("does not give a pending rule to a request that arrives meanwhile", async () => {
+		const seen = logged();
 		const first = streamed("slow");
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await until(() => logged() > seen, "the first request to be picked");
 		assert.equal(await streamed("slow"), "zz-fallback");
 		assert.equal(await first, "zz-slow");
+	});
+
+	it("ignores a release from before a reset", async () => {
+		const stop = new AbortController();
+		const seen = logged();
+		const stale = ask("slow", { stream: true, signal: stop.signal });
+		await until(() => logged() > seen, "the first request to be picked");
+		await fetch(`${fake.control}/__fake/reset`, { method: "POST" });
+		const fresh = streamed("slow");
+		await until(() => logged() > seen + 1, "the second request to be picked");
+		stop.abort();
+		await assert.rejects(stale);
+		assert.equal(await fresh, "zz-slow");
+		assert.equal(await streamed("slow"), "zz-fallback");
 	});
 });
