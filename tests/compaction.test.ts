@@ -10,6 +10,7 @@ import {
 	estimateTokens,
 	keptIndexFor,
 	newCompactionMarker,
+	newPlanBlockMessage,
 	newUserMessage,
 	planTreeToText,
 	serializeForSummary,
@@ -506,5 +507,29 @@ describe("compaction marker id format", () => {
 			at: "2026-10-05T00:00:00.000Z",
 		});
 		assert.match(marker.id, /^msg_[0-9a-z]+_[0-9a-f]{8}$/);
+	});
+});
+
+describe("model-facing guards", () => {
+	it("toLlmMessages emits no message for a plan-block marker", () => {
+		const block = { kind: "full", at: "2026-10-01T00:00:00.000Z", current: "n1", nodes: [{ id: "n1", title: "PLAN-BLOCK-TITLE", status: "current" }], edges: [] };
+		const marker = newPlanBlockMessage("call-plan", block);
+		const before = newUserMessage("teach me");
+		const after = assistantText("a1", "here is the plan");
+		const out = toLlmMessages([before, marker, after] as never);
+		assert.equal(out.length, 2);
+		assert.equal((out[0] as never as { content: string }).content, "teach me");
+		assert.equal((out[1] as { role: string }).role, "assistant");
+		const flat = JSON.stringify(out);
+		assert.ok(!flat.includes("PLAN-BLOCK-TITLE"));
+		assert.ok(!flat.includes("call-plan"));
+		assert.deepEqual(toLlmMessages([marker] as never), []);
+	});
+
+	it("COMPACTED_HISTORY_HEADER states a routine cut, that the summary replaces prior history, and that what follows is verbatim", () => {
+		assert.match(COMPACTED_HISTORY_HEADER, /COMPACTED/);
+		assert.match(COMPACTED_HISTORY_HEADER, /summarized to fit the context window/i);
+		assert.match(COMPACTED_HISTORY_HEADER, /summary below replaces it/i);
+		assert.match(COMPACTED_HISTORY_HEADER, /after this message is the verbatim recent transcript/i);
 	});
 });

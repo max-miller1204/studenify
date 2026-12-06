@@ -1245,3 +1245,87 @@ describe("deriveView (the argument's geometry)", () => {
 		assert.deepEqual(view.impLinks, [{ id: "arg_ab", premises: ["a", "b"], conclusion: "c" }]);
 	});
 });
+
+describe("graph schema guards", () => {
+	it("after a write, the graph store files contain chain lines and no stored edge records", () => {
+		const chat = fixtureChat("Edge guard", user("u_edge", "edge guard"));
+		mergeFindings(
+			chat.id,
+			{
+				propositions: [
+					{ id: "e1", name: "Edge one", statement: "Edge guard premise one", aliases: [] },
+					{ id: "e2", name: "Edge two", statement: "Edge guard premise two", aliases: [] },
+					{ id: "e3", name: "Edge three", statement: "Edge guard conclusion", aliases: [] },
+				],
+				chains: [{ premises: ["e1", "e2"], conclusion: "e3" }],
+			},
+			{ links: [] },
+			graphDeps,
+			sessionSource(chat.id),
+		);
+		assert.ok(!Object.keys(LEDGER_FILES).some((key) => /edge/i.test(key)));
+		assert.deepEqual(fs.readdirSync(PATHS.graph).filter((name) => /edge/i.test(name)), []);
+		const chainLines = fs.readFileSync(LEDGER_FILES.chains, "utf-8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
+		const mine = chainLines.filter((line) => (line.provenance as Array<{ chatId: string }>).some((pt) => pt.chatId === chat.id));
+		assert.equal(mine.length, 1);
+		assert.equal((mine[0]!.premises as string[]).length, 2);
+		assert.equal(typeof mine[0]!.conclusion, "string");
+		for (const name of fs.readdirSync(PATHS.graph).filter((n) => n.endsWith(".jsonl"))) {
+			for (const line of fs.readFileSync(`${PATHS.graph}/${name}`, "utf-8").split("\n")) {
+				if (!line.trim()) continue;
+				let record: unknown;
+				try {
+					record = JSON.parse(line);
+				} catch {
+					continue;
+				}
+				const r = record as Record<string, unknown>;
+				assert.ok(!("from" in r && "to" in r), `${name} stores an edge record: ${line}`);
+			}
+		}
+	});
+
+	it("a link-append node line with a different name leaves getGraph's merged name as the first line's", () => {
+		const chat = fixtureChat("Name guard", user("u_name", "name guard"));
+		mergeFindings(
+			chat.id,
+			{ propositions: [{ id: "nm1", name: "Original label", statement: "Name guard statement", aliases: [] }], chains: [] },
+			{ links: [] },
+			graphDeps,
+			sessionSource(chat.id),
+		);
+		const created = getGraph(graphStore).nodes.find((n) => n.statement === "Name guard statement")!;
+		const other = fixtureChat("Name guard link", user("u_name2", "name guard again"));
+		mergeFindings(
+			other.id,
+			{ propositions: [{ id: "nm2", name: "Relabelled", statement: "Name guard rephrased", aliases: [] }], chains: [] },
+			{ links: [{ id: "nm2", linkTo: created.id }] },
+			graphDeps,
+			sessionSource(other.id),
+		);
+		const lines = graphStore.readNodes().filter((n) => n.id === created.id);
+		assert.deepEqual(lines.map((n) => n.name), ["Original label", "Relabelled"]);
+		const merged = getGraph(graphStore).nodes.find((n) => n.id === created.id)!;
+		assert.equal(merged.name, "Original label");
+		assert.equal(merged.statement, "Name guard statement");
+		assert.ok(merged.aliases.includes("Name guard rephrased"));
+		assert.equal(graphSnapshot(graphDeps).propositions.find((n) => n.id === created.id)!.name, "Original label");
+	});
+
+	it("graphSnapshot().chains deep-equals the merged stored chains (premises, conclusion), not derived edges", () => {
+		const node = (id: string) => ({ id, name: id, statement: `${id} statement`, aliases: [], createdAt: "2026-09-30T00:00:00.000Z", provenance: [{ chatId: "chat_sg", messageId: "" }] });
+		for (const id of ["n_sga", "n_sgb", "n_sgc", "n_sgd"]) graphStore.appendNode(node(id));
+		const line = (id: string, premises: string[], conclusion: string, chatId: string, createdAt: string): GraphChain => ({ id, premises, conclusion, createdAt, provenance: [{ chatId, messageId: "" }] });
+		graphStore.appendChain(line("arg_sg1", ["n_sga", "n_sgb"], "n_sgc", "chat_sg", "2026-09-30T00:00:00.000Z"));
+		graphStore.appendChain(line("arg_sg1", ["n_sga", "n_sgb"], "n_sgc", "chat_sg2", "2026-10-01T00:00:00.000Z"));
+		graphStore.appendChain(line("arg_sg2", ["n_sgc"], "n_sgd", "chat_sg", "2026-09-30T00:00:00.000Z"));
+		const mine = (chains: GraphChain[]) => chains.filter((c) => c.id === "arg_sg1" || c.id === "arg_sg2");
+		const snapshot = graphSnapshot(graphDeps);
+		assert.deepEqual(mine(snapshot.chains), [
+			{ id: "arg_sg1", premises: ["n_sga", "n_sgb"], conclusion: "n_sgc", createdAt: "2026-09-30T00:00:00.000Z", provenance: [{ chatId: "chat_sg", messageId: "" }, { chatId: "chat_sg2", messageId: "" }] },
+			{ id: "arg_sg2", premises: ["n_sgc"], conclusion: "n_sgd", createdAt: "2026-09-30T00:00:00.000Z", provenance: [{ chatId: "chat_sg", messageId: "" }] },
+		]);
+		assert.deepEqual(snapshot.chains, getGraph(graphStore).chains);
+		assert.ok(snapshot.edges.some((e) => e.from === "n_sga" && e.to === "arg_sg1"));
+	});
+});

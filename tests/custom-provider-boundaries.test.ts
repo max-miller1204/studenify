@@ -375,3 +375,33 @@ test("settings-write failure restores previous key/config and reports failure", 
 	assert.equal(res.status, 500); assert.ok(!(await res.text()).includes("private-io-details"));
 	assert.equal(keys.keyValue(CUSTOM_PROVIDER.envVar), "old-key"); assert.deepEqual(current(), before);
 });
+test("after an apiKey connect and a pin edit, settings.json never contains the key", async () => {
+	const key = "sk-custom-guard-9f8e7d6c5b4a";
+	assert.equal((await mutate({ baseUrl: "http://keyed/v1", authMode: "apiKey", key })).status, 200);
+	assert.equal(requests[0]?.authorization, `Bearer ${key}`);
+	assert.equal(keys.keyValue(CUSTOM_PROVIDER.envVar), key);
+	assert.ok(fs.readFileSync(path.join(scratch, "auth.json"), "utf8").includes(key), "the key lives in the auth store");
+	assert.equal(current().customProvider.authMode, "apiKey");
+	assert.ok(!fs.readFileSync(settingsFile, "utf8").includes(key));
+	assert.equal((await mutate({ overrides: { m: { context: 2048 } } }, "PATCH")).status, 200);
+	assert.ok(!fs.readFileSync(settingsFile, "utf8").includes(key));
+	assert.ok(!(await (await get(true)).text()).includes(key));
+});
+test("two connects with the same key yield different random 32-hex credentialBindingIds", async () => {
+	const { createHash } = await import("node:crypto");
+	const key = "sk-binding-guard-0a1b2c3d";
+	const ids: string[] = [];
+	for (let i = 0; i < 2; i++) {
+		assert.equal((await mutate({ baseUrl: "http://same/v1", authMode: "apiKey", key })).status, 200);
+		ids.push(current().customProvider.credentialBindingId);
+	}
+	for (const id of ids) {
+		assert.match(id, /^[a-f0-9]{32}$/);
+		for (const algorithm of ["md5", "sha1", "sha256", "sha512"]) {
+			for (const input of [key, `http://same/v1${key}`, `${key}http://same/v1`, JSON.stringify(["http://same/v1", key])]) {
+				assert.ok(!createHash(algorithm).update(input).digest("hex").includes(id), `${algorithm} of the credential`);
+			}
+		}
+	}
+	assert.notEqual(ids[0], ids[1]);
+});

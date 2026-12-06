@@ -13,6 +13,7 @@ import {
 	CURRENT_SETTINGS_VERSION,
 	FACTORY_SETTINGS,
 	BACKGROUND_MODEL_ROLES,
+	COMPACTION_THRESHOLD_FLOOR,
 	isHexColor,
 	sanitizeUserSettings,
 } from "../src/core/settings.ts";
@@ -251,5 +252,94 @@ describe("sanitizeUserSettings", () => {
 			"auditor",
 			"sideQuestion",
 		]);
+	});
+});
+
+describe("sanitizeUserSettings guards", () => {
+	it("a model slot or role override with only provider or only id loses its model", () => {
+		for (const model of [{ provider: "openrouter" }, { id: "x/y" }, { provider: "openrouter", id: 7 }, { provider: null, id: "x/y" }]) {
+			const out = sanitizeUserSettings({
+				version: 1,
+				models: { strong: { model }, cheap: { model, thinkingLevel: "low" } },
+				agent: { models: { researcher: { model }, extractor: { model, thinkingLevel: "high" } } },
+			});
+			assert.ok(out);
+			assert.equal(out.models?.strong, undefined, JSON.stringify(model));
+			assert.deepEqual(out.models?.cheap, { thinkingLevel: "low" }, JSON.stringify(model));
+			assert.equal(out.agent?.models?.researcher, undefined, JSON.stringify(model));
+			assert.deepEqual(out.agent?.models?.extractor, { thinkingLevel: "high" }, JSON.stringify(model));
+		}
+		const whole = sanitizeUserSettings({ version: 1, models: { strong: { model: { provider: "openrouter", id: "x/y" } } } });
+		assert.deepEqual(whole?.models?.strong, { model: { provider: "openrouter", id: "x/y" } });
+	});
+
+	it("customProvider.overrides: junk pin values drop individually while valid pins and the record survive", () => {
+		const out = sanitizeUserSettings({
+			version: 1,
+			general: { autoUpdate: false },
+			customProvider: {
+				baseUrl: "http://localhost:8000/v1",
+				models: [{ id: "a" }, { id: "b" }],
+				overrides: {
+					a: { context: 512, maxTokens: -3, reasoning: "yes" },
+					b: { context: 1.5, maxTokens: 64, reasoning: false },
+					c: { context: "big", maxTokens: 0, reasoning: null },
+					d: "pin",
+					" e ": { maxTokens: 1 },
+				},
+			},
+		});
+		assert.ok(out);
+		assert.deepEqual(out.general, { autoUpdate: false });
+		assert.equal(out.customProvider?.baseUrl, "http://localhost:8000/v1");
+		assert.deepEqual(out.customProvider?.models, [{ id: "a" }, { id: "b" }]);
+		assert.deepEqual(out.customProvider?.overrides, { a: { context: 512 }, b: { maxTokens: 64, reasoning: false }, e: { maxTokens: 1 } });
+	});
+
+	it("customProvider: invalid baseUrl, duplicate/empty model ids, non-true image and non-positive token counts drop", () => {
+		for (const baseUrl of ["ftp://host/v1", "not a url", "http://user:pw@host/v1", "http://host/v1?x=1", "", 42]) {
+			const out = sanitizeUserSettings({ version: 1, customProvider: { baseUrl } });
+			assert.equal(out?.customProvider?.baseUrl, undefined, String(baseUrl));
+		}
+		const out = sanitizeUserSettings({
+			version: 1,
+			customProvider: {
+				baseUrl: "  https://host.example/v1///  ",
+				models: [
+					{ id: " m1 ", image: true, reasoning: true, context: 8192, maxTokens: 1024 },
+					{ id: "m1", context: 4 },
+					{ id: "   " },
+					{ id: "" },
+					{ id: 5 },
+					null,
+					"m9",
+					{ id: "m2", image: "true", reasoning: 1, context: 0, maxTokens: -5 },
+					{ id: "m3", image: false, context: 1.5, maxTokens: "100" },
+				],
+			},
+		});
+		assert.ok(out);
+		assert.equal(out.customProvider?.baseUrl, "https://host.example/v1");
+		assert.deepEqual(out.customProvider?.models?.map((m) => m.id), ["m1", "m2", "m3"]);
+		assert.deepEqual(out.customProvider?.models?.slice(1), [{ id: "m2" }, { id: "m3" }]);
+		const first = sanitizeUserSettings({ version: 1, customProvider: { models: [{ id: " m1 ", image: true, reasoning: true, context: 8192, maxTokens: 1024 }] } });
+		assert.deepEqual(first?.customProvider?.models, [{ id: "m1", image: true, reasoning: true, context: 8192, maxTokens: 1024 }]);
+	});
+
+	it("graph: the dead embedding/clustering/labeling/embeddingModel keys are dropped", () => {
+		const out = sanitizeUserSettings({ graph: { enabled: true, embedding: true, clustering: true, labeling: true, embeddingModel: "x" } });
+		assert.deepEqual(out?.graph, { enabled: true });
+	});
+
+	it("compaction.thresholdTokens: below the floor clamps up, fractions floor, junk drops", () => {
+		assert.equal(COMPACTION_THRESHOLD_FLOOR, 32_000);
+		assert.equal(sanitizeUserSettings({ compaction: { thresholdTokens: 10 } })?.compaction?.thresholdTokens, 32_000);
+		assert.equal(sanitizeUserSettings({ compaction: { thresholdTokens: 0.5 } })?.compaction?.thresholdTokens, 32_000);
+		assert.equal(sanitizeUserSettings({ compaction: { thresholdTokens: 100_000.9 } })?.compaction?.thresholdTokens, 100_000);
+		assert.equal(sanitizeUserSettings({ compaction: { thresholdTokens: 64_000 } })?.compaction?.thresholdTokens, 64_000);
+		for (const junk of [0, -1, NaN, Infinity, -Infinity, "64000", null, true, {}]) {
+			const out = sanitizeUserSettings({ compaction: { thresholdTokens: junk, includeReasoning: true } });
+			assert.deepEqual(out?.compaction, { includeReasoning: true }, `junk ${String(junk)} drops`);
+		}
 	});
 });
