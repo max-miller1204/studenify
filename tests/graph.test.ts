@@ -1249,7 +1249,7 @@ describe("deriveView (the argument's geometry)", () => {
 describe("graph schema guards", () => {
 	it("after a write, the graph store files contain chain lines and no stored edge records", () => {
 		const chat = fixtureChat("Edge guard", user("u_edge", "edge guard"));
-		const before = new Set(fs.readdirSync(PATHS.graph));
+		const before = new Map(fs.readdirSync(PATHS.graph).map((name) => [name, fs.statSync(`${PATHS.graph}/${name}`).size]));
 		mergeFindings(
 			chat.id,
 			{
@@ -1265,14 +1265,15 @@ describe("graph schema guards", () => {
 			sessionSource(chat.id),
 		);
 		assert.ok(!Object.keys(LEDGER_FILES).some((key) => /edge/i.test(key)));
-		assert.deepEqual(fs.readdirSync(PATHS.graph).filter((name) => !before.has(name) && /edge/i.test(name)), []);
+		const written = fs.readdirSync(PATHS.graph).filter((name) => fs.statSync(`${PATHS.graph}/${name}`).size !== (before.get(name) ?? -1));
+		assert.deepEqual(written.filter((name) => /edge/i.test(name)), []);
 		const chainLines = fs.readFileSync(LEDGER_FILES.chains, "utf-8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
 		const mine = chainLines.filter((line) => (line.provenance as Array<{ chatId: string }>).some((pt) => pt.chatId === chat.id));
 		assert.equal(mine.length, 1);
 		assert.equal((mine[0]!.premises as string[]).length, 2);
 		assert.equal(typeof mine[0]!.conclusion, "string");
-		for (const name of Object.values(LEDGER_FILES).filter((file) => file.endsWith(".jsonl") && fs.existsSync(file))) {
-			for (const line of fs.readFileSync(name, "utf-8").split("\n")) {
+		for (const name of written.filter((file) => file.endsWith(".jsonl"))) {
+			for (const line of fs.readFileSync(`${PATHS.graph}/${name}`).subarray(Math.max(0, before.get(name) ?? 0)).toString("utf-8").split("\n")) {
 				if (!line.trim()) continue;
 				let record: unknown;
 				try {
