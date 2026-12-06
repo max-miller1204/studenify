@@ -12,8 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - New specs are GitHub issues titled `Spec: <topic>`, published by idea-to-spec and revised in place. `docs/specs/` keeps the specs of shipped work.
 - Docs hold only what stays true: no status tables, done or later lists, counts, or "currently", "not yet" or "today" claims. Specs are exempt.
-- Comments are banned in TS, JS and CSS. Only these stay: `@ts-expect-error` with no other text, while TypeScript still needs it; bundler hints such as `turbopackIgnore`; an `eslint-disable` that names its rule; a `#!` line; and one short MIT license header in each ported file. Put the why in the PR description or the Spec issue.
-- Upstream ports are written without comments.
+- Comments are banned in the TS, JS and CSS files the repo owns; vendored and generated files are left as they are. Only these stay: `@ts-expect-error` with no other text, while TypeScript still needs it; bundler hints such as `turbopackIgnore`; an `eslint-disable` that names its rule; a `#!` line; and in each ported file one short MIT license header naming the source and its copyright. Put the why in the PR description or the Spec issue.
+- Upstream ports are written without comments, except that license header.
 
 ## Verification
 
