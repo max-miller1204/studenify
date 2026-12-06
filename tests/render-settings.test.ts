@@ -369,6 +369,7 @@ describe("render settings persistence", async () => {
 	process.env.LH_DATA_DIR = TMP_DATA;
 	const { readRenderSettings, writeRenderSettings } = await import("../src/store/render-settings.ts");
 	const { RENDER_SETTINGS_FILE } = await import("../config.ts");
+	assert.ok(path.resolve(RENDER_SETTINGS_FILE).startsWith(path.resolve(TMP_DATA) + path.sep), `render settings must resolve inside ${TMP_DATA}, not ${RENDER_SETTINGS_FILE}`);
 	after(() => {
 		if (originalDataDir === undefined) delete process.env.LH_DATA_DIR;
 		else process.env.LH_DATA_DIR = originalDataDir;
