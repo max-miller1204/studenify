@@ -5350,7 +5350,7 @@
 		{
 			"id": "selfhost/src/file-lock.ts:64",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:275 (#71)",
+			"ref": "selfhost/tests/auth-store.test.ts:278 (#71)",
 			"reason": "Removing a lock another holder took over would let two writers interleave. Guard test added in #71."
 		},
 		{
