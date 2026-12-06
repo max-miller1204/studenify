@@ -314,7 +314,7 @@ describe("archive packaging", () => {
 			assert.ok(listing.some((line) => line.endsWith("server/server.js")));
 			for (const line of listing) {
 				assert.equal(/(^|\/)\._/.test(line.split(/\s+/).at(-1)!), false, line);
-				assert.match(line, /\s(root|0)\/(root|wheel|0)\s/, line);
+				assert.match(line, /\s(root|0)(\/|\s+)(root|wheel|0)\s/, line);
 			}
 		} finally {
 			fs.rmSync(dir, { recursive: true, force: true });
@@ -368,9 +368,12 @@ describe("locks", () => {
 			holder.stdout.on("data", (chunk: Buffer) => { if (chunk.toString().includes("held")) resolve(); });
 			holder.on("exit", (code) => reject(new Error(`holder exited early (${code})`)));
 		});
-		assert.equal(lockIsHeld(file), true);
-		assert.equal(tryAcquireLock(file), undefined);
-		holder.kill("SIGKILL");
+		try {
+			assert.equal(lockIsHeld(file), true);
+			assert.equal(tryAcquireLock(file), undefined);
+		} finally {
+			holder.kill("SIGKILL");
+		}
 		assert.equal(await exited, "SIGKILL");
 		const taken = tryAcquireLock(file);
 		assert.ok(taken, "no stale lock after a crash");
