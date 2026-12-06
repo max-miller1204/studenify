@@ -17,7 +17,7 @@ const scenario = path.join(root, "scenario.json");
 fs.writeFileSync(scenario, JSON.stringify({
 	rules: [
 		{ id: "once", match: { lastIncludes: "goal" }, reply: { text: "zz-once" }, times: 1 },
-		{ id: "slow", match: { lastIncludes: "slow" }, reply: { text: "zz-slow", delayMs: 1000 }, times: 1 },
+		{ id: "slow", match: { lastIncludes: "slow" }, reply: { text: "zz-slow", delayMs: 2000 }, times: 1 },
 	],
 	fallback: { text: "zz-fallback" },
 }));
@@ -86,8 +86,9 @@ describe("fake model times-limited rules", () => {
 	it("keeps the rule after a hang", async () => {
 		await failWith("hang");
 		const stop = new AbortController();
+		const seen = logged();
 		const pending = ask("goal", { signal: stop.signal });
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await until(() => logged() > seen, "the hung request to be picked");
 		stop.abort();
 		await assert.rejects(pending);
 		await failWith("none");
