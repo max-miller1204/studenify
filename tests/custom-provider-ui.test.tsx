@@ -50,3 +50,37 @@ test("model controls use approved effort labels, right-align Save limits, and gr
 	const children = Array.from(element("custom-endpoint-editor").children); assert.ok(children.indexOf(help) > children.indexOf(element("custom-pins")));
 	assert.match(help.textContent ?? "", /do not resize backend context/); assert.match(help.textContent ?? "", /Off may not disable/);
 });
+async function mountKeys(customStatus: () => Promise<Response>) {
+	globalThis.fetch = async (input, init) => {
+		assert.equal(init?.method ?? "GET", "GET");
+		const url = String(input);
+		if (url.startsWith("/api/custom-provider")) return customStatus();
+		if (url === "/api/keys") return Response.json({ keys: [{ id: "GROQ_API_KEY", info: null, present: true, masked: "…ab12 (32 chars)", source: "file", shadowedByEnv: false }], providers: [{ id: "groq", envVar: "GROQ_API_KEY", label: "Groq" }] });
+		return Response.json({ keys: [], providers: [] });
+	};
+	host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+	await act(async () => root!.render(<InteractionLayersProvider><KeysSection /></InteractionLayersProvider>));
+}
+test("with the custom-provider status fetch rejecting, the Keys section still renders provider rows", async () => {
+	await mountKeys(async () => { throw new TypeError("network down"); });
+	assert.ok(element("group-provider-keys"));
+	assert.ok(element("key-groq_api_key-row"));
+	assert.match(element("key-groq_api_key-status").textContent ?? "", /ab12/);
+});
+test("clicking a writable key row shows a Cancel button beside Save that folds the editor", async () => {
+	await mountKeys(async () => Response.json({}));
+	await click("key-groq_api_key-row");
+	const save = element("key-groq_api_key-save");
+	const cancel = element("key-groq_api_key-cancel");
+	assert.equal(cancel.textContent, "Cancel");
+	assert.equal(save.parentElement, cancel.parentElement);
+	await click("key-groq_api_key-cancel");
+	assert.equal(document.querySelector('[data-testid="key-groq_api_key-editor"]'), null);
+	assert.ok(element("key-groq_api_key-row"));
+});
+test("a model id like org/m:v1.2 yields testid custom-pin-context-org_m_v1_2", async () => {
+	await mountKeys(async () => Response.json({ baseUrl: "http://fixture.invalid/v1", authMode: "keyless", keySource: "none", keyPresent: false, keyReuseRequired: false, models: [{ id: "org/m:v1.2" }], overrides: {}, manualModels: [] }, { headers: { etag: '"fixture"' } }));
+	await click("custom-endpoint-row-btn");
+	assert.equal(element("custom-pin-context-org_m_v1_2").getAttribute("aria-label"), "org/m:v1.2 context window in tokens");
+	assert.ok(element("custom-pin-row-org_m_v1_2"));
+});

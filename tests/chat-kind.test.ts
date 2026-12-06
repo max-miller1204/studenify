@@ -140,6 +140,17 @@ describe("session kind (practice sessions, 2026-10-04)", () => {
 		});
 	}
 
+	it("a chat file whose messages throw in projection is omitted while other chats still list", () => {
+		const healthy = chatStore.createChat("healthy neighbour");
+		const now = new Date().toISOString();
+		const corrupt = path.join(TMP_DATA, "chats", "chat_unprojectable.json");
+		fs.writeFileSync(corrupt, JSON.stringify({ id: "chat_unprojectable", title: "corrupt", createdAt: now, updatedAt: now, messages: null }));
+		const listed = chatStore.listChats();
+		fs.rmSync(corrupt);
+		assert.equal(listed.some((c) => c.id === "chat_unprojectable"), false);
+		assert.equal(listed.some((c) => c.id === healthy.id), true);
+	});
+
 	for (const stopReason of ["aborted", "error"] as const) {
 		it(`an ${stopReason} generation with no pose acknowledgement never waits for input`, () => {
 			const chat = chatStore.createChat(stopReason, "practice");

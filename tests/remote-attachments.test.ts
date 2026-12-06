@@ -34,6 +34,7 @@ const { folderDeletionScope } = await import("../src/core/index.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { persistTurn } = await import("../src/server/turn-service.ts");
 const { chatStore } = await import("../src/store/chats.ts");
+const { AttachmentSizeMismatch, writeAttachmentBytes } = await import("../src/store/attachment-bytes.ts");
 const { modelsNotConfigured, providerKeyMissing } = await import("../src/core/settings.ts");
 const { reserveAttachmentRequest, uploadAttachmentRequest, discardAttachmentRequest, startAttachmentRequest } = await import("../src/server/attachment-routes.ts");
 
@@ -526,4 +527,13 @@ test("retired opening PUT and folder renewal reject valid pending metadata", asy
 	assert.deepEqual([put.status, renewed.status], [404, 404]);
 	assert.equal((await put.json()).code, "opening-deleted");
 	assert.equal((await renewed.json()).code, "opening-deleted");
+});
+
+test("writeAttachmentBytes with an oversized stream and no Content-Length rejects and leaves at most size bytes on disk", async () => {
+	const file = path.join(root, `oversized-${randomUUID()}.bin`);
+	const chunks = [new Uint8Array(3).fill(1), new Uint8Array(10).fill(2), new Uint8Array(10).fill(3)];
+	const body = new ReadableStream<Uint8Array>({ pull(controller) { const next = chunks.shift(); if (next) controller.enqueue(next); else controller.close(); } });
+	await assert.rejects(writeAttachmentBytes(body, file, 5, new AbortController().signal), AttachmentSizeMismatch);
+	const written = fs.existsSync(file) ? fs.statSync(file).size : 0;
+	assert.ok(written <= 5, `wrote ${written} bytes past a 5-byte reservation`);
 });

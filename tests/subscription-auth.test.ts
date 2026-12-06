@@ -219,3 +219,20 @@ test("atomic store failed rename preserves original and leaves no temporary file
 		assert.deepEqual((await fs.readdir(f.directory)).filter((name) => name.endsWith(".tmp")), []);
 	} finally { await f.cleanup(); }
 });
+test("a provider progress event with diagnostic text exposes only the fixed progress wording in status", async () => {
+	const done = deferred<OAuthCredential>();
+	const diagnostic = "native diag: polling https://internal.x.ai/token?secret=fixture-diag-secret";
+	const f = await fixture({ login: async (_id, interaction) => {
+		interaction.notify({ type: "auth_url", url: "https://auth.x.ai/authorize", instructions: `instructions ${diagnostic}` });
+		interaction.notify({ type: "progress", message: diagnostic });
+		return done.promise;
+	} });
+	try {
+		const pending = f.controller.login("xai", true); await new Promise((resolve) => setImmediate(resolve));
+		const status = (await f.controller.status()).find((s: any) => s.providerId === "xai");
+		assert.equal(status.interaction.progress, "Waiting for the provider…");
+		assert(!JSON.stringify(await f.controller.snapshot()).includes("fixture-diag-secret"));
+		assert(!JSON.stringify(f.updates).includes("fixture-diag-secret"));
+		f.controller.cancel("xai"); done.resolve(credential("xai")); await pending;
+	} finally { await f.cleanup(); }
+});

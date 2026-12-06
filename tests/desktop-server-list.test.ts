@@ -2563,3 +2563,108 @@ test("the server's own sign-in is refused while it is removed or updated, and th
 	assert.equal(/signIn|sign-in/.test(await fs.readFile(path.join(shell, "server-list.js"), "utf8")), false);
 	assert.equal(/sign-in/.test(await fs.readFile(path.join(shell, "server-list-preload.cjs"), "utf8")), false);
 });
+
+test("cancel of an attempt carrying a server id sends that id, so a newer sign-in survives", { timeout: 10000 }, async () => {
+	const { remoteChatGPTSignIn } = require("../electron/remote-chatgpt.cjs");
+	const relay = (attemptId: string | undefined) => {
+		const bodies: Record<string, unknown>[] = [];
+		let port = 0;
+		const request = async (url: URL, options: RequestInit) => {
+			if (url.pathname === "/api/subscriptions/browser") {
+				const target = new URL(AUTHORIZE);
+				target.searchParams.set("redirect_uri", `http://127.0.0.1:${port}/auth/callback`);
+				target.searchParams.set("state", "fixture-state");
+				return new Response(null, { status: 303, headers: { Location: target.href } });
+			}
+			const body = JSON.parse(String(options.body));
+			bodies.push(body);
+			port = body.desktopRedirectPort ?? port;
+			return Response.json({ value: {}, ...(attemptId && { attemptId }), browserAction: "/api/subscriptions/browser?id=00000000-0000-4000-8000-000000000001" });
+		};
+		let opened!: () => void;
+		const browser = new Promise<void>((resolve) => { opened = resolve; });
+		return { request, browser, openExternal: async () => { opened(); }, cancels: () => bodies.filter((body) => body.op === "cancel").map((body) => body.attemptId) };
+	};
+	for (const attemptId of ["attempt-7", undefined]) {
+		const fixture = relay(attemptId);
+		const operation = new AbortController();
+		const signing = remoteChatGPTSignIn(beta, "beta-secret", { request: fixture.request, signal: operation.signal, openExternal: fixture.openExternal });
+		await fixture.browser;
+		operation.abort();
+		await assert.rejects(signing, { message: "ChatGPT sign-in ended. Try again." });
+		assert.deepEqual(fixture.cancels(), [attemptId]);
+	}
+	const fixture = relay("attempt-8");
+	const revoked = new AbortController();
+	const deferred: (() => Promise<void>)[] = [];
+	const signing = remoteChatGPTSignIn(beta, "beta-secret", { request: fixture.request, revoked: revoked.signal, deferCancel: (send: () => Promise<void>) => deferred.push(send), openExternal: fixture.openExternal });
+	await fixture.browser;
+	revoked.abort();
+	await assert.rejects(signing);
+	await deferred[0]!();
+	assert.deepEqual(fixture.cancels(), ["attempt-8"]);
+});
+
+test("when a window closes to show a problem, the list window opens before the old one closes", async (t) => {
+	const directory = await fs.mkdtemp(path.join(tmpdir(), "lh-desktop-problem-order-"));
+	const originalFetch = globalThis.fetch;
+	t.after(async () => { globalThis.fetch = originalFetch; await fs.rm(directory, { recursive: true, force: true }); });
+	let revoked = false;
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		switch (url.pathname) {
+			case PROTOCOL_ROUTES.serverInfo: return Response.json({ name: "Test server", protocolVersion: CLIENT_PROTOCOL_VERSION });
+			case PROTOCOL_ROUTES.token: return Response.json({ access_token: "alpha-secret", token_type: "Bearer" });
+			case PROTOCOL_ROUTES.session: return Response.json({ authenticated: !revoked });
+			default: throw new Error("Unexpected request " + url.pathname);
+		}
+	};
+	const events: string[] = [];
+	class OrderedWindow extends TestWindow {
+		constructor(options: ConstructorParameters<typeof TestWindow>[0] = {}) {
+			super(options);
+			events.push(`open ${TestWindow.all.length - 1}`);
+		}
+		override destroy() {
+			events.push(`close ${TestWindow.all.indexOf(this)}`);
+			super.destroy();
+		}
+	}
+	type FakeEvent = { sender: TestWindow["webContents"]; senderFrame: { url: string } };
+	let handler!: (event: FakeEvent, action: string, payload?: unknown) => Promise<unknown>;
+	const boot = () => createServerList({
+		app: { getPath: () => directory }, BrowserWindow: OrderedWindow, WebContentsView: TestView, safeStorage: fakeSafeStorage,
+		ipcMain: { handle: (_channel: string, callback: typeof handler) => { handler = callback; } },
+		session: { fromPartition: () => new TestSession() }, shell: { openExternal: async () => {} },
+		startLocal: async () => "http://localhost:3000", stopLocal: async () => {},
+		createLocalWindow: () => { const win = new OrderedWindow(); return { win, load: (url: string) => win.loadURL(url) }; },
+		setLocalMenu() {}, themeMode: () => "dark",
+	});
+	const isList = (win: TestWindow) => win.url.split("?")[0]!.endsWith("/server-list.html");
+	let controller = await boot();
+	await controller.launch();
+	const first = TestWindow.all.at(-1)!;
+	await handler({ sender: first.webContents, senderFrame: first.webContents.mainFrame }, "pair", { origin: alpha, code });
+	controller.close();
+	for (const window of TestWindow.all) if (!window.destroyed) window.destroy();
+
+	revoked = true;
+	controller = await boot();
+	const before = TestWindow.all.length;
+	events.length = 0;
+	await controller.launch();
+	const { created, first: remote, second: list } = TestWindow.since(before);
+	try {
+		assert.equal(created.length, 2);
+		assert.equal(remote.destroyed, true);
+		assert(isList(list));
+		assert.equal(list.snapshot?.problem?.kind, "pair");
+		const remoteIndex = TestWindow.all.indexOf(remote);
+		const listIndex = TestWindow.all.indexOf(list);
+		assert(events.indexOf(`open ${listIndex}`) >= 0);
+		assert(events.indexOf(`open ${listIndex}`) < events.indexOf(`close ${remoteIndex}`), events.join(", "));
+	} finally {
+		controller.close();
+		for (const window of TestWindow.all) if (!window.destroyed) window.destroy();
+	}
+});

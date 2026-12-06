@@ -110,3 +110,25 @@ test("renderer controls have no lease or general token bridge, and require the t
 	assert(!trustedSender({ sender: contents, senderFrame: mainFrame }, origin, BrowserWindow));
 	assert.equal(browserServiceSpawnEnv({ LH_DESKTOP_API_SECRET: secret, LH_DESKTOP_SERVER: "1" }).LH_DESKTOP_API_SECRET, undefined);
 });
+
+test("token-exchange response has access_token and no expires_in field", async () => {
+	const saved = { marker: process.env.LH_DESKTOP_SERVER, secret: process.env.LH_DESKTOP_API_SECRET };
+	try {
+		process.env.LH_DESKTOP_SERVER = "1";
+		process.env.LH_DESKTOP_API_SECRET = secret;
+		const response = await tokenExchange(new Request(`${origin}/oauth/token`, {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: secret, subject_token_type: "urn:learnharness:params:oauth:token-type:desktop-bootstrap" }),
+		}));
+		assert.equal(response.status, 200);
+		const body = await response.json() as Record<string, unknown>;
+		assert.equal(typeof body.access_token, "string");
+		assert.ok(body.access_token);
+		assert.equal(body.token_type, "Bearer");
+		assert.equal(Object.hasOwn(body, "expires_in"), false);
+	} finally {
+		if (saved.marker === undefined) delete process.env.LH_DESKTOP_SERVER; else process.env.LH_DESKTOP_SERVER = saved.marker;
+		if (saved.secret === undefined) delete process.env.LH_DESKTOP_API_SECRET; else process.env.LH_DESKTOP_API_SECRET = saved.secret;
+	}
+});

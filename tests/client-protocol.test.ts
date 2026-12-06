@@ -13,7 +13,7 @@ import { NextRequest } from "next/server";
 import ts from "typescript";
 import { proxy } from "../proxy.ts";
 import { mintToken } from "./helpers/auth-data-dir.ts";
-import { CLIENT_PROTOCOL_VERSION, hasCapability, LESSON_VIEW_ROUTES, PROTOCOL_HEADER, PROTOCOL_ROUTES, protocolMismatch, SERVER_INFO_PATH, SESSION_BASICS_ROUTES } from "../src/client-protocol/index.ts";
+import { BROWSER_HANDOFF_ROUTES, CLIENT_PROTOCOL_VERSION, hasCapability, LESSON_VIEW_ROUTES, PROTOCOL_HEADER, PROTOCOL_ROUTES, protocolMismatch, SERVER_INFO_PATH, SESSION_BASICS_ROUTES } from "../src/client-protocol/index.ts";
 import { serverInfo } from "../src/server/server-info.ts";
 import { GET as serverInfoRoute } from "../app/.well-known/learnharness/server/route.ts";
 
@@ -266,5 +266,17 @@ describe("client helpers", () => {
 		assert.equal(SESSION_BASICS_ROUTES.markdown("a/b"), "/api/chats/a%2Fb/markdown");
 		assert.equal(PROTOCOL_ROUTES.turnStream("c1"), "/api/chats/c1/stream");
 		assert.equal(PROTOCOL_ROUTES.image("c1", "f".repeat(64)), `/api/chats/c1/images/${"f".repeat(64)}`);
+	});
+
+	it("BROWSER_HANDOFF_ROUTES.chat('//evil.com') returns '/chat/%2F%2Fevil.com', a relative same-origin path", () => {
+		const base = "https://server.example.test";
+		for (const chatId of ["//evil.com", "https://evil.com", "/\\evil.com", "../../evil", "@evil.com"]) {
+			const route = BROWSER_HANDOFF_ROUTES.chat(chatId);
+			assert.ok(route.startsWith("/chat/"));
+			assert.ok(!route.startsWith("//"));
+			assert.equal(new URL(route, base).origin, base);
+			assert.equal(new URL(route, base).pathname.split("/").length, 3);
+		}
+		assert.equal(BROWSER_HANDOFF_ROUTES.chat("//evil.com"), "/chat/%2F%2Fevil.com");
 	});
 });

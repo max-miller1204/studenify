@@ -750,6 +750,24 @@ describe("graph ledger store", () => {
 		assert.ok(merged.aliases.includes("Phrasing m2"), "later phrasings join the aliases");
 		assert.deepEqual(merged.provenance.map((p) => p.messageId), ["m1", "m2"]);
 	});
+
+	it("an append after rewriteLedgers lands on its own line: both the rewritten and the appended node read back", () => {
+		const before = graphStore.readNodes();
+		const node = (id: string) => ({
+			id,
+			name: `Rewrite ${id}`,
+			statement: `Rewrite ${id}, elaborated.`,
+			aliases: [] as string[],
+			createdAt: "2026-08-22T00:00:00.000Z",
+			provenance: [{ chatId: "chat_c", messageId: id }],
+		});
+		graphStore.rewriteLedgers({ nodes: [...before, node("n_rewritten_a")] });
+		graphStore.appendNode(node("n_appended_b"));
+		const after = graphStore.readNodes();
+		graphStore.rewriteLedgers({ nodes: before });
+		assert.deepEqual(after.slice(before.length).map((n) => n.id), ["n_rewritten_a", "n_appended_b"]);
+		assert.deepEqual(after.slice(0, before.length), before);
+	});
 });
 
 // ─── session deletion (wave 6 — the first destructive ledger operation) ─────

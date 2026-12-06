@@ -63,3 +63,33 @@ test("independent plugin-data and provider-debug filename producers retain their
 		for (const call of matched) assert.ok(ignored(call), `${relative}: runtime data must not be traced`);
 	}
 });
+
+test("plugin agent record directories never become deployment assets", () => {
+	const { file, calls, ignored } = paths("src/store/plugin-agent-records.ts");
+	const resolved = calls.filter(call => call.expression.getText(file) === "path.resolve" && call.arguments[0]?.getText(file) === "directory");
+	assert.equal(resolved.length, 1);
+	assert.ok(ignored(resolved[0]!), `Runtime plugin agent data must not ship: ${resolved[0]!.getText(file)}`);
+});
+
+test("the plugin task record store's directory resolve retains its opt-out", () => {
+	const { file, calls, ignored } = paths("src/store/plugin-task-records.ts");
+	const resolved = calls.filter(call => call.expression.getText(file) === "path.resolve" && call.arguments[0]?.getText(file) === "directory");
+	assert.equal(resolved.length, 1);
+	assert.ok(ignored(resolved[0]!), `Runtime plugin task data must not ship: ${resolved[0]!.getText(file)}`);
+});
+
+test("plugin task directory realpath lookups never become build inputs", () => {
+	const relative = "src/store/plugin-task-records.ts";
+	const text = fs.readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
+	const file = ts.createSourceFile(relative, text, ts.ScriptTarget.Latest, true);
+	const calls: ts.CallExpression[] = [];
+	const visit = (node: ts.Node) => {
+		if (ts.isCallExpression(node) && node.expression.getText(file) === "fs.realpathSync") calls.push(node);
+		ts.forEachChild(node, visit);
+	};
+	visit(file);
+	assert.equal(calls.length, 2);
+	for (const call of calls) {
+		assert.ok(/\/\*\s*turbopackIgnore:\s*true\s*\*\//.test(text.slice(call.expression.end, call.arguments[0]!.getStart(file))), `Installed user data must not be traced: ${call.getText(file)}`);
+	}
+});
