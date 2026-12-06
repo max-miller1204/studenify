@@ -365,10 +365,15 @@ describe("physics sliders (fine-grained log, unchanged 2026-09-17)", () => {
 
 describe("render settings persistence", async () => {
 	const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-render-settings-"));
+	const originalDataDir = process.env.LH_DATA_DIR;
 	process.env.LH_DATA_DIR = TMP_DATA;
 	const { readRenderSettings, writeRenderSettings } = await import("../src/store/render-settings.ts");
 	const { RENDER_SETTINGS_FILE } = await import("../config.ts");
-	after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
+	after(() => {
+		if (originalDataDir === undefined) delete process.env.LH_DATA_DIR;
+		else process.env.LH_DATA_DIR = originalDataDir;
+		fs.rmSync(TMP_DATA, { recursive: true, force: true });
+	});
 
 	test("writeRenderSettings with an out-of-range value stores the snapped value on disk", () => {
 		const written = writeRenderSettings({ ...DEFAULT_RENDER_SETTINGS, nodeSize: 999, edgeWidth: -3 });
