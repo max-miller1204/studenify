@@ -11,7 +11,7 @@ const LEDGER = path.join(ROOT, "docs", "specs", "m3b-warning-ledger.json");
 const WARNING = /\b(note|workaround|never|must)\b/i;
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|css)$/;
 const SKIPPED = /(^|\/)(node_modules|vendor|dist|\.sdk|public)\//;
-const OUTCOMES = new Set(["test", "test-new", "lint", "issue", "no-hazard"]);
+const OUTCOMES = new Set(["test", "lint", "issue", "no-hazard"]);
 
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
 
@@ -63,9 +63,10 @@ export function checkLedger(ledger) {
 		if (!OUTCOMES.has(entry.outcome)) problems.push(`${entry.id}: unknown outcome ${entry.outcome}`);
 		if (entry.outcome !== "no-hazard" && !entry.ref) problems.push(`${entry.id}: ${entry.outcome} needs a ref`);
 		if (!entry.reason) problems.push(`${entry.id}: needs a reason`);
-		if (entry.outcome === "test" || entry.outcome === "test-new") {
-			const file = entry.ref.split(":")[0];
-			if (!fs.existsSync(path.join(ROOT, file))) problems.push(`${entry.id}: test file ${file} does not exist`);
+		if (entry.outcome === "test") for (const ref of entry.ref.split(";").map(part => part.trim()).filter(Boolean)) {
+			const match = ref.match(/^([^\s:]+):(\d+)/);
+			if (!match) { problems.push(`${entry.id}: test ref ${ref} is not path:line`); continue; }
+			if (!fs.existsSync(path.join(ROOT, match[1]))) problems.push(`${entry.id}: test file ${match[1]} does not exist`);
 		}
 		if (entry.outcome === "issue" && !/^https:\/\/github\.com\/max-miller1204\/studenify\/issues\/\d+$/.test(entry.ref)) problems.push(`${entry.id}: issue ref must be a studenify issue URL`);
 	}
