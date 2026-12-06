@@ -375,3 +375,21 @@ test("settings-write failure restores previous key/config and reports failure", 
 	assert.equal(res.status, 500); assert.ok(!(await res.text()).includes("private-io-details"));
 	assert.equal(keys.keyValue(CUSTOM_PROVIDER.envVar), "old-key"); assert.deepEqual(current(), before);
 });
+test("with file key and a different env key, the custom state uses the file record's key and binding together", async () => {
+	const { customAuthState, customKeyAuthorized } = await import("../src/server/custom-provider-auth.ts");
+	const cp = authorizeFixture({ baseUrl: "http://old/v1", authMode: "apiKey", models: [{ id: "m" }] }, "file-record-key");
+	for (const ignore of ["1", "0"]) {
+		process.env.LH_IGNORE_ENV_KEYS = ignore;
+		process.env[CUSTOM_PROVIDER.envVar] = "stale-env-copy";
+		authEnvRecord().fillGap.add(CUSTOM_PROVIDER.envVar);
+		try {
+			const state = customAuthState(true, cp);
+			assert.equal(state.key, "file-record-key");
+			assert.equal(state.fileKey, "file-record-key");
+			assert.equal(state.source, "file");
+			assert.equal(state.binding?.id, cp.credentialBindingId);
+			assert.equal(state.binding?.fileKeyBaseUrl, cp.baseUrl);
+			assert.ok(customKeyAuthorized(cp, state));
+		} finally { authEnvRecord().fillGap.delete(CUSTOM_PROVIDER.envVar); delete process.env[CUSTOM_PROVIDER.envVar]; }
+	}
+});

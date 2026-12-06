@@ -1145,3 +1145,73 @@ test("a refused desktop login shows the server's own reason, and Cancel with no 
 		assert.deepEqual(await bridge.cancel(), { ok: true, ended: false });
 	} finally { f.service.close(); }
 });
+
+test("a storage failure or transport suspension whose message mentions authorization does not mark the account for re-authorization", async () => {
+	let broken = false;
+	const storage = await loggedIn({ write: async () => { if (broken) throw Object.assign(new Error("authorization revoked, sign in again"), { code: "storage" }); } });
+	try {
+		broken = true;
+		await assert.rejects(storage.service.consent(false));
+		const status = await storage.service.status();
+		assert.notEqual(status.error, null);
+		assert.equal(status.accounts[0].connected, false);
+		assert.equal(status.accounts[0].canSignInAgain, false);
+	} finally { storage.service.close(); }
+	const settled = deferred<any>();
+	let armed = false;
+	const transport = await loggedIn({ change: (push) => { if (armed && !push.status.pending && push.status.error) settled.resolve(push.status); } });
+	try {
+		await assert.rejects(transport.service.select("missing-account"));
+		armed = true;
+		await transport.service.login();
+		await transport.callback({ error: "server_error", error_description: "authorization required, sign in again" });
+		const status = await settled.promise;
+		assert.notEqual(status.error, null);
+		assert.equal(status.accounts[0].connected, false);
+		assert.equal(status.accounts[0].canSignInAgain, false);
+	} finally { transport.service.close(); }
+});
+
+test("a discovery document naming a foreign jwks_uri is ignored and only the fixed JWKS URL is fetched", async () => {
+	const foreign = "https://keys.evil.invalid/jwks.json";
+	const f = await loggedIn({ provider: async (target) => {
+		if (target.endsWith("openid-configuration")) return Response.json({ issuer: "https://auth.openai.com", jwks_uri: foreign, revocation_endpoint: "https://auth.openai.com/api/accounts/oauth/revoke" });
+		if (target === foreign) return Response.json({ keys: [jwk] });
+		return undefined;
+	} });
+	try {
+		assert.ok(f.saved.activeId);
+		const jwksFetches = f.requests.filter((r) => r.url.includes("jwks"));
+		assert.ok(jwksFetches.length > 0);
+		assert.deepEqual(new Set(jwksFetches.map((r) => r.url)), new Set(["https://auth.openai.com/.well-known/jwks.json"]));
+		assert.ok(!f.requests.some((r) => r.url === foreign));
+	} finally { f.service.close(); }
+});
+
+test("the login() snapshot returned to callers contains no authorization URL, state or verifier", async () => {
+	const f = fixture();
+	try {
+		const snapshot = await f.service.login();
+		const text = JSON.stringify(snapshot);
+		assert.equal(snapshot.pending, true);
+		const params = f.url.searchParams;
+		for (const secret of [f.url.toString(), params.get("state")!, params.get("nonce")!, params.get("code_challenge")!, params.get("redirect_uri")!]) assert.ok(!text.includes(secret));
+		assert.ok(!/authorize|code_challenge|verifier|redirect_uri/i.test(text));
+		await f.callback(); await f.changed.promise;
+		const form = f.requests.find((r) => r.url === tokenUrl)!.form!;
+		assert.ok(!text.includes(form.get("code_verifier")!));
+	} finally { f.service.close(); }
+});
+
+test("the remote sign-in IPC reply is only {ok:true} or a fixed message, with no URL, port or token", async () => {
+	const origin = "https://remote-reply.example.test";
+	const token = "remote-bearer-secret";
+	const leaky = `http://127.0.0.1:53111/auth/callback?code=c0de&token=${token}`;
+	const ok = viaBridge(origin, token, { run: async () => ({ url: leaky, port: 53111, token }) });
+	assert.deepEqual(await ok.signIn(), { ok: true });
+	const failed = viaBridge(origin, token, { run: async () => { throw Object.assign(new Error(`${leaky} ${token}`), { url: leaky, port: 53111 }); } });
+	const reply = await failed.signIn();
+	assert.deepEqual(reply, { error: "ChatGPT sign-in failed. Try again." });
+	assert.ok(!JSON.stringify(reply).includes(token));
+	assert.ok(!JSON.stringify(reply).includes("53111"));
+});

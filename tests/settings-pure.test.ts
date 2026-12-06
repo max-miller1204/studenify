@@ -22,7 +22,7 @@ import {
 import { nextOverrides } from "../components/settings/keyboard-section.tsx";
 import { classifyKeys, keyStatusLine, type ProviderKeyInfo } from "../components/settings/keys-section.tsx";
 import type { AgentSettings, AuthKeyStatus, ModelsSettings } from "../src/core";
-import { resolveSettings, slotsConfigured } from "../src/core";
+import { CUSTOM_PROVIDER, resolveSettings, slotsConfigured } from "../src/core";
 import { setupStage } from "../components/setup-dialog.tsx";
 
 const mocha = BUILTIN_THEMES.find((t) => t.id === "catppuccin-mocha")!;
@@ -320,6 +320,16 @@ describe("classifyKeys — the Keys section's two-group projection", () => {
 	it("providers seam absent = addable empty, nothing crashes", () => {
 		const out = classifyKeys([], undefined);
 		assert.deepEqual(out.addable, []);
+	});
+
+	it("the custom endpoint key never lands in providerRows or unknownRows", () => {
+		const custom = synth(CUSTOM_PROVIDER.envVar, true);
+		for (const list of [providers, [...providers, { id: CUSTOM_PROVIDER.id, envVar: CUSTOM_PROVIDER.envVar, label: CUSTOM_PROVIDER.label }], undefined]) {
+			const out = classifyKeys([custom, synth("GROQ_API_KEY", true)], list);
+			assert.ok(!out.providerRows.some((r) => r.id === CUSTOM_PROVIDER.envVar));
+			assert.ok(!out.unknownRows.some((r) => r.id === CUSTOM_PROVIDER.envVar));
+			assert.ok(out.providerRows.some((r) => r.id === "GROQ_API_KEY"));
+		}
 	});
 });
 
