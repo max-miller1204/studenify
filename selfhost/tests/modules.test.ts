@@ -361,7 +361,7 @@ describe("locks", () => {
 		const file = path.join(home, "crash.lock");
 		const locksModule = pathToFileURL(path.join(import.meta.dirname, "..", "src", "locks.ts")).href;
 		const holder = spawn(process.execPath, ["--input-type=module", "-e",
-			`const { tryAcquireLock } = await import(${JSON.stringify(locksModule)}); if (!tryAcquireLock(${JSON.stringify(file)})) process.exit(3); process.stdout.write("held\\n"); setInterval(() => {}, 1000);`],
+			`const { tryAcquireLock } = await import(${JSON.stringify(locksModule)}); globalThis.heldLock = tryAcquireLock(${JSON.stringify(file)}); if (!globalThis.heldLock) process.exit(3); process.stdout.write("held\\n"); setInterval(() => { void globalThis.heldLock; }, 1000);`],
 		{ stdio: ["ignore", "pipe", "inherit"] });
 		const exited = new Promise<string | null>((resolve) => holder.on("exit", (_code, signal) => resolve(signal)));
 		await new Promise<void>((resolve, reject) => {

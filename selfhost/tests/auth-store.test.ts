@@ -198,9 +198,12 @@ describe("sessions", () => {
 		assert.equal(new Date(farFuture).getUTCFullYear(), 9999);
 		const now = Date.now();
 		issueSession(data, { method: "desktop", client, now });
+		const sessionsFile = path.join(authDir(data), "sessions.json");
+		const issued = JSON.parse(fs.readFileSync(sessionsFile, "utf8")).sessions as Array<{ method: string; expiresAt?: unknown }>;
+		assert.deepEqual(issued.map((s) => [s.method, s.expiresAt]), [["desktop", NEVER_EXPIRES]]);
 		const paired = createPairingLink(data, { now });
 		assert.ok(claimPairingCode(data, paired.code, client, { now }).ok);
-		const stored = JSON.parse(fs.readFileSync(path.join(authDir(data), "sessions.json"), "utf8")).sessions as Array<{ method: string; expiresAt?: unknown }>;
+		const stored = JSON.parse(fs.readFileSync(sessionsFile, "utf8")).sessions as Array<{ method: string; expiresAt?: unknown }>;
 		assert.deepEqual(stored.map((s) => s.method).sort(), ["desktop", "pairing"]);
 		for (const session of stored) {
 			assert.equal(session.expiresAt, NEVER_EXPIRES, session.method);
