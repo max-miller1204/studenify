@@ -130,7 +130,7 @@
 		{
 			"id": "app/api/stt/token/route.ts:1",
 			"outcome": "test",
-			"ref": "tests/server-keys.test.ts:249 (#69)",
+			"ref": "tests/server-keys.test.ts:249",
 			"reason": "The real Deepgram key must not reach the renderer; the NOTE on console permissions is operational, but key leakage is unguarded. Guard test added in #69."
 		},
 		{
@@ -3070,7 +3070,7 @@
 		{
 			"id": "components/settings/keys-section.tsx:2",
 			"outcome": "test",
-			"ref": "tests/server-keys.test.ts:227 (#69)",
+			"ref": "tests/server-keys.test.ts:227",
 			"reason": "Returning plaintext keys to the UI leaks secrets; existing tests check the mask format, not plaintext absence. Guard test added in #69."
 		},
 		{
@@ -3082,25 +3082,25 @@
 		{
 			"id": "components/settings/keys-section.tsx:126",
 			"outcome": "test",
-			"ref": "tests/settings-pure.test.ts:325 (#69)",
+			"ref": "tests/settings-pure.test.ts:325",
 			"reason": "The custom endpoint key appearing as a provider or unknown row; classifyKeys tests don't cover it. Guard test added in #69."
 		},
 		{
 			"id": "components/settings/keys-section.tsx:183",
 			"outcome": "test",
-			"ref": "tests/custom-provider-ui.test.tsx:70 (#69)",
+			"ref": "tests/custom-provider-ui.test.tsx:70",
 			"reason": "Removing Cancel leaves Esc as the only hidden way out of the paste prompt; untested. Guard test added in #69."
 		},
 		{
 			"id": "components/settings/keys-section.tsx:416",
 			"outcome": "test",
-			"ref": "tests/custom-provider-ui.test.tsx:64 (#69)",
+			"ref": "tests/custom-provider-ui.test.tsx:64",
 			"reason": "A failing custom status fetch blanking the provider list; no test covers that failure. Guard test added in #69."
 		},
 		{
 			"id": "components/settings/keys-section.tsx:762",
 			"outcome": "test",
-			"ref": "tests/custom-provider-ui.test.tsx:81 (#69)",
+			"ref": "tests/custom-provider-ui.test.tsx:81",
 			"reason": "Unsanitized ids with slashes/colons/dots break testid selectors; existing tests use a plain id. Guard test added in #69."
 		},
 		{
@@ -3676,7 +3676,7 @@
 		{
 			"id": "config.ts:66",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1250 (#70)",
+			"ref": "tests/graph.test.ts:1268 (#70)",
 			"reason": "Storing edges would create a second truth beside chains; no test asserts edges are absent on disk. Guard test added in #70."
 		},
 		{
@@ -3736,13 +3736,13 @@
 		{
 			"id": "electron/chatgpt.cjs:207",
 			"outcome": "test",
-			"ref": "tests/chatgpt-auth.test.ts:1149 (#69)",
+			"ref": "tests/chatgpt-auth.test.ts:1149",
 			"reason": "Recovery inferred from error text would force needless re-login; unguarded. Guard test added in #69."
 		},
 		{
 			"id": "electron/chatgpt.cjs:234",
 			"outcome": "test",
-			"ref": "tests/chatgpt-auth.test.ts:1175 (#69)",
+			"ref": "tests/chatgpt-auth.test.ts:1175",
 			"reason": "Following a discovery-supplied JWKS URL lets an attacker supply signing keys; unguarded. Guard test added in #69."
 		},
 		{
@@ -3760,7 +3760,7 @@
 		{
 			"id": "electron/chatgpt.cjs:378",
 			"outcome": "test",
-			"ref": "tests/chatgpt-auth.test.ts:1191 (#69)",
+			"ref": "tests/chatgpt-auth.test.ts:1191",
 			"reason": "Returning the auth URL to the renderer leaks state/PKCE; existing test checks no secret snapshot but not the URL. Guard test added in #69."
 		},
 		{
@@ -4042,7 +4042,7 @@
 		{
 			"id": "electron/remote-chatgpt.cjs:56",
 			"outcome": "test",
-			"ref": "tests/desktop-server-list.test.ts:2567 (#69)",
+			"ref": "tests/desktop-server-list.test.ts:2567",
 			"reason": "Cancelling without the id could end another device's sign-in; no remote-side test asserts the scoped id. Guard test added in #69."
 		},
 		{
@@ -4060,7 +4060,7 @@
 		{
 			"id": "electron/remote-chatgpt.cjs:147",
 			"outcome": "test",
-			"ref": "tests/chatgpt-auth.test.ts:1206 (#69)",
+			"ref": "tests/chatgpt-auth.test.ts:1206",
 			"reason": "Leaking URL/port/credential to the remote page; only the sender check is tested. Guard test added in #69."
 		},
 		{
@@ -4078,7 +4078,7 @@
 		{
 			"id": "electron/server-list.cjs:358",
 			"outcome": "test",
-			"ref": "tests/desktop-server-list.test.ts:2608 (#69)",
+			"ref": "tests/desktop-server-list.test.ts:2608",
 			"reason": "App running out of windows quits it on some platforms; ordering untested. Guard test added in #69."
 		},
 		{
@@ -4144,7 +4144,7 @@
 		{
 			"id": "electron/subscriptions.cjs:159",
 			"outcome": "test",
-			"ref": "tests/subscription-auth.test.ts:222 (#69)",
+			"ref": "tests/subscription-auth.test.ts:222",
 			"reason": "Forwarding native diagnostics could leak provider internals; unguarded. Guard test added in #69."
 		},
 		{
@@ -4228,7 +4228,7 @@
 		{
 			"id": "electron/update-everything.cjs:155",
 			"outcome": "test",
-			"ref": "tests/update-everything.test.ts:1562 (#71)",
+			"ref": "tests/update-everything.test.ts:1562",
 			"reason": "Page-supplied text in main's capsule could spoof the run; unguarded. Guard test added in #71."
 		},
 		{
@@ -4252,7 +4252,7 @@
 		{
 			"id": "electron/update-everything.cjs:365",
 			"outcome": "test",
-			"ref": "tests/update-everything.test.ts:1583 (#71)",
+			"ref": "tests/update-everything.test.ts:1583",
 			"reason": "A stale result would resurface a retry notice each launch; unguarded. Guard test added in #71."
 		},
 		{
@@ -4276,7 +4276,7 @@
 		{
 			"id": "electron/update-everything.cjs:826",
 			"outcome": "test",
-			"ref": "tests/update-everything.test.ts:1603 (#71)",
+			"ref": "tests/update-everything.test.ts:1603",
 			"reason": "A dead click after a failed download; this path in update-everything.cjs is unguarded. Guard test added in #71."
 		},
 		{
@@ -5164,7 +5164,7 @@
 		{
 			"id": "scripts/verify-nightly.ts:16",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:434 (#71)",
+			"ref": "tests/verify-release.test.ts:434",
 			"reason": "The nightly gate must verify the feed with install-trusted keys; only the non-SHA argument path is tested. Guard test added in #71."
 		},
 		{
@@ -5248,7 +5248,7 @@
 		{
 			"id": "selfhost/scripts/package-archive.ts:64",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:281 (#71)",
+			"ref": "selfhost/tests/modules.test.ts:281",
 			"reason": "bsdtar can add AppleDouble files/xattrs to the self-host archive; nothing checks archive contents. Guard test added in #71."
 		},
 		{
@@ -5266,7 +5266,7 @@
 		{
 			"id": "selfhost/src/auth-store.ts:34",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:195 (#71)",
+			"ref": "selfhost/tests/auth-store.test.ts:195",
 			"reason": "A missing or non-date expiry would make a rolled-back older build treat sessions as invalid. Guard test added in #71."
 		},
 		{
@@ -5308,7 +5308,7 @@
 		{
 			"id": "selfhost/src/backup.ts:92",
 			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:263 (#71)",
+			"ref": "selfhost/tests/supervisor.test.ts:263",
 			"reason": "Restoring userdata under a running server would corrupt data; the stop-before-restore ordering is not asserted. Guard test added in #71."
 		},
 		{
@@ -5350,19 +5350,19 @@
 		{
 			"id": "selfhost/src/file-lock.ts:64",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:278 (#71)",
+			"ref": "selfhost/tests/auth-store.test.ts:278",
 			"reason": "Removing a lock another holder took over would let two writers interleave. Guard test added in #71."
 		},
 		{
 			"id": "selfhost/src/locks.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:360 (#71)",
+			"ref": "selfhost/tests/modules.test.ts:360",
 			"reason": "Locks must be released by the OS on holder crash; only close() release is tested. Guard test added in #71."
 		},
 		{
 			"id": "selfhost/src/logs.ts:35",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:339 (#71)",
+			"ref": "selfhost/tests/modules.test.ts:339",
 			"reason": "A throwing log append (full disk) would stop the launcher. Guard test added in #71."
 		},
 		{
@@ -5398,7 +5398,7 @@
 		{
 			"id": "selfhost/src/qr.ts:643",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:74 (#71)",
+			"ref": "selfhost/tests/auth-store.test.ts:74",
 			"reason": "QrSegment trusts numChars unchecked; a mismatched caller would emit an unscannable pairing QR, and only rendering is tested. Guard test added in #71."
 		},
 		{
@@ -5494,7 +5494,7 @@
 		{
 			"id": "selfhost/src/version-order.ts:31",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:54 (#71)",
+			"ref": "selfhost/tests/modules.test.ts:54",
 			"reason": "A throwing comparison on malformed versions would break update checks; only valid versions are tested. Guard test added in #71."
 		},
 		{
@@ -6724,7 +6724,7 @@
 		{
 			"id": "src/client-protocol/index.ts:309",
 			"outcome": "test",
-			"ref": "tests/client-protocol.test.ts:271 (#69)",
+			"ref": "tests/client-protocol.test.ts:271",
 			"reason": "Open-redirect hazard if the chat handoff route ever accepted a client destination; no test covers the builder. Guard test added in #69."
 		},
 		{
@@ -7018,7 +7018,7 @@
 		{
 			"id": "src/core/contracts/graph.ts:116",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1290 (#70)",
+			"ref": "tests/graph.test.ts:1308 (#70)",
 			"reason": "A link-append overwriting the node name would relabel the graph; the raw-lines test uses identical names, so it can't catch it. Guard test added in #70."
 		},
 		{
@@ -7060,7 +7060,7 @@
 		{
 			"id": "src/core/contracts/graph.ts:303",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1317 (#70)",
+			"ref": "tests/graph.test.ts:1335 (#70)",
 			"reason": "Chain table and practice pipeline reading derived fan-out instead of stored chains; no test pins snapshot.chains. Guard test added in #70."
 		},
 		{
@@ -8626,7 +8626,7 @@
 		{
 			"id": "src/server/auth-routes.ts:159",
 			"outcome": "test",
-			"ref": "tests/desktop-api.test.ts:114 (#69)",
+			"ref": "tests/desktop-api.test.ts:114",
 			"reason": "Adding expires_in would make clients drop never-expiring sessions; nothing asserts its absence. Guard test added in #69."
 		},
 		{
@@ -8830,7 +8830,7 @@
 		{
 			"id": "src/server/custom-provider-auth.ts:1",
 			"outcome": "test",
-			"ref": "tests/custom-provider-boundaries.test.ts:378 (#69)",
+			"ref": "tests/custom-provider-boundaries.test.ts:378",
 			"reason": "Credentials could be composed from a stale env copy instead of the atomic file record. Guard test added in #69."
 		},
 		{
@@ -9112,7 +9112,7 @@
 		{
 			"id": "src/server/keys.ts:201",
 			"outcome": "test",
-			"ref": "tests/claude-code-opt-in.test.ts:100 (#69)",
+			"ref": "tests/claude-code-opt-in.test.ts:100",
 			"reason": "Claude Code admission must not depend on auth readiness; existing test only covers opt-in toggle. Guard test added in #69."
 		},
 		{
@@ -9460,7 +9460,7 @@
 		{
 			"id": "src/server/self-update.ts:215",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:149 (#71)",
+			"ref": "tests/self-update.test.ts:149",
 			"reason": "A throwing notes cache must not fail an update check; no test makes mergeNotes throw. Guard test added in #71."
 		},
 		{
@@ -9694,7 +9694,7 @@
 		{
 			"id": "src/store/attachment-bytes.ts:13",
 			"outcome": "test",
-			"ref": "tests/remote-attachments.test.ts:532 (#68)",
+			"ref": "tests/remote-attachments.test.ts:532",
 			"reason": "Oversized bodies without Content-Length must not exceed the reservation on disk; no test checks bytes written. Guard test added in #68."
 		},
 		{
@@ -9730,7 +9730,7 @@
 		{
 			"id": "src/store/chats.ts:102",
 			"outcome": "test",
-			"ref": "tests/chat-kind.test.ts:143 (#68)",
+			"ref": "tests/chat-kind.test.ts:143",
 			"reason": "One unprojectable record must not blank the sidebar; no test seeds a record that fails summary projection. Guard test added in #68."
 		},
 		{
@@ -9796,7 +9796,7 @@
 		{
 			"id": "src/store/graph.ts:227",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:754 (#68)",
+			"ref": "tests/graph.test.ts:754",
 			"reason": "A rewritten ledger without a trailing newline would fuse with the next append; no test appends after a rewrite. Guard test added in #68."
 		},
 		{
@@ -9832,7 +9832,7 @@
 		{
 			"id": "src/store/plugin-agent-records.ts:32",
 			"outcome": "test",
-			"ref": "tests/runtime-path-tracing.test.ts:67 (#68)",
+			"ref": "tests/runtime-path-tracing.test.ts:67",
 			"reason": "Dropping the turbopackIgnore hint would trace plugin data into deployments; this file isn't in the tracing test. Guard test added in #68."
 		},
 		{
@@ -9844,13 +9844,13 @@
 		{
 			"id": "src/store/plugin-task-records.ts:52",
 			"outcome": "test",
-			"ref": "tests/runtime-path-tracing.test.ts:74 (#68)",
+			"ref": "tests/runtime-path-tracing.test.ts:74",
 			"reason": "The tracing test only checks the 'tasks' joins; losing this hint would ship runtime plugin data. Guard test added in #68."
 		},
 		{
 			"id": "src/store/plugin-task-records.ts:126",
 			"outcome": "test",
-			"ref": "tests/runtime-path-tracing.test.ts:81 (#68)",
+			"ref": "tests/runtime-path-tracing.test.ts:81",
 			"reason": "The tracing test scans only path.join/resolve; a realpathSync without the hint could be traced. Guard test added in #68."
 		},
 		{
@@ -9868,7 +9868,7 @@
 		{
 			"id": "src/store/plugin-task-records.ts:171",
 			"outcome": "test",
-			"ref": "tests/plugin-task-records.test.ts:185 (#68)",
+			"ref": "tests/plugin-task-records.test.ts:185",
 			"reason": "Validating the whole package first prevents partial interruption; no test mixes valid and corrupt records in one package. Guard test added in #68."
 		},
 		{
@@ -9880,7 +9880,7 @@
 		{
 			"id": "src/store/render-settings.ts:1",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:379 (#68)",
+			"ref": "tests/render-settings.test.ts:379",
 			"reason": "Unsanitized writes would put out-of-range values on disk; no test checks the written file is sanitized. Guard test added in #68."
 		},
 		{
@@ -9892,7 +9892,7 @@
 		{
 			"id": "src/store/render-settings.ts:31",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:387 (#68)",
+			"ref": "tests/render-settings.test.ts:387",
 			"reason": "Corrupt JSON must fall back to defaults, not crash the view; no test writes a corrupt file. Guard test added in #68."
 		},
 		{
