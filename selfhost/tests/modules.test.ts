@@ -5,7 +5,7 @@
  * installer and the frozen protocol.
  */
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { listBackups, pruneBackups, restore, snapshot, spaceForSnapshot } from "../src/backup.ts";
 import { buildChildEnv, DEFAULT_CONFIG, detectChrome, MANAGED_ENV_NAMES, readConfig, writeConfig } from "../src/config.ts";
 import { lockIsHeld, tryAcquireLock } from "../src/locks.ts";
-import { boundLog } from "../src/logs.ts";
+import { appendLog, boundLog } from "../src/logs.ts";
 import { layout, versionPaths } from "../src/paths.ts";
 import { ENV, parseChildMessage, parseParentMessage } from "../src/protocol.ts";
 import { compareVersions, currentArch, FEED_NOTES_KEEP, installedVersions, isInstalled, isVerifiedInstall, mergeFeedNotes, parseFeed, readProvenance, readState, stagedAssetSha256, stageVersion, writeState, type LatestFeed } from "../src/release.ts";
@@ -49,6 +49,15 @@ describe("versions and feed", () => {
 			assert.ok(compareVersions(first, shipped) > 0, `${first} must sort above ${shipped}`);
 			assert.equal(isNewerVersion(first, shipped), true, shipped);
 		}
+	});
+
+	it("isNewerVersion says false, never throws, for a missing, garbage or partial version", () => {
+		const good = V("20261117", 2);
+		for (const bad of [null, undefined, "", "latest", "0.6", "0.6.1-nightly", "0.6.1-nightly.2026111.1", "v0.6.1", "0.6.1-nightly.20261117.x"]) {
+			assert.equal(isNewerVersion(bad, good), false, String(bad));
+			assert.equal(isNewerVersion(good, bad), false, String(bad));
+		}
+		assert.equal(isNewerVersion(good, V("20261117", 1)), true);
 	});
 
 	it("parses latest.json and rejects bad checksums", () => {
@@ -257,6 +266,62 @@ describe("backups", () => {
 	});
 });
 
+describe("archive packaging", () => {
+	const script = path.join(import.meta.dirname, "..", "scripts", "package-archive.ts");
+	const inputs = (dir: string) => {
+		const nodeDir = path.join(dir, "node-dist");
+		fs.mkdirSync(path.join(nodeDir, "bin"), { recursive: true });
+		fs.writeFileSync(path.join(nodeDir, "bin", "node"), "#!/bin/sh\n");
+		const standalone = path.join(dir, "standalone");
+		fs.mkdirSync(standalone);
+		fs.writeFileSync(path.join(standalone, "server.js"), "// server\n");
+		return { nodeDir, standalone, out: path.join(dir, "out") };
+	};
+
+	it("on macOS asks bsdtar for root ownership, no AppleDouble `._` files and no extended attributes", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-pack-mac-"));
+		try {
+			const { nodeDir, standalone, out } = inputs(dir);
+			const bin = path.join(dir, "bin");
+			fs.mkdirSync(bin);
+			const record = path.join(dir, "tar-args");
+			fs.writeFileSync(path.join(bin, "tar"), `#!/bin/sh\nprintf '%s\\n' "$@" > '${record}'\nprintf 'COPYFILE_DISABLE=%s\\n' "$COPYFILE_DISABLE" >> '${record}'\n: > "$2"\n`, { mode: 0o755 });
+			const preload = path.join(dir, "mac.mjs");
+			fs.writeFileSync(preload, 'Object.defineProperty(process, "platform", { value: "darwin" });\nObject.defineProperty(process, "arch", { value: "arm64" });\n');
+			const version = V("20261117", 2);
+			execFileSync(process.execPath, ["--import", pathToFileURL(preload).href, script, "--version", version, "--arch", "darwin-arm64", "--node-dir", nodeDir, "--standalone", standalone, "--out", out],
+				{ encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}` } });
+			const args = fs.readFileSync(record, "utf8").trim().split("\n");
+			assert.equal(args.at(-1), "COPYFILE_DISABLE=1");
+			for (const flag of ["--no-mac-metadata", "--no-xattrs"]) assert.ok(args.includes(flag), flag);
+			for (const [flag, value] of [["--uid", "0"], ["--gid", "0"], ["--uname", "root"]]) assert.equal(args[args.indexOf(flag!) + 1], value, flag);
+			assert.equal(args.some((arg) => arg.startsWith("--owner") || arg.startsWith("--group")), false);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("on this machine's tar writes root-owned entries and no AppleDouble `._` files", (t) => {
+		const arch = currentArch();
+		if (!arch) return t.skip("no archive for this platform");
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-pack-"));
+		try {
+			const { nodeDir, standalone, out } = inputs(dir);
+			const version = V("20261117", 2);
+			execFileSync(process.execPath, [script, "--version", version, "--arch", arch, "--node-dir", nodeDir, "--standalone", standalone, "--out", out],
+				{ encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+			const listing = execFileSync("tar", ["-tvzf", path.join(out, `learnharness-${version}-${arch}.tar.gz`)], { encoding: "utf8" }).trim().split("\n");
+			assert.ok(listing.some((line) => line.endsWith("server/server.js")));
+			for (const line of listing) {
+				assert.equal(/(^|\/)\._/.test(line.split(/\s+/).at(-1)!), false, line);
+				assert.match(line, /\s(root|0)\/(root|wheel|0)\s/, line);
+			}
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
 describe("log bounding", () => {
 	it("copies an oversized log to .1 and empties the same file in place", () => {
 		const log = path.join(home, "server.log");
@@ -270,6 +335,15 @@ describe("log bounding", () => {
 		boundLog(log);
 		assert.equal(fs.readFileSync(log, "utf8"), "small");
 	});
+
+	it("appending never throws when the log can't be written", () => {
+		const log = path.join(home, "launcher.log");
+		appendLog(log, "first");
+		assert.match(fs.readFileSync(log, "utf8"), /^\[\d{4}-\d\d-\d\dT[^\]]+\] first\n$/);
+		assert.doesNotThrow(() => appendLog(path.join(home, "missing", "launcher.log"), "lost"));
+		assert.doesNotThrow(() => appendLog(home, "a folder, not a file"));
+		assert.equal(fs.existsSync(path.join(home, "missing")), false);
+	});
 });
 
 describe("locks", () => {
@@ -281,6 +355,26 @@ describe("locks", () => {
 		assert.equal(lockIsHeld(file), true);
 		first.close();
 		assert.equal(lockIsHeld(file), false);
+	});
+
+	it("is released by the OS when its holder is killed", async () => {
+		const file = path.join(home, "crash.lock");
+		const locksModule = pathToFileURL(path.join(import.meta.dirname, "..", "src", "locks.ts")).href;
+		const holder = spawn(process.execPath, ["--input-type=module", "-e",
+			`const { tryAcquireLock } = await import(${JSON.stringify(locksModule)}); if (!tryAcquireLock(${JSON.stringify(file)})) process.exit(3); process.stdout.write("held\\n"); setInterval(() => {}, 1000);`],
+		{ stdio: ["ignore", "pipe", "inherit"] });
+		const exited = new Promise<string | null>((resolve) => holder.on("exit", (_code, signal) => resolve(signal)));
+		await new Promise<void>((resolve, reject) => {
+			holder.stdout.on("data", (chunk: Buffer) => { if (chunk.toString().includes("held")) resolve(); });
+			holder.on("exit", (code) => reject(new Error(`holder exited early (${code})`)));
+		});
+		assert.equal(lockIsHeld(file), true);
+		assert.equal(tryAcquireLock(file), undefined);
+		holder.kill("SIGKILL");
+		assert.equal(await exited, "SIGKILL");
+		const taken = tryAcquireLock(file);
+		assert.ok(taken, "no stale lock after a crash");
+		taken.close();
 	});
 });
 

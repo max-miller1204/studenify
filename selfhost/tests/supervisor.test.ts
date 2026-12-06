@@ -260,6 +260,33 @@ describe("launcher supervisor", () => {
 		assert.equal(h.last().version, V1);
 	});
 
+	it("restores the snapshot of a failed trial only once the trial has stopped", async () => {
+		const h = harness(base);
+		const s = new Supervisor(h.deps);
+		await acceptedUpdate(h, s);
+		h.runTimer(HANDOFF_DELAY_MS);
+		await flush();
+		const trial = h.last();
+		const order: string[] = [];
+		let stopped: () => void = () => {};
+		trial.stop = () => {
+			order.push("stop called");
+			return new Promise<void>((resolve) => { stopped = () => { order.push("stopped"); trial.stopped = true; resolve(); }; });
+		};
+		const restore = h.deps.restore;
+		h.deps.restore = (dir) => { order.push("restore"); restore(dir); };
+		h.runTimer(PREPARED_TIMEOUT_MS);
+		await flush(); await flush();
+		assert.deepEqual(order, ["stop called"], "userdata stays as it is while the trial server may still be writing it");
+		assert.deepEqual(h.restored, []);
+		stopped();
+		await flush(); await flush();
+		assert.deepEqual(order, ["stop called", "stopped", "restore"]);
+		assert.deepEqual(h.restored, [h.snapshots[0]]);
+		assert.equal(h.state().update?.status, "rolled-back");
+		assert.equal(h.last().version, V1);
+	});
+
 	it("rejects a second request while one is pending", async () => {
 		const h = harness(base);
 		const s = new Supervisor(h.deps);
