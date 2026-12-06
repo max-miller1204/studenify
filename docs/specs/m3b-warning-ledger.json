@@ -7018,7 +7018,7 @@
 		{
 			"id": "src/core/contracts/graph.ts:116",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1289 (#70)",
+			"ref": "tests/graph.test.ts:1290 (#70)",
 			"reason": "A link-append overwriting the node name would relabel the graph; the raw-lines test uses identical names, so it can't catch it. Guard test added in #70."
 		},
 		{
@@ -7060,7 +7060,7 @@
 		{
 			"id": "src/core/contracts/graph.ts:303",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1316 (#70)",
+			"ref": "tests/graph.test.ts:1317 (#70)",
 			"reason": "Chain table and practice pipeline reading derived fan-out instead of stored chains; no test pins snapshot.chains. Guard test added in #70."
 		},
 		{
