@@ -6,7 +6,10 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it as test } from "node:test";
+import fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { after, describe, it as test } from "node:test";
 import {
 	ARROW_LENGTH_LADDER,
 	CHARGE_RANGE,
@@ -357,5 +360,33 @@ describe("physics sliders (fine-grained log, unchanged 2026-09-17)", () => {
 		assert.equal(sanitizeRegionTuning({ enabled: "no" as unknown as boolean }).enabled, true);
 		// An explicit false survives even alongside garbage in other fields.
 		assert.equal(sanitizeRegionTuning({ enabled: false, blur: 99, bitmap: 99999 }).enabled, false);
+	});
+});
+
+describe("render settings persistence", async () => {
+	const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-render-settings-"));
+	const originalDataDir = process.env.LH_DATA_DIR;
+	process.env.LH_DATA_DIR = TMP_DATA;
+	const { readRenderSettings, writeRenderSettings } = await import("../src/store/render-settings.ts");
+	const { RENDER_SETTINGS_FILE } = await import("../config.ts");
+	assert.ok(path.resolve(RENDER_SETTINGS_FILE).startsWith(path.resolve(TMP_DATA) + path.sep), `render settings must resolve inside ${TMP_DATA}, not ${RENDER_SETTINGS_FILE}`);
+	after(() => {
+		if (originalDataDir === undefined) delete process.env.LH_DATA_DIR;
+		else process.env.LH_DATA_DIR = originalDataDir;
+		fs.rmSync(TMP_DATA, { recursive: true, force: true });
+	});
+
+	test("writeRenderSettings with an out-of-range value stores the snapped value on disk", () => {
+		const written = writeRenderSettings({ ...DEFAULT_RENDER_SETTINGS, nodeSize: 999, edgeWidth: -3 });
+		const onDisk = JSON.parse(fs.readFileSync(RENDER_SETTINGS_FILE, "utf-8")) as Record<string, unknown>;
+		assert.equal(onDisk.nodeSize, NODE_SIZE_LADDER[NODE_SIZE_LADDER.length - 1]);
+		assert.equal(onDisk.edgeWidth, EDGE_WIDTH_LADDER[0]);
+		assert.deepEqual(onDisk, written);
+	});
+
+	test("a corrupt render-settings.json makes readRenderSettings return null without throwing", () => {
+		fs.mkdirSync(path.dirname(RENDER_SETTINGS_FILE), { recursive: true });
+		fs.writeFileSync(RENDER_SETTINGS_FILE, "{not json", "utf-8");
+		assert.equal(readRenderSettings(), null);
 	});
 });

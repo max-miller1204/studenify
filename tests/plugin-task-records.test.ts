@@ -181,3 +181,15 @@ test("recovery refuses symlinks at every root/plugin/data/tasks component and at
 		assert.throws(() => readPluginTaskRecord(root, "fixture-plugin", "task_one"), /Unsafe/);
 	}
 });
+
+test("a package with a running record and a corrupt file leaves the running record unmodified", t => {
+	const root = fixture(t);
+	const tasks = join(root, "mixed-plugin", "data", "tasks"); const store = createPluginTaskRecordStore(tasks);
+	store.save(record({ id: "running", requestId: "running", status: "running" }));
+	writeFileSync(join(tasks, "zbroken.json"), "corrupt");
+	const before = readFileSync(join(tasks, "running.json"), "utf8");
+	const errors = recoverPluginTaskRecords(root);
+	assert.deepEqual(Object.keys(errors), ["mixed-plugin"]); assert.match(errors["mixed-plugin"]!, /Corrupt/);
+	assert.equal(readFileSync(join(tasks, "running.json"), "utf8"), before);
+	assert.equal(store.get("running")?.status, "running");
+});
