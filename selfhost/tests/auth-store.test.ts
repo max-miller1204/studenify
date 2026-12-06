@@ -11,6 +11,7 @@ import {
 } from "../src/auth-store.ts";
 import { restore, snapshot } from "../src/backup.ts";
 import { writeConfig } from "../src/config.ts";
+import { withFileLock } from "../src/file-lock.ts";
 import { layout } from "../src/paths.ts";
 import { QrCode } from "../src/qr.ts";
 import { writeState } from "../src/release.ts";
@@ -70,6 +71,54 @@ describe("pairing codes", () => {
 });
 
 describe("lh pair output", () => {
+	it("encodes a pairing URL to the same modules as an independent QR encoder", () => {
+		const qr = QrCode.encodeText("https://max-desktop.tail1234.ts.net:8443/pair#token=ABCDEFGHJKLM", QrCode.Ecc.MEDIUM);
+		assert.equal(qr.version, 5);
+		assert.equal(qr.errorCorrectionLevel, QrCode.Ecc.MEDIUM);
+		assert.equal(qr.mask, 4);
+		const expected = [
+			"1111111010000111000110000010101111111",
+			"1000001001100000100100011010001000001",
+			"1011101000011000111001001010001011101",
+			"1011101011111100001000101111101011101",
+			"1011101010111100010000111101101011101",
+			"1000001011110111110110001000101000001",
+			"1111111010101010101010101010101111111",
+			"0000000010001100100111011010100000000",
+			"1000101110110110100010010100011111001",
+			"0100010111101000001100101110110110010",
+			"0011011011011111011100111011001011000",
+			"1010110100101101110111110001000111110",
+			"0000111000001110111011001000111100111",
+			"1100010110110011100001110011100011010",
+			"1100111111011101010000011001001111100",
+			"0100000101110000011110110001000110100",
+			"1001111101010001001000111100011101100",
+			"0010100011111100110110000010101010010",
+			"1011011001010110100010100111110100000",
+			"0100100011101010010001001011000100110",
+			"1110111000101011011111011000011101100",
+			"1101010110000001010010110001110110000",
+			"0111101011110101001011111101110111100",
+			"0101110010000000100101010001000110100",
+			"1101001111101000100110001100011101101",
+			"1110010111100100011100101110101011000",
+			"0001101100100101010101011001011111100",
+			"0011110100111011110111111000110010110",
+			"1100011001000110111001011010111110101",
+			"0000000011110111000001010010100010000",
+			"1111111010101101110000010100101010000",
+			"1000001000001001011010111010100011110",
+			"1011101010010000001100101100111111101",
+			"1011101001100000100111000011001101101",
+			"1011101000001000111010010110011000000",
+			"1000001000011110010001111001110010110",
+			"1111111010011001111101110001000100111",
+		];
+		const actual = Array.from({ length: qr.size }, (_, y) => Array.from({ length: qr.size }, (_, x) => (qr.getModule(x, y) ? "1" : "0")).join(""));
+		assert.deepEqual(actual, expected);
+	});
+
 	function assertQr(rows: string[], url: string) {
 		const qr = QrCode.encodeText(url, QrCode.Ecc.MEDIUM);
 		assert.equal(rows.length, Math.ceil((qr.size + 4) / 2));
@@ -143,6 +192,25 @@ describe("sessions", () => {
 		assert.ok(verifyToken(data, desktop.token, { now: now + 400 * 24 * 3600_000 }));
 	});
 
+	it("a never-expiring session stores a real far-future expiresAt, which an older build reads as valid", () => {
+		const farFuture = Date.parse(NEVER_EXPIRES);
+		assert.ok(Number.isFinite(farFuture));
+		assert.equal(new Date(farFuture).getUTCFullYear(), 9999);
+		const now = Date.now();
+		issueSession(data, { method: "desktop", client, now });
+		const sessionsFile = path.join(authDir(data), "sessions.json");
+		const issued = JSON.parse(fs.readFileSync(sessionsFile, "utf8")).sessions as Array<{ method: string; expiresAt?: unknown }>;
+		assert.deepEqual(issued.map((s) => [s.method, s.expiresAt]), [["desktop", NEVER_EXPIRES]]);
+		const paired = createPairingLink(data, { now });
+		assert.ok(claimPairingCode(data, paired.code, client, { now }).ok);
+		const stored = JSON.parse(fs.readFileSync(sessionsFile, "utf8")).sessions as Array<{ method: string; expiresAt?: unknown }>;
+		assert.deepEqual(stored.map((s) => s.method).sort(), ["desktop", "pairing"]);
+		for (const session of stored) {
+			assert.equal(session.expiresAt, NEVER_EXPIRES, session.method);
+			assert.ok(Date.parse(session.expiresAt as string) > now + 1000 * 365 * 24 * 3600_000, "an older build's expiry check keeps it");
+		}
+	});
+
 	it("sessions paired when they lasted 30 days stop expiring, old tokens too", () => {
 		const issued = Date.parse("2026-11-17T12:00:00Z");
 		const thirtyDays = 30 * 24 * 3600_000;
@@ -207,6 +275,17 @@ describe("sessions", () => {
 });
 
 describe("lock and damage handling", () => {
+	it("a holder never removes a lock another holder took over while it ran", () => {
+		const lock = path.join(home, "locks", "x.lock");
+		const options = { timedOut: () => new Error("timed out") };
+		assert.equal(withFileLock(lock, () => "mine", options), "mine");
+		assert.equal(fs.existsSync(lock), false, "its own lock is removed");
+		withFileLock(lock, () => {
+			fs.rmSync(lock);
+			fs.writeFileSync(lock, "424242\n");
+		}, options);
+		assert.equal(fs.readFileSync(lock, "utf8"), "424242\n", "the newer holder's lock stays");
+	});
 	it("last-seen never waits on a held lock (it's on the request path)", () => {
 		const { session } = issueSession(data, { method: "pairing", client });
 		fs.writeFileSync(path.join(authDir(data), ".lock"), "999999\n");

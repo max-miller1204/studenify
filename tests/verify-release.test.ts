@@ -21,6 +21,8 @@ import {
 	parseReleases, selectDraft, verifyAssets, verifyConfigAssumptions, verifyMetadataFiles,
 	type ReleaseAsset, type ReleaseRecord,
 } from "../scripts/verify-release.ts";
+import { verifyFeedBytes } from "../selfhost/src/release.ts";
+import { nightlyFeed, signFeed, testKeys, trusted } from "../selfhost/tests/signed-feeds.ts";
 
 const require = createRequire(import.meta.url);
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -427,4 +429,32 @@ it("rejects a non-SHA nightly target before reading release files", () => {
 	], { cwd: repoRoot, encoding: "utf8", timeout: 60_000 });
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /SHA must be a full 40-character commit hash/);
+});
+
+it("verify-nightly refuses a server feed signed by a key installs don't trust", () => {
+	const version = "0.6.1-nightly.20261118.1";
+	const sha = "a".repeat(40);
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "verify-nightly-"));
+	try {
+		const serverDir = path.join(root, "server");
+		const desktopDir = path.join(root, "desktop");
+		fs.mkdirSync(serverDir);
+		fs.mkdirSync(desktopDir);
+		const feed = nightlyFeed(version, {}, { sha });
+		const { bytes, signature } = signFeed(feed, testKeys.current);
+		assert.equal(verifyFeedBytes(bytes, signature, { keys: trusted }).sha, sha);
+		const names = expectedAssets(version, true).selfhostFeed;
+		fs.writeFileSync(path.join(serverDir, names.feed), bytes);
+		fs.writeFileSync(path.join(serverDir, names.signature), signature);
+		const draft = path.join(root, "draft.json");
+		fs.writeFileSync(draft, JSON.stringify({ id: 1, tag_name: `v${version}`, target_commitish: sha, draft: true, prerelease: true, assets: [] }));
+		const result = spawnSync(process.execPath, [
+			path.join(repoRoot, "scripts", "verify-nightly.ts"),
+			version, sha, "owner/repo", desktopDir, serverDir, draft,
+		], { cwd: repoRoot, encoding: "utf8", timeout: 60_000 });
+		assert.equal(result.status, 1);
+		assert.match(result.stderr, /which this install doesn't trust/);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
 });
