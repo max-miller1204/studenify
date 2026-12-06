@@ -33,9 +33,9 @@
 		},
 		{
 			"id": "app/api/chats/[id]/route.ts:56",
-			"outcome": "test",
-			"ref": "tests/chat-flow.test.ts:1002",
-			"reason": "Rename must not bump updatedAt and reorder the sidebar; the test asserts renameChat leaves updatedAt unchanged."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/72",
+			"reason": "The rename route must reject a blank title with 400; the store test expects the Untitled fallback, so a route regression goes unnoticed."
 		},
 		{
 			"id": "app/api/chats/[id]/route.ts:75",
@@ -51,9 +51,9 @@
 		},
 		{
 			"id": "app/api/chats/[id]/settings/route.ts:40",
-			"outcome": "test",
-			"ref": "tests/chat-flow.test.ts:836; tests/model-catalog.test.ts:272",
-			"reason": "Replace-whole store write clears overrides when saving {}; clampChatLevel test pins clamping instead of rejecting pinned levels."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/72",
+			"reason": "Tests call saveSettings and clampChatLevel directly; no test drives the PUT handler's clamp-then-replace behavior."
 		},
 		{
 			"id": "app/api/chats/[id]/side-chats/[threadId]/route.ts:1",
@@ -250,8 +250,8 @@
 		{
 			"id": "components/abort-turn-dialog.tsx:7",
 			"outcome": "test",
-			"ref": "tests/esc-layering.test.ts:41; tests/side-chat-delivery.test.ts:323",
-			"reason": "Esc on the dialog must not chain another abort, and question abort silently dismisses; tests assert claimed Esc and no turn after dismissal."
+			"ref": "tests/modal-integration.test.tsx:79; tests/esc-layering.test.ts:41; tests/side-chat-delivery.test.ts:323",
+			"reason": "The mounted AbortTurnDialog test asserts Esc cancels (never confirms); escAbortTarget pins Chat ignoring Esc while the dialog is open; the dismiss route test asserts the skipped toolResult and no running turn."
 		},
 		{
 			"id": "components/activity-dock.tsx:12",
@@ -370,8 +370,8 @@
 		{
 			"id": "components/artifacts/tool-call-card.tsx:18",
 			"outcome": "test",
-			"ref": "tests/tool-steps.test.tsx:27",
-			"reason": "Capped text must escape bidirectional controls and carry its cut note; the web-card test asserts both."
+			"ref": "tests/tool-steps.test.tsx:27; tests/tool-steps.test.tsx:56",
+			"reason": "The :27 web-card test asserts Capped's cut note but strips the <pre> before its bidi check; the :56 ToolCallCard test asserts the output text's direction marks are escaped and none stay raw."
 		},
 		{
 			"id": "components/artifacts/visual-card.tsx:15",
@@ -507,15 +507,15 @@
 		},
 		{
 			"id": "components/chat.tsx:364",
-			"outcome": "test",
-			"ref": "tests/chat-flow.test.ts:1002",
-			"reason": "A rename bumping updatedAt would reorder the sidebar; the test asserts renameChat leaves updatedAt unchanged."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "ChatView's click-to-rename (Enter/blur commit via PUT, Escape discard, the instant lh:chat-renamed sidebar patch) is never mounted by a test; the cited test only checks the store's renameChat."
 		},
 		{
 			"id": "components/chat.tsx:454",
-			"outcome": "test",
-			"ref": "tests/esc-layering.test.ts:30",
-			"reason": "An open overlay must claim Esc before the abort chain dismisses a question; escAbortTarget tests pin the layering."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "ChatView's lh:kbd-abort-turn handler, which feeds abortAsk and the overlay refs into escAbortTarget, is never mounted; tests only call the pure ladder with hand-built state."
 		},
 		{
 			"id": "components/chat.tsx:517",
@@ -537,9 +537,9 @@
 		},
 		{
 			"id": "components/chat.tsx:625",
-			"outcome": "test",
-			"ref": "tests/question-core.test.ts:762",
-			"reason": "Teach-phase checks must collapse behind the reveal while predictions arrive open; the questionNeedsReveal test asserts each tool and phase."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "ChatView's requiresReveal wiring (the session's current phaseAt3 and the plugin teach-check branch) is never exercised; only the pure questionNeedsReveal is tested with a fixed phase."
 		},
 		{
 			"id": "components/chat.tsx:665",
@@ -549,9 +549,9 @@
 		},
 		{
 			"id": "components/chat.tsx:735",
-			"outcome": "test",
-			"ref": "tests/model-catalog-setup.test.tsx:235",
-			"reason": "The session must not inherit today's Strong pin; the test asserts the selected model is the session's own."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "ChatView's selected-model wiring (taken from the session's model control, never useModelSetup's Strong slot) is never mounted; the test mounts StatsBar alone."
 		},
 		{
 			"id": "components/chat.tsx:743",
@@ -562,8 +562,8 @@
 		{
 			"id": "components/chat.tsx:886",
 			"outcome": "test",
-			"ref": "tests/composer-drafts.test.ts:116",
-			"reason": "Clearing after unmount must spare newer typing; the test asserts clearComposerDraftIfSent keeps a changed draft."
+			"ref": "tests/chat-composer-draft.test.tsx:174",
+			"reason": "The test mounts Chat, sends, navigates away and asserts the accepted send clears the old chat's matching stored draft, keeps a newer one, and leaves the active composer untouched."
 		},
 		{
 			"id": "components/chat.tsx:903",
@@ -705,9 +705,9 @@
 		},
 		{
 			"id": "components/chat.tsx:2042",
-			"outcome": "test",
-			"ref": "tests/render-plan-block.test.tsx:234",
-			"reason": "Plan blocks must render statuses as carried, never re-derived; the test asserts carried statuses."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "Chat's data-plan-block case, which must hand PlanBlock the carried snapshot without re-deriving it, is never rendered in a test; the cited test mounts PlanBlock with hand-built data."
 		},
 		{
 			"id": "components/chat.tsx:2087",
@@ -795,15 +795,15 @@
 		},
 		{
 			"id": "components/chat.tsx:2725",
-			"outcome": "test",
-			"ref": "tests/reveal-arrival.test.ts:29",
-			"reason": "Shrinks stamping the mute self-mutes the re-expand; the test asserts shrink never stamps."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "DockOverlay's resize-mute effect (stamp only on width changes, never on shrinks) is never mounted in a test; the cited test only calls the pure shouldStampGeometryMute used at the offer."
 		},
 		{
 			"id": "components/chat.tsx:2754",
-			"outcome": "test",
-			"ref": "tests/question-layout-dock.test.tsx:92",
-			"reason": "Typing state in the layout request would re-measure on every keystroke; the test asserts typing never re-measures."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "Chat builds the question layoutRequest inline; no test goes through it, so typing state leaking into the request would go unnoticed."
 		},
 		{
 			"id": "components/chat.tsx:2785",
@@ -825,9 +825,9 @@
 		},
 		{
 			"id": "components/chat.tsx:2850",
-			"outcome": "test",
-			"ref": "tests/dock-height.test.tsx:359",
-			"reason": "Wheel over the overlay must chain to the transcript; forwardDockWheel tests assert inner scrolling then forwarding."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "DockOverlay's wheel listener that hands overlay wheel events to forwardDockWheel is never mounted in a test; only the pure forwarder is called with a hand-built root and transcript."
 		},
 		{
 			"id": "components/chat.tsx:2895",
@@ -837,9 +837,9 @@
 		},
 		{
 			"id": "components/chat.tsx:2959",
-			"outcome": "test",
-			"ref": "tests/dock-height.test.tsx:257",
-			"reason": "Offering mid-morph heights to the spacer would reserve wrong space; the test asserts never mid-morph values."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "DockOverlay's measureBlock, which must only be offered natural heights from inside the morph guard, is never exercised; the cited test covers useDockHeight's separate onHeight path."
 		},
 		{
 			"id": "components/chat.tsx:2986",
@@ -903,9 +903,9 @@
 		},
 		{
 			"id": "components/delete-node-dialog.tsx:11",
-			"outcome": "test",
-			"ref": "tests/delete-node-dialog.test.tsx:99",
-			"reason": "A 409 extraction_running must show the retry line rather than a generic error; the test asserts it."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/75",
+			"reason": "DeleteNodeDialog's run(), which turns a 409 extraction_running response into the failure the body shows as the retry line, is never driven; the test renders DeleteNodeBody with a hand-built failure."
 		},
 		{
 			"id": "components/delete-node-dialog.tsx:175",
@@ -939,9 +939,9 @@
 		},
 		{
 			"id": "components/dictation-language.tsx:79",
-			"outcome": "test",
-			"ref": "tests/dictation-picker.test.tsx:161",
-			"reason": "Enter on empty results must not save or submit; the test asserts no writes after Enter with no matches."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/76",
+			"reason": "Nothing asserts that Enter in the dictation-language search is prevented and kept from the surrounding composer, so it can't submit; the test only checks no language was saved."
 		},
 		{
 			"id": "components/dictation-preference.ts:59",
@@ -1389,9 +1389,9 @@
 		},
 		{
 			"id": "components/graph-view.tsx:371",
-			"outcome": "test",
-			"ref": "tests/graph-view-filters.test.ts:86",
-			"reason": "Naming spend must not reach the panel's headline; the test asserts the namer's spend is invisible."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/77",
+			"reason": "GraphCostPanel is never rendered with naming spend or naming-kind runs; only the displayCostTotals helper is tested for leaving out the namer."
 		},
 		{
 			"id": "components/graph-view.tsx:386",
@@ -1635,9 +1635,9 @@
 		},
 		{
 			"id": "components/interaction-layers.tsx:417",
-			"outcome": "test",
-			"ref": "tests/interaction-layers.test.ts:88",
-			"reason": "Native Tab prevention must not stop propagation; test asserts defaultPrevented and that the leaf handler still ran."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/80",
+			"reason": "InteractionLayersProvider's window capture-phase keydown registration is never exercised: linkedom lacks window capture, so tests call the controller's captureKeyDown by hand."
 		},
 		{
 			"id": "components/keyboard-shortcuts.tsx:3",
@@ -1822,8 +1822,8 @@
 		{
 			"id": "components/model-picker.tsx:257",
 			"outcome": "test",
-			"ref": "tests/thinking-default.test.ts:53",
-			"reason": "A fresh pick must always write a level; test asserts an unset level populates the ordering's level."
+			"ref": "tests/model-catalog-setup.test.tsx:220; tests/thinking-default.test.ts:53",
+			"reason": "The :220 test picks a model through the real StatsBar/ModelPicker and asserts the stored xhigh level rides unchanged, not a derived one; the helper test covers populating the ordering's level when none is stored."
 		},
 		{
 			"id": "components/new-session.tsx:28",
@@ -1959,9 +1959,9 @@
 		},
 		{
 			"id": "components/plan-block.tsx:82",
-			"outcome": "test",
-			"ref": "tests/render-plan-block.test.tsx:285",
-			"reason": "Measurement relies on no word splitting/hyphenation; test asserts the probe style hyphens:none, overflow-wrap normal."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/83",
+			"reason": "browserLines, which sets the measuring box's word-break per script and reads the browser's lines back, never runs in a test; the test only checks the box's server-rendered CSS."
 		},
 		{
 			"id": "components/plan-block.tsx:150",
@@ -2325,9 +2325,9 @@
 		},
 		{
 			"id": "components/question-dock.tsx:408",
-			"outcome": "test",
-			"ref": "tests/option-letters.test.ts:23",
-			"reason": "Asserts quiz options use the toolCallId-seeded nonidentity shuffle and map back to authored positions."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/86",
+			"reason": "Only the pure questionDisplayOptions/shuffle helpers are tested with a hand-passed id; nothing renders QuestionDock to check it seeds the displayed quiz order by toolCallId (memoized per question) and snapshots that order into the answer."
 		},
 		{
 			"id": "components/question-dock.tsx:431",
@@ -2343,9 +2343,9 @@
 		},
 		{
 			"id": "components/question-dock.tsx:457",
-			"outcome": "test",
-			"ref": "tests/question-core.test.ts:612",
-			"reason": "Asserts multi-select Other never clears picked options and options never clear the custom answer."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/86",
+			"reason": "toggleOption/toggleOther are tested only as pure functions with a hand-passed mode; no test drives QuestionDock's multi-select ask (its selectMode wiring) to check that picking Other keeps picked options and vice versa."
 		},
 		{
 			"id": "components/question-dock.tsx:462",
@@ -2355,9 +2355,9 @@
 		},
 		{
 			"id": "components/question-dock.tsx:484",
-			"outcome": "test",
-			"ref": "tests/plugin-dictation.test.tsx:119",
-			"reason": "Asserts a claimed question dictation target receives finals instead of the core composer."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/86",
+			"reason": "The cited test claims the target through a hand-built useDictationTarget harness; no test drives QuestionDock's own claim to check dictated finals land in Your answer (text mode) or Your thinking (select modes) and release on unmount."
 		},
 		{
 			"id": "components/question-dock.tsx:492",
@@ -3502,8 +3502,8 @@
 		{
 			"id": "components/stats-bar.tsx:87",
 			"outcome": "test",
-			"ref": "tests/claude-code-context-window.test.ts:79; tests/claude-code-context-window.test.ts:80",
-			"reason": "Unknown metadata must give no guessed maximum and CLI windows stay session-scoped; contextLimitForModel asserts null without a matching report."
+			"ref": "tests/claude-code-context-ui.test.tsx:21",
+			"reason": "Renders StatsBar with the session's CLI window, then none, then another alias's window, and asserts 42k / 200k, then plain 42k with no catalog-guessed maximum, and that the other alias cannot supply the denominator; the old refs only called contextLimitForModel directly."
 		},
 		{
 			"id": "components/stats-bar.tsx:104",
@@ -3628,8 +3628,8 @@
 		{
 			"id": "components/update-toasts.tsx:91",
 			"outcome": "test",
-			"ref": "tests/render-update-settings.test.tsx:1410",
-			"reason": "A hidden window must not spend a notice unseen; the test asserts only visible pages claim, acking after the toast shows."
+			"ref": "tests/render-update-settings.test.tsx:1434",
+			"reason": "Mounts UpdateLaunchNotice, hides the page before main's claim reply lands, and asserts no toast or ack until it is visible again; the old ref only covered a page hidden at mount."
 		},
 		{
 			"id": "components/usage-format.ts:20",
@@ -4305,9 +4305,9 @@
 		},
 		{
 			"id": "eslint.config.mjs:45",
-			"outcome": "lint",
-			"ref": "eslint.config.mjs import/no-restricted-paths `except` entry for plan-layout",
-			"reason": "The gotcha concerns the config's own except path; the zone entry enforces plan-layout staying out of the barrel."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "The import exception doesn't stop src/core/index.ts re-exporting plan-layout.ts; nothing rejects the barrel re-export."
 		},
 		{
 			"id": "instrumentation.ts:1",
@@ -8871,9 +8871,9 @@
 		},
 		{
 			"id": "src/server/custom-provider.ts:47",
-			"outcome": "no-hazard",
-			"ref": "",
-			"reason": "States an in-memory fingerprint is private; it is never exposed so nothing can regress."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/99",
+			"reason": "The fingerprint serializes auth state that can include API keys; nothing guards it from being reused as a public revision."
 		},
 		{
 			"id": "src/server/custom-provider.ts:90",

@@ -66,11 +66,13 @@ export function checkLedger(ledger) {
 		if (!entry.reason) problems.push(`${entry.id}: needs a reason`);
 		if (entry.outcome === "test" && entry.ref) {
 			const pending = /\(#\d+\)$/.test(entry.ref);
-			for (const ref of entry.ref.replace(/\s*\(#\d+\)$/, "").split(";").map(part => part.trim()).filter(Boolean)) {
-				const match = ref.match(/^([^\s:]+):(\d+)$/);
+			const refs = entry.ref.replace(/\s*\(#\d+\)$/, "").split(";").map(part => part.trim()).filter(Boolean);
+			if (!refs.length) problems.push(`${entry.id}: test needs at least one path:line ref`);
+			for (const ref of refs) {
+				const match = ref.match(/^([^\s:]+):([1-9]\d*)$/);
 				if (!match) { problems.push(`${entry.id}: test ref ${ref} is not path:line`); continue; }
 				const file = path.join(ROOT, match[1]);
-				if (!fs.existsSync(file)) { problems.push(`${entry.id}: test file ${match[1]} does not exist`); continue; }
+				if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { problems.push(`${entry.id}: test file ${match[1]} does not exist`); continue; }
 				if (!pending && Number(match[2]) > fs.readFileSync(file, "utf8").split("\n").length) problems.push(`${entry.id}: test ref ${ref} is past the end of the file`);
 			}
 		}
