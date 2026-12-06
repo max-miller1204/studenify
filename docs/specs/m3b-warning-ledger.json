@@ -9880,7 +9880,7 @@
 		{
 			"id": "src/store/render-settings.ts:1",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:378 (#68)",
+			"ref": "tests/render-settings.test.ts:379 (#68)",
 			"reason": "Unsanitized writes would put out-of-range values on disk; no test checks the written file is sanitized. Guard test added in #68."
 		},
 		{
@@ -9892,7 +9892,7 @@
 		{
 			"id": "src/store/render-settings.ts:31",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:386 (#68)",
+			"ref": "tests/render-settings.test.ts:387 (#68)",
 			"reason": "Corrupt JSON must fall back to defaults, not crash the view; no test writes a corrupt file. Guard test added in #68."
 		},
 		{
