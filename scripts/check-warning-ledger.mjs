@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -63,10 +64,15 @@ export function checkLedger(ledger) {
 		if (!OUTCOMES.has(entry.outcome)) problems.push(`${entry.id}: unknown outcome ${entry.outcome}`);
 		if (entry.outcome !== "no-hazard" && !entry.ref) problems.push(`${entry.id}: ${entry.outcome} needs a ref`);
 		if (!entry.reason) problems.push(`${entry.id}: needs a reason`);
-		if (entry.outcome === "test") for (const ref of entry.ref.split(";").map(part => part.trim()).filter(Boolean)) {
-			const match = ref.match(/^([^\s:]+):(\d+)/);
-			if (!match) { problems.push(`${entry.id}: test ref ${ref} is not path:line`); continue; }
-			if (!fs.existsSync(path.join(ROOT, match[1]))) problems.push(`${entry.id}: test file ${match[1]} does not exist`);
+		if (entry.outcome === "test" && entry.ref) {
+			const pending = /\(#\d+\)$/.test(entry.ref);
+			for (const ref of entry.ref.replace(/\s*\(#\d+\)$/, "").split(";").map(part => part.trim()).filter(Boolean)) {
+				const match = ref.match(/^([^\s:]+):(\d+)$/);
+				if (!match) { problems.push(`${entry.id}: test ref ${ref} is not path:line`); continue; }
+				const file = path.join(ROOT, match[1]);
+				if (!fs.existsSync(file)) { problems.push(`${entry.id}: test file ${match[1]} does not exist`); continue; }
+				if (!pending && Number(match[2]) > fs.readFileSync(file, "utf8").split("\n").length) problems.push(`${entry.id}: test ref ${ref} is past the end of the file`);
+			}
 		}
 		if (entry.outcome === "issue" && !/^https:\/\/github\.com\/max-miller1204\/studenify\/issues\/\d+$/.test(entry.ref)) problems.push(`${entry.id}: issue ref must be a studenify issue URL`);
 	}
@@ -74,7 +80,7 @@ export function checkLedger(ledger) {
 	return { expected: expected.size, listed: entries.size, problems };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
 	const result = checkLedger(JSON.parse(fs.readFileSync(LEDGER, "utf8")));
 	for (const problem of result.problems) console.error(problem);
 	console.log(`${result.expected} warning comments at base, ${result.listed} in the ledger, ${result.problems.length} problems`);
