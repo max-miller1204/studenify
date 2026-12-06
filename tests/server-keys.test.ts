@@ -222,3 +222,59 @@ describe("resolveKeyStatuses (pure projection)", () => {
 		assert.ok(!row.shadowedByEnv, "same value both places: redundant, not shadowed");
 	});
 });
+
+describe("plaintext never leaves the store", () => {
+	it("no row of GET /api/keys contains a stored plaintext value", async () => {
+		const fileValue = "sk-throwaway-openai-plaintext-0123456789";
+		const deepgram = "q".repeat(40);
+		assert.ok(saveKey("OPENAI_API_KEY", fileValue).ok);
+		assert.ok(saveKey("DEEPGRAM_API_KEY", deepgram).ok);
+		try {
+			const { GET } = await import("../app/api/keys/route.ts");
+			const body = await (await GET()).json() as { keys: { id: string; masked: string | null }[] };
+			const secrets = [fileValue, deepgram, ENV_OWNED, "opaque-plans-token"];
+			for (const row of body.keys) {
+				const text = JSON.stringify(row);
+				for (const secret of secrets) assert.ok(!text.includes(secret), `${row.id} leaks a plaintext value`);
+			}
+			assert.ok(body.keys.some((row) => row.id === "OPENAI_API_KEY" && row.masked));
+			assert.ok(body.keys.some((row) => row.id === "OPENROUTER_API_KEY" && row.masked));
+			assert.ok(body.keys.some((row) => row.id === "FUTURE_PLANS_TOKEN" && row.masked));
+		} finally {
+			deleteKey("OPENAI_API_KEY");
+			deleteKey("DEEPGRAM_API_KEY");
+		}
+	});
+
+	it("GET /api/stt/token never returns the DEEPGRAM_API_KEY value", async () => {
+		const deepgram = "k".repeat(40);
+		assert.ok(saveKey("DEEPGRAM_API_KEY", deepgram).ok);
+		const realFetch = globalThis.fetch;
+		const sent: string[] = [];
+		let reply: () => Response = () => Response.json({ access_token: "short-lived-grant" });
+		globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+			sent.push(String((init?.headers as Record<string, string>).Authorization));
+			return reply();
+		}) as typeof fetch;
+		try {
+			const { GET } = await import("../app/api/stt/token/route.ts");
+			const ok = await GET();
+			const okText = await ok.text();
+			assert.equal(ok.status, 200);
+			assert.deepEqual(JSON.parse(okText), { token: "short-lived-grant" });
+			assert.ok(!okText.includes(deepgram));
+			assert.deepEqual(sent, [`Token ${deepgram}`]);
+			reply = () => new Response("forbidden", { status: 403 });
+			const denied = await GET();
+			assert.equal(denied.status, 502);
+			assert.ok(!(await denied.text()).includes(deepgram));
+			reply = () => { throw new Error(`unreachable with ${deepgram}`); };
+			const down = await GET();
+			assert.equal(down.status, 502);
+			assert.ok(!(await down.text()).includes(deepgram));
+		} finally {
+			globalThis.fetch = realFetch;
+			deleteKey("DEEPGRAM_API_KEY");
+		}
+	});
+});
