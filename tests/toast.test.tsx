@@ -1,8 +1,3 @@
-/**
- * The toast primitive (components/ui/toast.tsx) and the update toasts'
- * content (components/update-toasts.tsx), docs/specs/t3-style-updates.md
- * revision PR 4. linkedom, no network; assertions never print DOM nodes.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;

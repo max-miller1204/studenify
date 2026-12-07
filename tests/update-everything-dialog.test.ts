@@ -1,9 +1,3 @@
-/**
- * Main's own Update everything dialog (docs/specs/t3-style-updates.md, revision PR 7): the
- * run's consent, drawn over the server's window from the app's own files. Its main side
- * (electron/update-everything-dialog.cjs) with fake Electron objects, and its page
- * (electron/update-everything-dialog.html and .js) run in a DOM. No Electron.
- */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";

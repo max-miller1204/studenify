@@ -1,10 +1,3 @@
-/**
- * POST /api/updates/download (docs/specs/t3-style-updates.md, revision
- * PR 5): the route downloads the offered version and answers with the state
- * after it; two clicks and a check meanwhile stage it once. The routes run
- * on the process's updater, here one with fake deps. Its sign-in and
- * cross-site rules are proxy.ts's (tests/login-gate.test.ts).
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createSelfUpdater, type SelfUpdaterDeps, type SelfUpdateState } from "../src/server/self-update.ts";

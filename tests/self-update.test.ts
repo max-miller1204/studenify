@@ -1,13 +1,3 @@
-/**
- * The self-hosted in-app updater (src/server/self-update.ts) with fake
- * deps: disabled outside self-hosting, no toggle, a check offering a newer
- * version that downloads only on a click (docs/specs/t3-style-updates.md,
- * revision PR 5), never applying on its own, a newer version replacing an
- * offered or ready one, install re-checking first, release
- * notes from the feed, the handshake with the launcher, and the rollback
- * notice (dismissible per server). Plus the one-server-per-data-folder lock
- * (src/server/data-lock.ts).
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
