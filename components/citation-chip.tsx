@@ -7,11 +7,8 @@ import { citationLabel, type TutorCitation } from "@/src/core";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
-/** Where a composer chip's link sits in the draft (for comment edits). */
 export type ComposerCitationSource = { start: number; end: number; link: string; host: HTMLElement };
 
-/** The chat provides these; chips in the composer and the transcript read
- *  them through context (composer chips render in portals, which keep it). */
 export interface CitationActions {
 	openSource?: (citation: TutorCitation, anchor: HTMLElement) => void;
 	editComment?: (citation: TutorCitation, source: ComposerCitationSource) => void;
@@ -21,13 +18,10 @@ export const CitationActionsContext = createContext<CitationActions | null>(null
 export interface CitationChipProps {
 	citation: TutorCitation;
 	variant: "composer" | "transcript";
-	/** Editors make the chip atomic; transcript renderers omit this. */
 	contentEditable?: false;
-	/** Composer chips only: the link's place in the draft. */
 	source?: ComposerCitationSource;
 }
 
-/** A sent quote, opened from its transcript chip. */
 export function CitationQuoteCard({ citation, onOpenSource }: { citation: TutorCitation; onOpenSource: () => void }) {
 	return (
 		<div className="flex flex-col gap-2">

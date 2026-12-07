@@ -11,29 +11,6 @@ import { Hint } from "@/components/ui/hint";
 import { SvgImage } from "@/components/artifacts/svg-image";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
 
-/**
- * SESSION-SCOPED OVERLAYS (owner wave, 2026-09-19): the "fullscreen"
- * expansions — the plan focus, this mermaid focus — do NOT cover the app
- * chrome. They mount ABSOLUTE INSIDE THE SESSION AREA (the `relative` div
- * below the top bar, right of the sidebar, where the transcript and dock
- * live), so the 60px drag bar stays sharp, visible, and draggable and the X
- * can never land in drag territory — the old `fixed inset-0` overlays put it
- * exactly there, which is what drove this redesign. Surface: 80% background +
- * blur (user-decided) — the transcript ghosts through while the focus owns
- * the session area.
- *
- * The chart source registers from wherever it lives in the transcript
- * (md-blocks' expand button) via the context below; the CHAT PAGE owns the
- * open state so this overlay mounts as a sibling of the scroller inside the
- * session area — never inside it (an absolute inset-0 inside the scroller
- * would cover the scrollable extent, not the visible area).
- */
-
-/** The expand seam: md-blocks' mermaid hover button calls openMermaid with
- *  the chart source; the figure card's fullscreen button calls openFigure
- *  with the raw svg (+ its invert state). The chat page (which provides
- *  this context) opens the overlay. Null when no chat page is mounted
- *  (sidebar previews etc.) — the buttons simply don't render there. */
 export interface SessionImage {
 	src: string;
 	width: number;
@@ -50,11 +27,6 @@ export function useSessionMermaid() {
 	return useContext(SessionMermaidContext);
 }
 
-/** A chart svg's natural size — mermaid always emits a viewBox; this is the
- *  extent at zoom 1 (1 svg unit = 1 px), like the plan diagram's natural
- *  size. Figure svgs (2026-10-07) may declare width/height instead — that
- *  pair is the fallback. The final fallback covers a degenerate svg with
- *  neither. Pure. */
 export function chartSize(svg: string): { w: number; h: number } {
 	const m = /<svg[^>]*\bviewBox="([\d.eE+-]+)\s+([\d.eE+-]+)\s+([\d.eE+-]+)\s+([\d.eE+-]+)"/.exec(svg);
 	if (m) {
@@ -74,14 +46,6 @@ export function chartSize(svg: string): { w: number; h: number } {
 	return { w: 600, h: 400 };
 }
 
-/** The diagram focus: the chart at natural size inside a pan/zoom viewport
- *  (the plan popup's fit-floor semantics — fitGraphView/zoomedGraphView in
- *  pan-zoom.ts), Esc/X close. Renders its own copy of the chart (mermaid
- *  ids are per-render), not the injected inline svg. FIGURE MODE
- *  (2026-10-07): pass a raw `svg` instead of a mermaid `chart` — the same
- *  shell then focuses a figure card's svg on a white stage, with the
- *  caller's invert state carried over (the filter rides the white stage,
- *  exactly like the in-card holder). */
 export function MermaidOverlay({
 	chart,
 	svg: rawSvg,
@@ -95,7 +59,6 @@ export function MermaidOverlay({
 	inverted?: boolean;
 	onClose: () => void;
 }) {
-	// ── chart render (own instance, own ids); figure mode uses the raw svg ──
 	const [svg, setSvg] = useState<string | null>(rawSvg ?? null);
 	const [error, setError] = useState<string | null>(null);
 	const [attempt, setAttempt] = useState(0);
@@ -133,7 +96,6 @@ export function MermaidOverlay({
 		onClose: () => { onClose(); return "closed"; },
 	});
 
-	// ── pan/zoom viewport (same wiring as the plan popup) ──
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState({ w: 0, h: 0 });
 	useEffect(() => {
@@ -224,12 +186,7 @@ export function MermaidOverlay({
 		<div
 			ref={rootRef}
 			data-testid="mermaid-overlay"
-			// SESSION-SCOPED (not fixed): mounts absolute inside the chat
-			// page's session-area div — below the drag bar, right of the
-			// sidebar. 80% + blur: the transcript ghosts through (owner
-			// decision, 2026-09-19).
 			className="pointer-events-auto absolute inset-0 z-40 flex flex-col bg-background/80 p-4 backdrop-blur-sm"
-			// Ranked inside the session's bounded view stack, below app modals.
 			style={{ zIndex: 100 + layer.order }}
 			role="region"
 			aria-label={`${mediaName} focus`}
@@ -271,11 +228,6 @@ export function MermaidOverlay({
 							style={{
 								width: `${box.w}px`,
 								transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-								// Hidden until the first fit has APPLIED: the fit runs in an
-							// effect (after paint), and the chart would otherwise flash
-							// at the initial top-left zoom:1 state for a frame (the
-							// owner saw exactly that; transition-gating alone doesn't
-							// hide it — VISIBILITY must be gated on settled too).
 								opacity: settled ? 1 : 0,
 								transition:
 									panning || !settled
@@ -283,11 +235,7 @@ export function MermaidOverlay({
 										: "transform 180ms ease-out, opacity 160ms ease-out",
 							}}
 						>
-							{/* Figures share the card's image boundary and white backing.
-							    Mermaid keeps its inline renderer; globals.css removes
-							    its max-width cap so it fills the natural-size box. */}
 							{image ? (
-								// Reuse the figure viewport without re-encoding or inverting raster bytes.
 								// eslint-disable-next-line @next/next/no-img-element
 								<img src={image.src} alt="Submitted image" draggable={false} className="block h-auto w-full" />
 							) : rawSvg !== undefined ? (

@@ -1,4 +1,3 @@
-/** Private read-only bridges to the actual mounted input owners; never a second state model. */
 import type { QuestionData, PluginSubmissionTarget, PluginNativeQuestionViewDraft, PluginSessionViewInput } from "@/src/core";
 export interface ViewReaderRef<T> { current: (() => T) | null; changed?(): void }
 export interface NativeQuestionViewState {

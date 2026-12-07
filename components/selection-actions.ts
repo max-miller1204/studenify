@@ -108,7 +108,7 @@ export function observeSelectionActions({ element, getActionElement, restoreAfte
 	const contextMenu = () => dismiss("interaction");
 	const focusIn = (event: FocusEvent) => { if (shown && !onAction(event.target)) dismiss("interaction"); };
 	const scroll = () => {
-		if (pointerDown) return; // autoscroll while dragging keeps the gesture
+		if (pointerDown) return;
 		const wasShown = shown;
 		if (shown || timer !== undefined) dismiss("cancel");
 		if (!restoreAfterScroll || !wasShown) return;

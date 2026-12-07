@@ -16,7 +16,6 @@ export interface PlacedPluginAction {
 	busy: boolean;
 }
 
-/** Registration is not placement. View targets always belong to the placing plugin. */
 export function placedPluginActions(plugins: readonly FrontendPlugin[], context: PluginActionContext): PlacedPluginAction[] {
 	return plugins.flatMap(plugin => {
 		if (!plugin.info.enabled || plugin.phase !== "active") return [];
@@ -34,7 +33,6 @@ export function placedPluginActions(plugins: readonly FrontendPlugin[], context:
 }
 
 export function pluginActionDisabled(action: PluginAction, context: PluginActionContext): boolean {
-	// Plugin callbacks are trusted, but a broken predicate must not break host chrome.
 	try { return typeof action.disabled === "function" ? action.disabled(context) : action.disabled === true; }
 	catch { return true; }
 }
@@ -71,7 +69,6 @@ const GRAPH_CONTEXT = { placement: "graph", surface: "graph" } as const;
 const SIDEBAR_BUTTON = "flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 const TOP_BUTTON = "flex h-9 min-w-0 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
-/** Core teaching/practice children lead the same row-major grid as placed actions. */
 export function PluginSidebarActions({ children }: { children: ReactNode }) {
 	const { snapshot } = usePlugins();
 	const actions = placedPluginActions(snapshot.plugins, SIDEBAR_CONTEXT);
@@ -86,10 +83,6 @@ export function PluginGraphActions() {
 	const { snapshot } = usePlugins();
 	const actions = placedPluginActions(snapshot.plugins, GRAPH_CONTEXT);
 	if (!actions.length) return null;
-	// Only buttons intercept canvas input. Wheel events over a button still
-	// bubble to this scroll container; transparent gaps target the canvas.
-	// The offset follows the sidebar attribute on <html> (sidebar-closed:),
-	// so the first paint is already final (components/sidebar-boot.ts).
 	return <div data-testid="plugin-graph-actions" aria-label="Plugin graph actions"
 		className="lh-plugin-scroll lh-no-drag pointer-events-none absolute bottom-0 left-0 z-10 flex w-[3.25rem] flex-col gap-2 overflow-y-auto p-2 lh-plugin-graph-closed top-0 sidebar-closed:top-11">
 		{actions.map(item => <ActionButton key={item.key} item={item} context={GRAPH_CONTEXT} iconOnly
@@ -97,7 +90,6 @@ export function PluginGraphActions() {
 	</div>;
 }
 
-/** Count whole buttons only; reserve the overflow trigger whenever any do not fit. */
 export function fitPluginTopBarActions(widths: readonly number[], available: number, gap = 4, trigger = 36): number {
 	const all = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * gap;
 	if (all <= available) return widths.length;
@@ -109,7 +101,6 @@ export function fitPluginTopBarActions(widths: readonly number[], available: num
 	return count;
 }
 
-/** Draft notifications refresh action predicates, not the owning session transcript. */
 export function PluginSessionTopBarActions({ readContext, captureContext, refreshRef }: {
 	readContext: () => Extract<PluginActionContext, { placement: "top-bar"; surface: "session" }> | undefined;
 	captureContext: () => PluginActionContext | undefined;
@@ -121,7 +112,6 @@ export function PluginSessionTopBarActions({ readContext, captureContext, refres
 		refreshRef.current = notify;
 		return () => { if (refreshRef.current === notify) refreshRef.current = null; };
 	}, [refreshRef]);
-	// Each render needs a new context: its lazy view getter caches a snapshot.
 	const context = readContext();
 	return context ? <PluginTopBarActions context={context} captureContext={captureContext} /> : null;
 }
@@ -157,7 +147,6 @@ export function PluginTopBarActions({ context, captureContext }: { context: Extr
 				const width = Number(css.flexGrow) > 0 ? parseFloat(css.minWidth) || 0 : sibling.getBoundingClientRect().width;
 				available -= width + (parseFloat(css.marginLeft) || 0) + (parseFloat(css.marginRight) || 0);
 			}
-			// Long titles may truncate, but never take the only overflow trigger's slot.
 			if (title) available -= Math.min(title.scrollWidth, Math.max(0, available - 36));
 			const widths = Array.from(probes.current!.children).map(child => child.getBoundingClientRect().width);
 			setVisible(fitPluginTopBarActions(widths, Math.max(36, available)));
@@ -189,7 +178,6 @@ export function PluginTopBarActions({ context, captureContext }: { context: Extr
 
 	if (!actions.length) return null;
 	return <div ref={root} data-testid="plugin-top-bar-actions" className="lh-no-drag relative flex shrink-0 items-center gap-1">
-		{/* Off-flow intrinsic probes never create focus targets or drag-mask holes. */}
 		<div ref={probes} aria-hidden="true" className="pointer-events-none invisible fixed left-0 top-0 flex w-max gap-1">
 			{actions.map(item => <span key={item.key} className={TOP_BUTTON}><ActionIcon action={item.action} /><span className="min-w-0 truncate">{item.action.name}</span></span>)}
 		</div>

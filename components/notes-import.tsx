@@ -15,7 +15,6 @@ import { modelUnavailableMessage } from "@/src/core";
 export { MAX_IMPORT_BYTES } from "@/lib/notes-import-limits.ts";
 export { notesPath } from "./notes-import-queue";
 
-// Transport-only types: never import the server's extraction/agent module here.
 export interface NotesImportResult {
 	requestIndex: number;
 	filePath: string;
@@ -30,11 +29,8 @@ export interface NotesImportResult {
 	notice?: string;
 }
 
-/** Contributor's strict attribution: validate the complete response before
- * applying any row, even when several files have identical basenames. */
 export function parseNotesImportResults(body: unknown, files: readonly File[], group?: string): NotesImportResult[] {
 	const invalid = () => new Error("Invalid import response. Check the graph before retrying.");
-	// A folder's grouped code answers with one row named after the folder (item 26).
 	const paths = group === undefined ? files.map(notesPath) : [group];
 	if (!body || typeof body !== "object" || !("results" in body) || !Array.isArray(body.results) || body.results.length !== paths.length) throw invalid();
 	const seen = new Set<number>();
@@ -71,11 +67,8 @@ export async function postNotesImport(files: readonly File[], group?: string): P
 	return parseNotesImportResults(body, files, group);
 }
 
-// Client module singleton: shared by both home views and successive selections.
-// SSR never appends Files, and uses the immutable empty server snapshot.
 const pageImportQueue = createNotesImportQueue(postNotesImport);
 
-/** A folder pick waiting for Extract / Cancel (item 26): its plan, then its estimate. */
 export interface FolderReview {
 	plan: FolderPlan;
 	estimate: ImportEstimate | "loading" | "failed";
@@ -99,7 +92,6 @@ async function fetchEstimate(plan: FolderPlan): Promise<ImportEstimate | "failed
 	} catch { return "failed"; }
 }
 
-/** Sort the pick, show the dialog, then ask for the estimate. A newer pick replaces an older review. */
 async function reviewFolder(files: readonly File[], onStart?: () => void): Promise<void> {
 	const sequence = ++reviewSequence;
 	const plan = await planFolder(files);
@@ -113,7 +105,6 @@ async function reviewFolder(files: readonly File[], onStart?: () => void): Promi
 
 export function confirmFolderReview(): void {
 	const review = folderReview;
-	// Nothing runs before the estimate is shown (spec: estimate, then Extract / Cancel).
 	if (!review || review.estimate === "loading") return;
 	reviewSequence++;
 	setFolderReview(null);
@@ -124,7 +115,6 @@ export function confirmFolderReview(): void {
 	if (plan.code.length > 0) pageImportQueue.appendGroup(plan.root, plan.code);
 	pageImportQueue.report(planSummaries(plan));
 }
-/** Test seam: the review the dialog is showing. */
 export const folderReviewSnapshot = (): FolderReview | null => folderReview;
 export function cancelFolderReview(): void {
 	reviewSequence++;
@@ -146,7 +136,6 @@ export function useNotesImport(callbacks: { onStart?: () => void; onFinish?: () 
 		onImportFiles: (files: FileList | null) => {
 			if (!files || files.length === 0) return;
 			const picked = Array.from(files);
-			// A folder pick (relative paths) is reviewed first: estimate, then Extract / Cancel.
 			if (picked[0]!.webkitRelativePath) { void reviewFolder(picked, () => latest.current.onStart?.()); return; }
 			latest.current.onStart?.();
 			pageImportQueue.append(picked);
@@ -154,8 +143,6 @@ export function useNotesImport(callbacks: { onStart?: () => void; onFinish?: () 
 	};
 }
 
-/** PR198's shared Files / Folder native picker. Unlike the donor, it remains
- * available while work is running; later selections join the SAME queue. */
 export function NotesImportControl({ importing, onImportFiles }: { importing: boolean; onImportFiles: (files: FileList | null) => void }) {
 	const filesRef = useRef<HTMLInputElement>(null);
 	const folderRef = useRef<HTMLInputElement>(null);
@@ -207,7 +194,6 @@ function dollars(usd: number): string {
 	return usd < 0.01 ? "less than $0.01" : `$${usd.toFixed(2)}`;
 }
 
-/** The dialog's lines, pure for tests (spec "Folder picks in the browser"). */
 export function folderReviewLines(review: FolderReview): { title: string; contents?: string; skipped?: string; codeSkipped?: string; estimate?: string; empty: boolean } {
 	const { plan, estimate } = review;
 	const images = plan.files.filter((file) => importKind(file.name) === "image").length;
@@ -268,7 +254,6 @@ export function FolderReviewBody({ review, onCancel, onConfirm, renderFrame }: {
 	return renderFrame ? renderFrame(frame) : frame;
 }
 
-/** The folder review, shown by whichever Extract files control is on screen. */
 export function FolderReviewDialog() {
 	const review = useSyncExternalStore(subscribeReview, () => folderReview, () => null);
 	if (!review) return null;

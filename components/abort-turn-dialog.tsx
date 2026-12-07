@@ -4,27 +4,6 @@ import type { ReactElement, ReactNode } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 
-/**
- * The ESC-abort guard (owner, 2026-10-02): the global Esc → abort chain
- * opens this confirm popup EVERYWHERE — mid-stream aborts and pending-
- * question dismissals alike. Esc on the popup itself cancels (claimed —
- * it must never chain into another abort), which is also why Chat's
- * abort handler ignores events while this dialog is open: two window
- * listeners fire per Esc and stopPropagation alone cannot order them.
- *
- * MINIMAL, the delete-node dialog's tone: title, one line, Cancel +
- * action. No busy state — both actions are local (a fetch that fires
- * and forgets, an answer submit whose own machinery shows progress).
- *
- * What "abort" means is mode-dependent: from a running turn it kills
- * the turn (partial stays); from a pending question there is no turn to
- * kill — abort IS dismissal (A2, 2026-10-03): the silent route writes
- * the skipped toolResult and wakes NOTHING; the session pauses until
- * the user's next plain message, which carries the dismissal to the
- * model in its context.
- */
-
-/** What Esc is aborting — drives copy and the confirm action. */
 export type AbortMode = "turn" | "question" | "problem";
 
 const COPY: Record<AbortMode, { title: string; line: string; action: string }> = {
@@ -45,8 +24,6 @@ const COPY: Record<AbortMode, { title: string; line: string; action: string }> =
 	},
 };
 
-/** The dialog's pure body — exported for SSR pins (the delete-node
- * pattern). The wrapper owns effects + the portal. */
 export function AbortTurnBody({
 	mode,
 	onClose,
@@ -57,8 +34,6 @@ export function AbortTurnBody({
 	mode: AbortMode;
 	onClose: () => void;
 	onConfirm: () => void;
-	/** The dismiss doubles as the abort when a turn is still running
-	 * (owner, 2026-10-04): the line says so. */
 	busy?: boolean;
 	renderFrame?: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
 }) {
@@ -89,7 +64,6 @@ export function AbortTurnBody({
 						type="button"
 						data-testid="abort-turn-confirm"
 						onClick={onConfirm}
-						// Destructive red — the app's established destructive pair.
 						className="rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-xs text-destructive transition-colors hover:bg-destructive/20"
 					>
 						{copy.action}
@@ -109,7 +83,6 @@ export function AbortTurnDialog({
 	onConfirm,
 	busy = false,
 }: {
-	/** What Esc is aborting; null = closed (nothing rendered). */
 	mode: AbortMode | null;
 	onClose: () => void;
 	onConfirm: (mode: AbortMode) => void;

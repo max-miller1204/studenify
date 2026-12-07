@@ -13,11 +13,7 @@ import {
 } from "./path-input-dom";
 
 export const INSERT_FILE_PATHS_EVENT = "lh:insert-file-paths";
-/** detail: { link, onInserted?(range) } — insert a citation link at the saved caret. */
 export const INSERT_CITATION_EVENT = "lh:insert-citation";
-/** detail: { start, end, previous, source, spaceBefore?, spaceAfter? } —
- *  replace a citation link (new comment), or remove it when source is null
- *  (with the spaces its insertion added, for a cancelled fresh cite). */
 export const UPDATE_CITATION_EVENT = "lh:update-citation";
 export type CitationInsertedRange = { start: number; end: number; spaceBefore: boolean; spaceAfter: boolean };
 export type InsertCitationDetail = { link: string; onInserted?: (range: CitationInsertedRange) => void };
@@ -28,25 +24,16 @@ export type PathInputProps = Omit<React.HTMLAttributes<HTMLDivElement>, "childre
 	placeholder?: string;
 	autoFocus?: boolean;
 	defaultDropTarget?: boolean;
-	/** Opt out of host file insertion and drop routing; normal text editing remains. */
 	fileInsertion?: boolean;
-	/** Native text-input semantics: strip CR/LF and leave Enter to the caller. */
 	singleLine?: boolean;
 };
 
 type Controller = {
 	external: (value: string) => void;
 	remember: () => void;
-	/** Tell the owner about text adopted at mount, once. */
 	report: () => void;
 };
 
-/**
- * A controlled plaintext editor. Only the source string is state; chips are atomic
- * views of it. React never reconciles the editable DOM after a native mutation.
- */
-/** The field's own box classes (the question card's layout stand-in
- *  rebuilds an empty field from them). */
 export function pathInputClassName(singleLine: boolean): string {
 	return cn("block w-full min-w-0 outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]", singleLine ? "whitespace-pre break-normal overflow-x-auto overflow-y-hidden" : "whitespace-pre-wrap break-words overflow-y-auto");
 }
@@ -61,15 +48,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 	const callbacks = React.useRef({ onValueChange, singleLine, fileInsertion });
 	const composing = React.useRef(false);
 	const [chips, setChips] = React.useState<ChipHost[]>([]);
-	// Keep this text child immutable: SSR/hydration gets the complete draft,
-	// while subsequent React renders leave the browser-owned editable DOM alone.
-	// The field is editable from the server render, so at hydration its text may
-	// be the learner's, not React's: suppressHydrationWarning is what stops
-	// React from patching a differing text child back to its own, and the mount
-	// effect below reads the DOM before painting.
 	const initial = React.useRef({ value: normalizePathInputValue(value, singleLine), autoFocus, singleLine });
-	// Set when mounting adopted text typed before hydration, so the owner's
-	// value from that same render (the server's) doesn't overwrite it.
 	const adoptedEdit = React.useRef(false);
 
 	React.useImperativeHandle(forwardedRef, () => rootRef.current!, []);
@@ -89,7 +68,6 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		let mounted = true;
 		let finalizing = false;
 		let earlyPending = false;
-		// Text adopted at mount that the owner has not heard of yet (`report`).
 		let adopted = false;
 		const history = new PathInputHistory();
 
@@ -126,10 +104,9 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		function stage(paths: string[]) {
 			if (composing.current) { pendingPaths.push(...paths); return; }
 			remember();
-			// Global drop may have moved focus: saved selection is still authoritative.
 			let next: PathEditSnapshot;
 			try { next = insertFilePaths(current, saved, paths); }
-			catch { return; } // Invalid event payloads never mutate learner text.
+			catch { return; }
 			change(next);
 			root.focus();
 			restorePathSelection(root, saved);
@@ -152,7 +129,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 			if (!detail || typeof detail.previous !== "string" || typeof detail.start !== "number") return;
 			if (composing.current) return;
 			const found = locateToken(current, detail.start, detail.previous);
-			if (!found) return; // moved beyond recognition or deleted: never edit other text
+			if (!found) return;
 			let { start, end } = found;
 			const source = typeof detail.source === "string" ? detail.source : "";
 			if (detail.source === null) {
@@ -181,21 +158,15 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 			} else if (event.inputType.startsWith("format") || event.inputType === "insertHTML") {
 				event.preventDefault();
 			} else if (event.inputType === "deleteByCut") {
-				// The cut handler owns both the full-source clipboard and deletion.
-				// Never perform a second deletion if a browser also sends beforeinput.
 				event.preventDefault();
 			} else if (/^delete(?:(?:Word|SoftLine|HardLine)(?:Backward|Forward)|EntireSoftLine)$/.test(event.inputType)) {
-				// Modifier keys have platform-specific word/visual-line semantics.
-				// Only the browser knows that extent; never substitute an adjacent chip.
 				let targets: StaticRange[] = [];
-				try { targets = event.getTargetRanges?.() ?? []; } catch { /* Native fallback below. */ }
+				try { targets = event.getTargetRanges?.() ?? []; } catch { }
 				const range = targets.length === 1 ? pathInputStaticRange(root, targets[0]!) : null;
 				if (range && event.cancelable) {
 					event.preventDefault();
-					// replacePathSelection expands any intersected chip atomically.
 					change(replacePathSelection(current, range, ""));
 				}
-				// Missing/invalid/non-single targets: native edit + input projection owns it.
 			} else if (event.inputType.startsWith("delete")) {
 				const range = adjacentPathRange(current, saved, event.inputType.includes("Backward") ? "backward" : "forward");
 				if (range) {
@@ -218,8 +189,6 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		}
 		function keyDown(event: KeyboardEvent) {
 			if (composing.current || event.isComposing || event.keyCode === 229) return;
-			// Shift+Delete is native Cut on Windows/Linux, not forward deletion.
-			// Let the browser dispatch cut so our clipboard handler can own it.
 			if (event.key === "Delete" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) return;
 			remember();
 			if ((event.metaKey || event.ctrlKey) && !event.altKey && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
@@ -237,7 +206,6 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 			if (event.defaultPrevented) return;
 			event.preventDefault();
 			const text = event.clipboardData?.getData("text/plain") ?? "";
-			// Image/file/HTML-only clipboard contents are not text replacement.
 			if (text === "") return;
 			if (composing.current) pendingPaste.push(text);
 			else replace(text);
@@ -259,7 +227,6 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		function endComposition() {
 			if (!composing.current || finalizing) return;
 			finalizing = true;
-			// Some browsers send the final input immediately AFTER compositionend.
 			queueMicrotask(() => {
 				if (!mounted || !composing.current) return;
 				finalizing = false;
@@ -309,25 +276,15 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 				if (next === current) return;
 				remember();
 				const previous = snapshot();
-				// Dictation appends are undoable; a controlled reset starts fresh history.
 				if (next && next.startsWith(current)) history.push(previous);
 				else history.reset();
 				const selection = saved.anchor === current.length && saved.focus === current.length
 					? { anchor: next.length, focus: next.length } : clampPathSelection(next, saved);
 				current = next;
-				adopted = false; // the owner's value is now what the field shows
+				adopted = false;
 				paint(selection, document.activeElement === root);
 			},
 		};
-		// The field is editable from the server render, before any of this runs.
-		// What it holds now that differs from what React rendered is the
-		// learner's own typing (a client-only mount renders exactly `current`):
-		// keep it, so it beats a saved draft or any other value the owner would
-		// restore. The owner hears of it from a passive effect (`report`): its
-		// own mount layout effects, which reset state from its first value, run
-		// after this one in the same commit and would overwrite it.
-		// HTML parsing turns CRLF in the server's text into LF, so that alone is
-		// no edit.
 		const lineBreaks = (text: string) => text.replace(/\r\n?/g, "\n");
 		const live = readPathInput(root);
 		let edited = false;
@@ -395,8 +352,6 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		};
 	}, []);
 
-	// Child passive effects run after every layout effect of the commit (the
-	// owners' mount resets included) and before the owners' passive effects.
 	React.useEffect(() => { controllerRef.current?.report(); }, []);
 
 	React.useLayoutEffect(() => {

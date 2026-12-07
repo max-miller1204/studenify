@@ -16,7 +16,6 @@ export const installUpdateTitle = (version: string | null) =>
 	`Install update${version ? ` ${version}` : ""} and restart LearnHarness?`;
 export const INSTALL_UPDATE_LINE = "Any running tasks will be interrupted. Make sure you're ready before continuing.";
 
-/** The pure body, exported for render pins. */
 export function InstallUpdateBody({ version, onClose, onConfirm, confirmRef }: {
 	version: string | null;
 	onClose: () => void;

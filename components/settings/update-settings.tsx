@@ -21,7 +21,6 @@ import { BRIDGE_FAILED, readBridgeAnswer, readUpdateEverythingResult, readUpdate
 import { SettingsRow } from "./controls.tsx";
 import { isNewerVersion } from "@/selfhost/src/version-order.ts";
 
-/** A rolled-back self-hosted switch (GET /api/updates `notice`), shown until dismissed. */
 export type UpdateNotice = {
 	kind: "rolled-back";
 	version: string;
@@ -29,56 +28,36 @@ export type UpdateNotice = {
 	at: number;
 };
 
-/** Observational snapshot from electron/main.cjs (desktop) or GET /api/updates
- * (self-hosted); never updater permission. `notice` exists only on the
- * self-hosted transport. Both offer a version ("available") and download it
- * on a click (docs/specs/t3-style-updates.md, revision PR 5). */
 export type UpdateState = {
 	status: "idle" | "checking" | "available" | "downloading" | "up-to-date" | "downloaded" | "error" | "disabled";
 	version: string | null;
 	revision: number;
-	/** Self-hosted only: the server process; a restarted server counts revisions from 0 again. */
 	instance?: string;
-	/** Self-hosted only: the version the server runs. Newer than this page's APP_VERSION means the page should reload. */
 	runningVersion?: string;
-	/** Self-hosted only: the launcher kept the running version (false while it is an uncommitted trial). */
 	committed?: boolean;
 	message?: string | null;
-	/** While "downloading": how far, 0 to 100, or null when the size is unknown (the sidebar's progress ring). */
 	downloadPercent?: number | null;
-	/** Self-hosted only: every byte is in and the server checks and unpacks it ("Preparing update"). */
 	preparing?: boolean;
 	notice?: UpdateNotice | null;
 	/** T3's state (electron/update-machine.cjs): the offered version (both transports) and the
 	 *  downloaded one (desktop only). */
 	availableVersion?: string | null;
 	downloadedVersion?: string | null;
-	/** Desktop only: when the last check ran (ISO time). */
 	checkedAt?: string | null;
-	/** What the last error interrupted (the server's only "download"), and whether the button retries it. */
 	errorContext?: "check" | "download" | "install" | null;
 	canRetry?: boolean;
-	/** Desktop only: the version the last install meant to reach, while this launch is still the old one. */
 	notAppliedVersion?: string;
-	/** Desktop only: the current "Could not install update" notice (an install the sidebar started
-	 *  failed), and its fixed text; gone with the next state change. */
 	installFailedNotice?: number;
 	installFailedNoticeMessage?: string;
-	/** Newest first: versions newer than the running one up to the offered one. */
 	releaseNotes?: ReleaseNoteGroup[];
 	omittedReleaseCount?: number;
-	/** Self-hosted only: the newest signed update feed is more than a week old, so updates may be blocked. */
 	feedWarning?: string | null;
-	/** Self-hosted: the last check's feed was refused, shown even beside a kept offer. */
 	feedRefusal?: string | null;
 };
 
-/** Self-hosted only: why the last check or download failed, a refused update's reason among
- *  them ("Update refused (bad signature): ..."), shown in the row as well as the tooltip. */
 export function updateProblem(state: UpdateState | null): string | null {
 	if (!state) return null;
 	if (state.status === "error" || state.errorContext === "download") return state.message?.trim() || state.feedRefusal?.trim() || null;
-	// An offer or download kept on screen while the newest feed was refused.
 	return state.feedRefusal?.trim() || null;
 }
 
@@ -87,32 +66,19 @@ export type UpdateCheckResult = { checked: boolean; state?: UpdateState };
 /** T3's action result (main's lh:update:download): admitted, finished, and the state after it. */
 export type UpdateActionResult = { accepted: boolean; completed: boolean; state?: UpdateState };
 
-/** Which updater this window talks to: the Electron shell, or the self-hosted server. */
 export type UpdateTransport = "desktop" | "web";
 
-/** The desktop app's own updater as the narrow remote bridge reports it
- *  (window.lh.desktopUpdate, roadmap item 23): only in the desktop app's
- *  window onto a self-hosted server. `updating` while Update everything runs. */
 export type DesktopAppStatus = {
 	version: string;
 	target: string | null;
 	phase: UpdateState["status"] | "updating";
 	error: string | null;
-	/** While this app downloads its update: how far, 0 to 100, or null when unknown. Older apps omit it. */
 	downloadPercent?: number | null;
-	/** The offered version's notes, newest first, as in UpdateState (the sidebar's hover). Older apps omit them. */
 	releaseNotes?: ReleaseNoteGroup[];
 	omittedReleaseCount?: number;
-	/** This app plans a server-only run when it has no update of its own. Older apps omit it, and
-	 *  their Update everything answers "up to date" then, so the page must not offer it. */
 	serverOnly?: boolean;
-	/** Update everything's run for the page's capsule (revision PR 7), or null. Older apps omit it. */
 	run?: UpdateEverythingRun | null;
-	/** A result toast waits for this page (takeResult): its number, new for each result. Older apps omit it. */
 	result?: number | null;
-	/** The app's updater snapshot revision, which moves with every update event. A read or push with
-	 *  a lower one than the page already has is older and is dropped; equal ones apply (a run's
-	 *  steps and results change without it). Older apps omit it. */
 	revision?: number;
 };
 
@@ -124,15 +90,10 @@ export type DesktopUpdateBridge = {
 	onStatus?: (callback: (status: unknown) => void) => () => void;
 	check: () => Promise<void>;
 	download: () => Promise<void>;
-	/** Opens the app's own Update everything confirmation; never acts without it. */
 	install: () => Promise<void>;
 	/** Settings' This app Install: only this app, after T3's confirm in the app's own native
 	 *  dialog. Apps from before it lack it. */
 	installApp?: () => Promise<void>;
-	/** Revision PR 7, all missing from older apps. everything() and retry() make the app show its
-	 *  own Update everything dialog over this window (the page can't start a run itself) and
-	 *  resolve { started } or { error }. ready() says the capsule shows what the app waits on;
-	 *  later() and dismiss() act on the run; takeResult() reads its result toast once. */
 	everything?: () => Promise<unknown>;
 	ready?: () => Promise<void>;
 	later?: () => Promise<void>;
@@ -141,7 +102,6 @@ export type DesktopUpdateBridge = {
 	takeResult?: () => Promise<unknown>;
 };
 
-/** The local desktop window's full bridge (electron/preload.cjs), not the remote one. */
 const localDesktopBridge = () => (typeof window.lh?.getUpdateState === "function" ? window.lh : undefined);
 
 export { APP_VERSION, HOMEPAGE };
@@ -158,15 +118,6 @@ async function fetchWebState(path: string, method: "GET" | "POST"): Promise<Upda
 	return body;
 }
 
-/** Subscribe before requesting the snapshot. IPC replies and pushes can
- * cross; a revision prevents an older reply from hiding a newer event.
- * The banner shares this read-only observer so late loads recover too.
- *
- * Desktop: the Electron bridge (window.lh). Self-hosted / browser: the
- * server's GET /api/updates, refetched on the "update-changed" event and on
- * every reconnect of the events channel. A browser build that isn't
- * self-hosted answers "disabled": Settings shows the version only, and the
- * sidebar update control shows its dimmed "Updates unavailable" state. */
 export function useUpdateState() {
 	const [state, setState] = useState<UpdateState | null>(null);
 	const [failed, setFailed] = useState(false);
@@ -175,7 +126,6 @@ export function useUpdateState() {
 	const revisionRef = useRef(-1);
 	const instanceRef = useRef<string | undefined>(undefined);
 	const accept = useCallback((next: UpdateState) => {
-		// A restarted server (new instance) starts its revisions over: its first state wins.
 		if (next.instance !== instanceRef.current) {
 			instanceRef.current = next.instance;
 			revisionRef.current = -1;
@@ -200,7 +150,7 @@ export function useUpdateState() {
 		}
 		setTransport("web");
 		const refetch = () => {
-			void fetchWebState("/api/updates", "GET").then(guarded).catch(() => { /* offline or not served: keep the last state */ });
+			void fetchWebState("/api/updates", "GET").then(guarded).catch(() => { });
 		};
 		const offEvent = hub?.subscribe("update-changed", refetch);
 		const offResync = hub?.onResync(refetch);
@@ -216,14 +166,9 @@ export function useUpdateState() {
 		return undefined;
 	}, [accept]);
 
-	/** Apply now. Callers confirm first (InstallUpdateDialog). Resolves false when the request
-	 *  failed or the app turned it down (the sidebar control then shows its normal button again),
-	 *  never rejects. */
-	/** `fromSidebar`: the sidebar control's own Install, whose failure main reports as a notice. */
 	const install = useCallback(async ({ onError, fromSidebar = false }: { onError?: () => void; fromSidebar?: boolean } = {}): Promise<boolean> => {
 		try {
 			const lh = localDesktopBridge();
-			// The app can turn it down (an Update everything run owns the updater): only its yes counts.
 			if (lh) return (await (fromSidebar ? lh.installUpdate?.("sidebar") : lh.installUpdate?.())) === true;
 			accept(await fetchWebState("/api/updates/install", "POST"));
 			return true;
@@ -258,9 +203,8 @@ export function useUpdateState() {
 		}
 	}, [accept]);
 
-	/** Self-hosted only: hide the rollback notice on every browser of this server. */
 	const dismissNotice = useCallback((): void => {
-		void fetchWebState("/api/updates/notice/dismiss", "POST").then(accept).catch(() => { /* stays visible; retry on next click */ });
+		void fetchWebState("/api/updates/notice/dismiss", "POST").then(accept).catch(() => { });
 	}, [accept]);
 
 	return { state, failed, transport, check, install, download, dismissNotice };
@@ -272,7 +216,6 @@ const isDesktopAppStatus = (value: unknown): value is DesktopAppStatus =>
 function summaryFields(group: ReleaseNoteGroup): Pick<ReleaseNoteGroup, "intro" | "stats" | "footer"> {
 	const fields: Pick<ReleaseNoteGroup, "intro" | "stats" | "footer"> = {};
 	for (const key of ["intro", "stats", "footer"] as const) {
-		// Trimmed and collapsed first, so padding doesn't count against the bound.
 		const value = typeof group[key] === "string" ? group[key].trim().replace(/\s+/g, " ") : "";
 		if (value && value.length <= SUMMARY_LIMITS[key]) fields[key] = value;
 	}
@@ -284,9 +227,6 @@ const isReleaseNoteGroup = (value: unknown): value is ReleaseNoteGroup =>
 	&& (value as ReleaseNoteGroup).version.length <= MAX_NOTE_VERSION_LENGTH
 	&& Array.isArray((value as ReleaseNoteGroup).items) && (value as ReleaseNoteGroup).items.every((item) => typeof item === "string");
 
-/** Tolerant read of the bridge's status: an app from before the notes field (or a malformed
- *  group) reads as no notes, never as a broken status. Groups keep only what the page renders,
- *  within the UI's limits (the app bounds them too, electron/release-notes.cjs bridgeNotes). */
 export function readDesktopAppStatus(value: unknown): DesktopAppStatus | null {
 	if (!isDesktopAppStatus(value)) return null;
 	const groups = (Array.isArray(value.releaseNotes) ? value.releaseNotes.filter(isReleaseNoteGroup) : []).map((group) => ({
@@ -304,21 +244,14 @@ export function readDesktopAppStatus(value: unknown): DesktopAppStatus | null {
 		run: readUpdateEverythingRun(value.run),
 		result: typeof value.result === "number" && Number.isInteger(value.result) && value.result > 0 ? value.result : null,
 	};
-	// Only a plain true counts; anything else reads as an app that doesn't plan the flow.
 	if (value.serverOnly !== true) delete status.serverOnly;
 	if (!(typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision >= 0)) delete status.revision;
 	return status;
 }
 
-/** How often the page asks the app for its update status: the fallback for an app without
- *  onStatus, and the way the page follows an Update everything run's own steps, which main
- *  doesn't push. */
 export const DESKTOP_STATUS_POLL_MS = 5_000;
-/** While Update everything runs: often enough for its capsule's steps and countdown. */
 export const DESKTOP_RUN_POLL_MS = 1_000;
 
-/** The desktop app's own update, seen from its window onto a self-hosted
- *  server. Null everywhere else (browsers, the local desktop window). */
 export function useDesktopAppUpdate() {
 	const [bridge] = useState<DesktopUpdateBridge | undefined>(() => (typeof window === "undefined" ? undefined : window.lh?.desktopUpdate));
 	const [status, setStatus] = useState<DesktopAppStatus | null>(null);
@@ -338,7 +271,7 @@ export function useDesktopAppUpdate() {
 		try {
 			const next = readDesktopAppStatus(await bridge.getStatus());
 			if (next) apply(next);
-		} catch { /* keep the last status */ }
+		} catch { }
 	}, [bridge, apply]);
 	// T3's order: subscribe to main's pushes before the first read, so a change between the two is
 	// never missed. A push moves the control at once, never after the next poll. Its own effect, so
@@ -350,7 +283,6 @@ export function useDesktopAppUpdate() {
 			if (next) apply(next);
 		});
 	}, [bridge, apply]);
-	// Fast only while a run moves: a failure kept for Retry waits like the rest.
 	const running = runIsLive(status?.run ?? null);
 	useEffect(() => {
 		if (!bridge) return;
@@ -365,10 +297,8 @@ export function useDesktopAppUpdate() {
 		if (!action) return;
 		try { await action(); } finally { void refresh(); }
 	}, [bridge, refresh]);
-	// Update everything in the page (revision PR 7), when the app has it.
 	const everything = useMemo(() => {
 		if (!bridge || typeof bridge.everything !== "function") return null;
-		/** The app's own dialog: how it closed, or what to tell when it didn't open. */
 		const ask = (method: "everything" | "retry") => async (): Promise<BridgeAnswer> => {
 			try { return readBridgeAnswer(await bridge[method]?.()); } catch {
 				return { error: BRIDGE_FAILED, started: false, keyboard: false, dialog: false };
@@ -379,7 +309,6 @@ export function useDesktopAppUpdate() {
 			open: ask("everything"),
 			retry: ask("retry"),
 			later: act("later"), dismiss: act("dismiss"),
-			// The effect that calls it is keyed on awaitingPage alone, so this refresh doesn't loop.
 			ready: () => { void bridge.ready?.().catch(() => {}).finally(() => void refresh()); },
 			takeResult: async (): Promise<UpdateEverythingResult | null> => {
 				try { return readUpdateEverythingResult(await bridge.takeResult?.()); } catch { return null; }
@@ -388,19 +317,15 @@ export function useDesktopAppUpdate() {
 	}, [bridge, refresh]);
 	return useMemo(() => bridge ? {
 		status, check: call("check"), download: call("download"), install: call("install"),
-		// An app from before installApp has only Update everything's install.
 		installApp: typeof bridge.installApp === "function" ? call("installApp") : call("install"),
 		everything,
 	} : null, [bridge, status, call, everything]);
 }
 
-/** A newer app version the desktop offers, or null. */
 export function desktopOffer(status: DesktopAppStatus | null): string | null {
 	return status?.target && isNewerVersion(status.target, status.version) ? status.target : null;
 }
 
-/** The offer this app is acting on: `target` outlives a failed check, so only a phase that
- *  has the update (offered, downloading, downloaded, or an Update everything run) counts. */
 export function activeDesktopOffer(status: DesktopAppStatus | null): string | null {
 	const phase = status?.phase;
 	return phase === "available" || phase === "downloading" || phase === "downloaded" || phase === "updating" ? desktopOffer(status) : null;
@@ -409,7 +334,6 @@ export function activeDesktopOffer(status: DesktopAppStatus | null): string | nu
 export const DESKTOP_APP_DESCRIPTION = "Current version of the application.";
 export const UPDATE_AVAILABLE_DESCRIPTION = "Update available.";
 export const CHECK_FOR_UPDATES_LABEL = "Check for Updates";
-/** A self-hosted server's request that failed (main's fixed texts, electron/main.cjs). */
 export const REQUEST_CHECK_FAILED = "Couldn’t check for updates. Try again later.";
 export const REQUEST_DOWNLOAD_FAILED = "Couldn’t download the update. Try again.";
 export const REQUEST_INSTALL_FAILED = "Couldn’t install the update.";
@@ -448,15 +372,12 @@ export function aboutButton(state: UpdateState | null): AboutButton {
 	return { action, label, disabled, description, tooltip: state ? updateButtonTooltip(state) : null };
 }
 
-/** The same button for this app, from the remote bridge's status. The bridge's status has no
- *  retry fields, so its tooltip is the plain line; none during Update everything. */
 export function desktopAppButton(status: DesktopAppStatus | null): AboutButton {
 	const offered = desktopOffer(status);
 	if (!status || status.phase === "updating") {
 		return { action: "none", label: CHECK_FOR_UPDATES_LABEL, disabled: true, description: DESKTOP_APP_DESCRIPTION, tooltip: null };
 	}
 	const phase = status.phase;
-	// Only an offer newer than this app counts (a stale target is not one).
 	const shown: UpdateState = {
 		status: !offered && (phase === "available" || phase === "downloaded") ? "idle" : phase,
 		version: offered, revision: 0, availableVersion: offered, downloadedVersion: phase === "downloaded" ? offered : null,
@@ -494,11 +415,11 @@ function DesktopAppRow({ desktop }: { desktop: NonNullable<ReturnType<typeof use
 	const onClick = () => {
 		if (button.action === "install") {
 			setPending(true);
-			void desktop.installApp().catch(() => { /* the status reports the failure */ }).finally(() => setPending(false));
+			void desktop.installApp().catch(() => { }).finally(() => setPending(false));
 			return;
 		}
 		const run = button.action === "download" ? desktop.download : desktop.check;
-		void run().catch(() => { /* the status reports the failure */ });
+		void run().catch(() => { });
 	};
 	return (
 		<SettingsRow label={`This app ${status?.version ?? ""}`.trim()} testid="row-desktop-app" hint={<span className="block" data-testid="desktop-app-status">{button.description}</span>}>
@@ -522,13 +443,10 @@ export function UpdateSettings({
 	const desktop = useDesktopAppUpdate();
 	const [confirming, setConfirming] = useState(false);
 	const [installing, setInstalling] = useState(false);
-	// A self-hosted server's Check, Download or Install whose request failed (unreachable, signed
-	// out): said in the row until the state changes or the next press (its updater raises no toasts).
 	const [requestFailed, setRequestFailed] = useState<"check" | "download" | "install" | null>(null);
 	const button = aboutButton(state);
 	const releaseNotes = version && homepage ? `${homepage}/releases/tag/v${version}` : null;
 	const local = transport === "desktop";
-	// The confirm belongs to an Install: a state that offers something else closes it for good.
 	useEffect(() => { if (button.action !== "install") setConfirming(false); }, [button.action]);
 	useEffect(() => setRequestFailed(null), [state]);
 	const description = requestFailed === "check" ? REQUEST_CHECK_FAILED : requestFailed === "download" ? REQUEST_DOWNLOAD_FAILED : requestFailed === "install" ? REQUEST_INSTALL_FAILED : button.description;

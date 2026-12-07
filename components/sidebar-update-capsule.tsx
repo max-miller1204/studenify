@@ -64,8 +64,6 @@ function useNow(intervalMs: number | null, clock: () => number, deadline: number
  *  a pointer close leaves it (a refocused trigger would show its focus ring and open its tooltip).
  *  After a keyboard Update the trigger goes away with the run's start, so `started` takes focus. */
 export function focusAfterDialog(answer: BridgeAnswer, trigger: HTMLElement | null, started: () => void) {
-	// No dialog showed (main refused the ask, say during its cooldown): focus stays where it is,
-	// so a keyboard user can ask again from the same control.
 	if (!answer.dialog) return;
 	if (!answer.keyboard) {
 		if (trigger && document.activeElement === trigger) trigger.blur();
@@ -83,10 +81,7 @@ export function SidebarUpdateCapsule({ run, local, icon, actions, clock = Date.n
 	local: UpdateRunLocalState;
 	icon: ReactNode;
 	actions: CapsuleActions;
-	/** For tests: the time the capsule counts against. */
 	clock?: () => number;
-	/** Bumped when focus should go onto the capsule: a key closed main's dialog with Update, here
-	 *  or on the page before main's reload. */
 	focusRequest?: number;
 }) {
 	const machines = run.machines;
@@ -102,7 +97,6 @@ export function SidebarUpdateCapsule({ run, local, icon, actions, clock = Date.n
 		window.addEventListener(CLOSE_UPDATE_POPOVERS, close);
 		return () => window.removeEventListener(CLOSE_UPDATE_POPOVERS, close);
 	}, []);
-	// Opened from the keyboard: focus goes into the details, onto their first button.
 	const [focusDetails, setFocusDetails] = useState(false);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const popoverRef = useRef<HTMLDivElement>(null);
@@ -120,23 +114,18 @@ export function SidebarUpdateCapsule({ run, local, icon, actions, clock = Date.n
 	useEffect(() => {
 		if (focusRequest > 0) buttonRef.current?.focus({ preventScroll: true });
 	}, [focusRequest]);
-	// During the countdown the capsule's name stays put (a focused control whose name changes
-	// every second is read out every second); the announcement says the count once, as it starts.
 	const counting = restartSeconds !== null;
 	const label = counting ? "Restart countdown. Later is in the details."
 		: view.slow ? `${view.label} ${view.slow.status} ${view.slow.elapsed}` : view.label;
 	const [announcement, setAnnouncement] = useState("");
 	useEffect(() => {
-		// From a fresh reading, as useNow's: this runs before its first tick lands.
 		const seconds = counting ? restartSecondsLeft(run, clock()) : null;
 		setAnnouncement(seconds === null ? "" : `Restart in ${seconds}s.`);
-		// Only as the countdown starts or ends, never on each second's label.
 	}, [counting, run.restartAt]);
 	// T3 1425613b: during the countdown the capsule expands only where there is room for its
 	// label and Later; narrower, its seconds stay visible in place of the icon.
 	const expandedControlClassName = restartSeconds === null ? "@min-[5rem]/sidebar-update:block" : "@min-[12rem]/sidebar-update:block";
 
-	// One Esc, one action: the details close and nothing else sees it (the pill's notes do the same).
 	const layers = useOptionalInteractionLayers();
 	useEffect(() => {
 		if (!open) return;
@@ -167,8 +156,6 @@ export function SidebarUpdateCapsule({ run, local, icon, actions, clock = Date.n
 		setFocusDetails(false);
 		popoverRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
 	}, [open, focusDetails]);
-	// The app has no native Tab: within the details, Tab and Shift+Tab move between their
-	// buttons, and past either end focus goes back to the capsule, which closes them.
 	const onDetailsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.key !== "Tab") { keepFooterKeys(event); return; }
 		if (event.altKey || event.ctrlKey || event.metaKey) return;

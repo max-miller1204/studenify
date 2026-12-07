@@ -1,16 +1,11 @@
-/** Anchored, dragged, and resized floating companion geometry. Only the
- * macOS native-controls corner is excluded; ordinary browser placement
- * and the rest of the desktop's top edge remain available. */
 import { computeMenuPlacement } from "./menu-shell";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 export type SideThreadViewport = {
 	width: number; height: number;
-	/** CSS-coordinate dimensions, already divided by Electron's zoom. */
 	trafficLights?: { width: number; height: number };
 };
 
-/** 26rem, the popover's width beside a passage. */
 export const SIDE_THREAD_WIDTH = 416;
 const EDGE = 8;
 const GAP = 8;
@@ -21,8 +16,6 @@ export interface SideThreadPlacement {
 	maxHeight: number;
 }
 
-/** A full-width panel cannot sit beside the native controls, so leave
- * enough vertical room to fit below them, even after a window shrink. */
 function fitHeight(height: number, width: number, viewport: SideThreadViewport): number {
 	const corner = viewport.trafficLights;
 	const top = corner && width > viewport.width - corner.width - EDGE ? Math.max(EDGE, corner.height) : EDGE;
@@ -36,7 +29,6 @@ export function clampDragged(at: { x: number; y: number }, size: { width: number
 	let y = Math.max(EDGE, Math.min(at.y, maxY));
 	const corner = viewport.trafficLights;
 	if (corner && x < corner.width && y < corner.height) {
-		// The closest valid edge wins; never reserve an entire top strip.
 		const canRight = corner.width <= maxX;
 		const canBelow = corner.height <= maxY;
 		if (canRight && (!canBelow || corner.width - x < corner.height - y)) x = corner.width;
@@ -87,21 +79,16 @@ export function placeSideThread({ kind, rect, viewport, contentHeight }: {
 	}, contentHeight, viewport);
 }
 
-/** The smallest height vertical resizing allows when it fits. */
 export const SIDE_THREAD_MIN_HEIGHT = 160;
 
 export type SideThreadFrame = { x: number; y: number; width: number; height: number };
 export type SideThreadResizeEdge = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
 
-/** Viewport bounds win over the preferred minimum in small windows. */
 export function fitResizableSideThreadFrame(frame: SideThreadFrame, viewport: SideThreadViewport): SideThreadFrame {
 	const width = Math.min(Math.max(0, viewport.width - 2 * EDGE), Math.max(SIDE_THREAD_WIDTH, frame.width));
 	return { ...fitSideThreadFrame(frame, width, viewport), width };
 }
 
-/** Each handle keeps its opposite edge fixed, except when window/native
- * control clearance makes that impossible. Pure horizontal resizing leaves
- * the current height alone; vertical resizing retains the 160px minimum. */
 export function resizeSideThread(frame: SideThreadFrame, edge: SideThreadResizeEdge, travel: { x: number; y: number }, viewport: SideThreadViewport): SideThreadFrame {
 	const start = fitResizableSideThreadFrame(frame, viewport);
 	const minWidth = Math.min(SIDE_THREAD_WIDTH, Math.max(0, viewport.width - 2 * EDGE));

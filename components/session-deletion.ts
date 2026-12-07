@@ -1,22 +1,8 @@
-/**
- * Sessions being deleted from this window (first-load polish,
- * docs/specs/polish-first-load.md, item 4).
- *
- * The delete dialog marks a session BEFORE it sends the DELETE: the server
- * removes the record before the browser hears back, and a read timer of the
- * session's view (the turn-start re-reads, the side-chat list, ...) could
- * fire in that gap and 404. The view's own reads of that session check
- * sessionReadHold() first and await it when it returns one, so they HOLD
- * while the delete is in flight (and keep their exact timing otherwise):
- *   - deleted: they never run (the view unmounts right after; nothing to adopt)
- *   - refused or failed: they run as normal, so nothing is lost.
- */
-
 import { forgetStoredAttachments } from "@/lib/attachment-drafts";
 import { forgetComposerDraft } from "@/lib/composer-drafts";
 
-const inFlight = new Map<string, Promise<boolean>>(); // resolves true = deleted
-const deleted = new Set<string>(); // ids are never reused
+const inFlight = new Map<string, Promise<boolean>>();
+const deleted = new Set<string>();
 const reads = new Map<string, Set<AbortController>>();
 const DELETE_KEY = "lh:session-deleted";
 const listening = new WeakSet<Window>();
@@ -51,10 +37,10 @@ export function listenForDeletions(): void {
 			channel.onmessage = event => receiveDeletion(event.data);
 			channels.set(window, channel);
 		}
-	} catch { /* Storage events provide the fallback. */ }
+	} catch { }
 	window.addEventListener("storage", event => {
 		if (event.key !== DELETE_KEY || !event.newValue) return;
-		try { receiveDeletion(JSON.parse(event.newValue)); } catch { /* Ignore malformed notifications. */ }
+		try { receiveDeletion(JSON.parse(event.newValue)); } catch { }
 	});
 }
 
@@ -63,13 +49,12 @@ function publishDeletions(ids: readonly string[]): void {
 	listenForDeletions();
 	const notice: DeletionNotice = { ids: [...ids], nonce: `${Date.now()}-${Math.random()}` };
 	seen.add(notice.nonce);
-	try { channels.get(window)?.postMessage(notice); } catch { /* Storage events provide the fallback. */ }
-	try { window.localStorage.setItem(DELETE_KEY, JSON.stringify(notice)); } catch { /* The channel can still deliver. */ }
+	try { channels.get(window)?.postMessage(notice); } catch { }
+	try { window.localStorage.setItem(DELETE_KEY, JSON.stringify(notice)); } catch { }
 }
 
 listenForDeletions();
 
-/** Register a cancellable read after checking sessionReadHold. */
 export function registerSessionRead(chatId: string, controller: AbortController): () => void {
 	if (deleted.has(chatId) || inFlight.has(chatId)) {
 		controller.abort();
@@ -84,12 +69,8 @@ export function registerSessionRead(chatId: string, controller: AbortController)
 	};
 }
 
-/** A fresh promise that never settles: a held read of a deleted session.
- *  Fresh per read, so nothing long-lived keeps the unmounted view alive. */
 const never = () => new Promise<never>(() => {});
 
-/** Mark a session as being deleted; call the returned function with the
- *  outcome (true = the server deleted it) once the DELETE settles. */
 function beginDelete(chatId: string, publish: boolean): (wasDeleted: boolean) => void {
 	listenForDeletions();
 	let settle!: (wasDeleted: boolean) => void;
@@ -100,13 +81,13 @@ function beginDelete(chatId: string, publish: boolean): (wasDeleted: boolean) =>
 	for (const controller of active ?? []) controller.abort();
 	let done = false;
 	return (wasDeleted) => {
-		if (done) return; // the first outcome stands
+		if (done) return;
 		done = true;
 		if (wasDeleted) {
 			applyDeletion(chatId);
 			if (publish) publishDeletions([chatId]);
 		}
-		if (inFlight.get(chatId) === pending) inFlight.delete(chatId); // never a newer delete's mark
+		if (inFlight.get(chatId) === pending) inFlight.delete(chatId);
 		settle(wasDeleted);
 	};
 }
@@ -115,8 +96,6 @@ export function beginSessionDelete(chatId: string): (wasDeleted: boolean) => voi
 	return beginDelete(chatId, true);
 }
 
-/** Mark a batch of sessions as being deleted; call the returned function with
- *  the ids the server actually removed once the DELETE settles. */
 export function beginSessionDeletes(chatIds: readonly string[]): (deletedIds: readonly string[]) => void {
 	const settles = chatIds.map((id) => [id, beginDelete(id, false)] as const);
 	return (deletedIds) => {
@@ -126,15 +105,11 @@ export function beginSessionDeletes(chatIds: readonly string[]): (deletedIds: re
 	};
 }
 
-/** Whether this window already confirmed the session was deleted. */
 export function isSessionDeleted(chatId: string): boolean {
 	listenForDeletions();
 	return deleted.has(chatId);
 }
 
-/** Window event carrying session ids deleted outside the sidebar (for example,
- *  the graph source table's deleteSessions flow) so the sidebar patches its
- *  list and refreshes the client router cache through the same helper. */
 export const SESSIONS_DELETED_EVENT = "lh:sessions-deleted";
 
 export function notifySessionsDeleted(ids: readonly string[], options?: { refresh?: boolean }): void {
@@ -143,9 +118,6 @@ export function notifySessionsDeleted(ids: readonly string[], options?: { refres
 	window.dispatchEvent(new CustomEvent<{ ids: string[]; refresh?: boolean }>(SESSIONS_DELETED_EVENT, { detail: { ids: [...ids], refresh } }));
 }
 
-/** null for a session nobody is deleting (read now, no extra tick).
- *  Otherwise a promise to await before the read: it resolves once a delete
- *  in flight is refused or fails, and never if the session was deleted. */
 export function sessionReadHold(chatId: string): Promise<void> | null {
 	if (deleted.has(chatId)) return never();
 	const pending = inFlight.get(chatId);

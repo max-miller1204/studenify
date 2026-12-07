@@ -27,12 +27,10 @@ function fileIcon(label: string) {
 
 export interface FilePathChipProps {
 	path: string;
-	/** Editors can make the chip atomic; transcript renderers can omit this. */
 	contentEditable?: false;
 	className?: string;
 }
 
-/** Pure presentation: no links, open actions, HTML injection or path probing. */
 export function FilePathChip({ path, contentEditable, className }: FilePathChipProps) {
 	const label = filePathLabel(path);
 	const Icon = isDirectoryReference(path) ? Folder : fileIcon(label);
@@ -50,8 +48,6 @@ export function FilePathChip({ path, contentEditable, className }: FilePathChipP
 	);
 }
 
-/** Ordinary learner text stays ordinary text; only quoted paths and tutor
- *  citations become chips. */
 export function PathText({ text }: { text: string }) {
 	return (
 		<>

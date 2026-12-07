@@ -1,18 +1,8 @@
 "use client";
-/**
- * Thin settings primitives (settings-app wave): the control kit the
- * settings dialog needs. Sections → groups → rows; everything SSRs clean
- * (render tests pin the sections' markup).
- *
- * The dependency graying (owner, 2026-09-20) follows the graph viewer's
- * render-panel convention: the WHOLE row dims (opacity-40, label and
- * control together) and the control itself locks — the row owns the dim.
- */
 
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** A section block: pronounced mono heading + content. */
 export function SettingsSection({
 	title,
 	hint,
@@ -20,7 +10,6 @@ export function SettingsSection({
 	testid,
 }: {
 	title: string;
-	/** One quiet line under the header — only where it earns its place. */
 	hint?: string;
 	children: React.ReactNode;
 	testid?: string;
@@ -34,8 +23,6 @@ export function SettingsSection({
 	);
 }
 
-/** A labeled sub-group inside a section (owner, 2026-09-20: clear
- *  separation — Models / Tools / Prompts read as three blocks). */
 export function SettingsGroup({
 	label,
 	children,
@@ -53,8 +40,6 @@ export function SettingsGroup({
 	);
 }
 
-/** One label + one control. Label left (with optional muted hint), control
- *  right — the settings row shape. */
 export function SettingsRow({
 	label,
 	hint,
@@ -66,8 +51,6 @@ export function SettingsRow({
 	hint?: ReactNode;
 	children: React.ReactNode;
 	testid?: string;
-	/** Dependency graying, graph-view style: the whole row dims when the
-	 *  control is inert (parent off, no file yet, …). */
 	dimmed?: boolean;
 }) {
 	return (
@@ -81,9 +64,6 @@ export function SettingsRow({
 	);
 }
 
-/** The existing Agent/Appearance collapsed-menu look, shared with dictation.
- * `unavailable` preserves callers that gate clicks without native disabling;
- * `disabled` retains native button semantics where the caller requires them. */
 export function SettingsMenuTrigger({
 	value, unavailable, disabled, className, ...props
 }: Omit<ComponentPropsWithRef<"button">, "value" | "children"> & {
@@ -124,7 +104,6 @@ export function SettingsSegmentedControl<T extends string>({ label, options, val
 	</div>;
 }
 
-/** The on/off switch — a plain button in the switch role. */
 export function Toggle({
 	checked,
 	disabled,
@@ -136,13 +115,8 @@ export function Toggle({
 	checked: boolean;
 	disabled?: boolean;
 	onChange: (next: boolean) => void;
-	/** Accessible name for the switch role. */
 	label: string;
-	/** Optional icon disc (owner round, 2026-10-07): the figure cards' invert
-	 *  toggle renders the half-filled contrast circle AS the disc — the icon
-	 *  carries the meaning; plain toggles keep the plain disc. */
 	discIcon?: ReactNode;
-	/** Optional native tooltip on the switch. */
 	title?: string;
 }) {
 	return (
@@ -157,16 +131,11 @@ export function Toggle({
 			onClick={() => onChange(!checked)}
 			className={cn(
 				"relative h-4.5 w-8 shrink-0 rounded-full border border-border transition-colors",
-				// Owner (2026-09-20): on is a gray track with a WHITE disc (a full-white
-				// track was too loud); off stays the muted track. Theme wave: the on
-				// track is the theme accent (Default's accent IS that gray).
 				checked ? "bg-(--lh-accent)" : "bg-muted",
 				disabled && "cursor-not-allowed",
 			)}
 		>
 			{discIcon ? (
-				// The icon IS the disc: same size, same slide, same state colors —
-				// only the knob's face changes (the invert affordance).
 				<span
 					className={cn(
 						"absolute left-0 top-0.5 flex size-3 items-center justify-center rounded-full transition-transform",
@@ -179,8 +148,6 @@ export function Toggle({
 				<span
 					className={cn(
 						"absolute left-0 top-0.5 size-3 rounded-full transition-transform",
-						// 2px inset from each inner edge, both states (owner round: the on
-						// disc used to touch the pill's right edge).
 						checked ? "translate-x-4 bg-foreground" : "translate-x-0.5 bg-muted-foreground",
 					)}
 				/>
@@ -189,7 +156,6 @@ export function Toggle({
 	);
 }
 
-/** A thin select — native element, options as given. */
 export function ThinSelect({
 	value,
 	onChange,
@@ -222,7 +188,6 @@ export function ThinSelect({
 	);
 }
 
-/** Shared graph/settings range control; the label and value stay paired. */
 export function SettingsSlider({ label, min, max, step, value, display, onChange, disabled, showLabel = true }: {
 	label: string;
 	min?: number;
@@ -230,7 +195,6 @@ export function SettingsSlider({ label, min, max, step, value, display, onChange
 	step?: number;
 	value: number;
 	display?: string;
-	/** SettingsRow supplies the visible label when false. */
 	showLabel?: boolean;
 	onChange: (value: number) => void;
 	disabled?: boolean;
@@ -244,11 +208,8 @@ export function SettingsSlider({ label, min, max, step, value, display, onChange
 	</label>;
 }
 
-/** Internal acknowledgement: false retains a rejected/unsaved draft. */
 export type SettingsCommitResult = boolean | Promise<boolean>;
 
-/** A thin hex/text input committing on blur + Enter (settings pace, not
- *  typing pace — every commit is a section PUT). */
 export function CommitInput({
 	value,
 	placeholder,
@@ -261,10 +222,6 @@ export function CommitInput({
 	max,
 	step,
 }: {
-	/** "" = unset (the factory default). Mirrors the STORED record —
-	 *  after a clamped/normalized commit this flows back and the field
-	 *  snaps to the stored truth (owner repro: a negative size kept
-	 *  displaying "-5" while 12 was stored). */
 	value: string;
 	placeholder?: string;
 	onCommit: (next: string) => SettingsCommitResult;
@@ -276,9 +233,6 @@ export function CommitInput({
 	max?: number;
 	step?: number;
 }) {
-	// Keep the native editing buffer: number inputs can display an incomplete
-	// token while exposing value="" and badInput=true. Writing a controlled
-	// value back on blur/render would erase text we cannot reconstruct.
 	const [initialValue] = useState(value);
 	const [, renderAcknowledgement] = useState(0);
 	const input = useRef<HTMLInputElement>(null);
@@ -308,11 +262,9 @@ export function CommitInput({
 			const accepted = await onCommit(next);
 			if (accepted && input.current === element && revision.current === version && latestCommit.current === ticket) {
 				dirty.current = false;
-				// Reconcile even when normalization accepted the old canonical value.
 				renderAcknowledgement((n) => n + 1);
 			}
 		} catch {
-			// Domain adapters own error presentation; a rejected save keeps text.
 		} finally {
 			pending.current.delete(version);
 		}

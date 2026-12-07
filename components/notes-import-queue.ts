@@ -3,8 +3,6 @@ import { convertHeicToJpeg, heicFailureMessage, isHeicImageFile } from "@/lib/he
 import type { NotesImportResult } from "./notes-import";
 
 export { notesPath, unsafeSummary, unsupportedSummary };
-/** Folder imports silently exclude dot-prefixed files and directories below
- * the chosen root. The root is segment 0 and stays importable even when hidden. */
 const hiddenInFolder = (file: File): boolean => file.webkitRelativePath.split("/").slice(1).some((part) => part.startsWith("."));
 export interface ImportQueueSnapshot {
 	importing: boolean;
@@ -14,12 +12,8 @@ export interface ImportQueueSnapshot {
 }
 export const EMPTY_IMPORT_QUEUE: ImportQueueSnapshot = { importing: false, errors: [], notices: [], completion: 0 };
 
-/** PR198's refill-on-completion, one-request-per-file transport, extended to
- * accept later selections. One instance per page, NOT three workers per click.
- * Only pending/in-flight Files are retained; no retry or persisted upload queue. */
 export function createNotesImportQueue(post: (files: readonly File[], group?: string) => Promise<NotesImportResult[]>) {
 	const listeners = new Set<() => void>();
-	/** One file, or one folder's grouped code (item 26). */
 	const pending: ({ file: File; index: number } | { group: string; label: string; files: File[]; index: number })[] = [];
 	const failures = new Map<number, string>();
 	const notices = new Map<number, string>();
@@ -36,7 +30,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 		if (!isHeicImageFile(file)) return post([file]);
 		const converted = await convertHeicToJpeg(file);
 		if (!converted.ok) throw new Error(heicFailureMessage(converted.reason));
-		// Keep the folder-relative identity: the server matches the path to the uploaded name.
 		if (file.webkitRelativePath) Object.defineProperty(converted.file, "webkitRelativePath", { value: file.webkitRelativePath });
 		return post([converted.file]);
 	};
@@ -44,7 +37,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 		while (active < 3 && pending.length > 0) {
 			const item = pending.shift()!;
 			const { index } = item;
-			// A group's lines read "my-app (48 code files): ..." like its dock row.
 			const label = "group" in item ? item.label : notesPath(item.file);
 			active++;
 			void (async () => {
@@ -56,7 +48,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 						failures.set(index, `${"group" in item ? label : r.filePath}: ${r.error}${r.code ? `\n${[r.code, ...details].join(" — ")}` : ""}`);
 					} else if (r.notice) notices.set(index, `${"group" in item ? label : r.filePath}: ${r.notice}`);
 				} catch (error) {
-					// Never retry an ambiguous response: the merge may have committed.
 					failures.set(index, `${label}: ${error instanceof Error ? error.message : String(error)}`);
 				} finally {
 					active--;
@@ -72,7 +63,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 		append(files: readonly File[]) {
 			if (files.length === 0) return;
 			if (!snapshot.importing) { failures.clear(); notices.clear(); sequence = 0; }
-			// Unsafe names and unsupported types are summed up per pick; each summary sits where its first file was.
 			const unsafe: number[] = [], unsupported: { index: number; extension: string }[] = [];
 			for (const file of files) {
 				const index = sequence++;
@@ -89,7 +79,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 			pump();
 			publish(!hadWork);
 		},
-		/** A folder's code as one source (item 26): one request with every file. */
 		appendGroup(group: string, files: readonly File[]) {
 			if (files.length === 0) return;
 			if (!snapshot.importing) { failures.clear(); notices.clear(); sequence = 0; }
@@ -97,7 +86,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 			pump();
 			publish();
 		},
-		/** Lines a folder review already worked out (skips, caps), placed in selection order. */
 		report(lines: readonly string[]) {
 			if (lines.length === 0) return;
 			if (!snapshot.importing) { failures.clear(); notices.clear(); sequence = 0; }

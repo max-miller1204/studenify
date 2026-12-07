@@ -10,7 +10,6 @@ export function rememberUsageFocus(target: HTMLElement, origin: HTMLElement | nu
 	else origins.delete(target);
 }
 
-/** Keyboard navigation for the usage toggle and its details. */
 export function useUsageKeyboard(toggle: RefObject<HTMLButtonElement | null>, panel: RefObject<HTMLElement | null>, open: boolean, setOpen: (open: boolean) => void) {
 	const controller = useOptionalInteractionLayers();
 	const usableOrigin = (button: HTMLElement) => {

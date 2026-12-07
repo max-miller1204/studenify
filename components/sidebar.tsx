@@ -43,86 +43,39 @@ import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { StartupMessage, type StartupMessageOffer } from "@/components/startup-message";
 
-/**
- * Toggleable sidebar — NOT a modal drawer: no backdrop, no focus theft. It
- * sits inline next to the content and can stay open while working in a
- * session. Open state persists across pages (provider lives in the root
- * layout) and across reloads (localStorage). The first paint is already
- * final: components/sidebar-boot.ts sets the closed attribute before
- * hydration, and the open/closed look reads it (`sidebar-closed:`).
- */
-
 const STORAGE_KEY = SIDEBAR_STORAGE_KEY;
 
-/*
- * Narrow-window behavior (owner, 2026-09-17): below SIDEBAR_AUTOCLOSE the
- * sidebar would squeeze the page below the 640px window floor (the two
- * numbers compose: 640 + 288 sidebar = 928), so it auto-closes — and
- * auto-RESTORES when the window widens again (owner choice: the sidebar
- * pops back, not a manual re-open). The whole behavior is one expression:
- * rendered = pref && !narrow, where pref is the persisted user choice.
- * Manual closes persist and stay closed; auto-close does not touch the
- * preference. Opening the sidebar while narrow asks the Electron shell to
- * widen the window to the threshold (window.lh.expandWindow, IPC in
- * electron/main.cjs) — the resize listener flips `narrow` and the sidebar
- * appears. In the plain browser there is no window to widen and no
- * suppression — a narrow tab opens the sidebar if the user says so.
- *
- * SIDEBAR_AUTOCLOSE lives in components/sidebar-boot.ts (the first-paint
- * script applies the same rule); it mirrors electron/main.cjs: keep in sync.
- */
 import type { ChatGPTControlBridge, NativeSubscriptionControlBridge } from "@/src/core";
 import type { DesktopUpdateBridge, UpdateActionResult, UpdateCheckResult, UpdateState } from "@/components/settings/update-settings.tsx";
 import { FilePathDropZone } from "@/components/file-path-drop-zone";
 
-// Module scope, guarded for SSR (the server has no navigator).
 const IS_ELECTRON = typeof navigator !== "undefined" && navigator.userAgent.includes("Electron");
 
 declare global {
 	interface Window {
-		/** Preload bridge (electron/preload.cjs): Electron only, absent in the browser.
-		 *  The desktop app's window onto a self-hosted server gets only `desktopUpdate` and
-		 *  `chatgptSignIn` (electron/remote-preload.cjs), so every other member may be missing. */
 		lh?: {
-			/** Read-only host OS; determines the native-control gutter. */
 			platform?: string;
-			/** Resolve an OS-backed File without copying/uploading its contents. */
 			getPathForFile?: (file: File) => string;
-			/** Choose one original directory path, without reading its contents. */
 			chooseAttachmentFolder?: () => Promise<string | null>;
-			/** External Next desktop-dev uses the server's web connections. */
 			subscriptionTransport?: "desktop" | "web";
 			openSubscriptionBrowser?: (action: string) => Promise<void>;
 			chatgpt?: ChatGPTControlBridge;
 			subscriptions?: NativeSubscriptionControlBridge;
 			expandWindow?: () => void;
-			/** Remote window only: this app's own update (roadmap item 23 Update everything). */
 			desktopUpdate?: DesktopUpdateBridge;
-			/** Remote window only: this desktop's verified ChatGPT sign-in for the window's server
-			 *  (electron/remote-chatgpt-ipc.cjs). `accountId` signs in again to that saved account;
-			 *  cancel() ends the attempt. */
 			chatgptSignIn?: {
 				start: (accountId?: string) => Promise<{ ok: true } | { error: string }>;
-				/** `ended`: it ended this window's own attempt. */
 				cancel: () => Promise<{ ok: true; ended: boolean }>;
 			};
-			/** Native chrome follows the active theme (theme wave): main sets
-			 *  themeSource and repaints the window background / overlay. */
 			setAppearance?: (a: { mode: ThemeMode; background: string }) => void;
-			/** The zoom truth (owner round 7): subscribes to "lh:zoom" pushes; returns unsubscribe. */
 			onZoom?: (cb: (factor: number) => void) => () => void;
 			getZoom?: () => Promise<number>;
-			/** Observational update events and a snapshot for late subscribers. */
 			onUpdateStatus?: (cb: (status: UpdateState) => void) => () => void;
 			getUpdateState?: () => Promise<UpdateState>;
 			/** A manual check; resolves once it ended, whether one ran (T3's { checked }). Older apps resolve nothing. */
 			checkForUpdates?: () => Promise<UpdateCheckResult | void>;
-			/** Resolves whether main took the install (false while Update everything owns the updater). */
 			installUpdate?: (source?: "sidebar") => Promise<boolean>;
-			/** Claims a once-per-launch update notice ("install-failed:<n>", "not-applied:<version>"):
-			 *  true only the first time this launch, whatever window or page asks. */
 			claimUpdateNotice?: (key: string) => Promise<boolean>;
-			/** The claimed notice's toast is showing: main won't give it to any page again this launch. */
 			ackUpdateNotice?: (key: string) => Promise<boolean>;
 			/** Download the "available" update (downloads happen only on click); resolves T3's
 			 *  { accepted, completed } with the state. Older apps resolve nothing. */
@@ -140,61 +93,37 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		const bridge = window.lh?.chatgpt;
 		if (!bridge) return;
 		const off = bridge.onChange(() => notifySettingsSaved("keys"));
-		notifySettingsSaved("keys"); // cover changes missed before this root-lifetime subscription
+		notifySettingsSaved("keys");
 		return off;
 	}, []);
-	// Start at the default (open) so server and client first-render agree
-	// (no hydration mismatch); the stored value is applied after mount.
-	// Until then the boot script's attribute on <html> carries the real
-	// first-paint state (components/sidebar-boot.ts).
 	const [open, setOpen] = useState(true);
 	const [narrow, setNarrow] = useState(false);
 	const [mounted, setMounted] = useState(false);
 
 	useEffect(() => {
-		// Electron shell detection (merged chrome, 2026-09-17): keys the
-		// .lh-electron CSS (app/globals.css) that turns the header bands
-		// into the window's drag surface. Post-mount only — server HTML
-		// and first client render must agree (no hydration mismatch),
-		// and in the plain browser the class never appears.
 		if (IS_ELECTRON) {
 			document.documentElement.classList.add("lh-electron");
 			document.documentElement.dataset.lhPlatform = window.lh?.platform ?? "";
 		}
 
-		// THE ZOOM TRUTH (owner round 7, 2026-10-05): ⌘±/⌘0 zoom the UI
-		// (Electron zoomFactor) while the native traffic lights stay
-		// physical-fixed — the CSS gutter lengths divide by this factor so
-		// their RENDERED size never moves. getZoom covers the first-paint
-		// race; every later change arrives as an lh:zoom push.
 		const setZoomVar = (factor: number) =>
 			document.documentElement.style.setProperty("--lh-zoom", String(factor));
 		const off = window.lh?.onZoom?.(setZoomVar);
 		void window.lh?.getZoom?.().then(setZoomVar);
 
-		// Default: open (first run introduces the sidebar). The same rule as
-		// the first-paint script (sidebar-boot.ts), so the two always agree.
 		setOpen(sidebarStoredOpen(localStorage.getItem(STORAGE_KEY)));
 		setMounted(true);
 		return () => off?.();
 	}, []);
 
-	// Narrow-window auto-close/auto-restore (see SIDEBAR_AUTOCLOSE note):
-	// fires only on actual resizes — a boolean compare, no layout work.
-	// The first paint is covered by the boot script, which applies the
-	// same narrow rule before hydration.
 	useEffect(() => {
-		if (!IS_ELECTRON) return; // plain-browser tabs open freely
+		if (!IS_ELECTRON) return;
 		const onResize = () => setNarrow(window.innerWidth < SIDEBAR_AUTOCLOSE);
 		onResize();
 		window.addEventListener("resize", onResize);
 		return () => window.removeEventListener("resize", onResize);
 	}, []);
 
-	// The open/closed look reads data-lh-sidebar on <html> (the
-	// `sidebar-closed:` variant). After mount this state owns it; before
-	// mount the boot script's value stands, so the first frame never moves.
-	// A layout effect: the attribute and the state change in the same frame.
 	const rendered = open && !narrow;
 	useLayoutEffect(() => {
 		if (!mounted) return;
@@ -203,11 +132,6 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	}, [mounted, rendered]);
 
 	const toggle = useCallback(() => {
-		// Opening while narrow (auto-closed, or the user's own closed-at-
-		// narrow): ask the shell to widen to the threshold — the resize
-		// listener flips `narrow` and the sidebar appears. The preference
-		// persists like any other open, so a restart at a narrow width
-		// still auto-restores when widened.
 		if (narrow && !open) {
 			localStorage.setItem(STORAGE_KEY, "0");
 			setOpen(true);
@@ -220,12 +144,6 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		});
 	}, [narrow, open]);
 
-	// ⌘B: the global shortcut dispatches kbdEventForAction("toggle-sidebar")
-	// and the context answers on exactly that name — the shared spelling
-	// is the fix for the interlude bug (the listener sat on the pre-
-	// convention name "lh:toggle-sidebar" while the dispatcher sent
-	// "lh:kbd-toggle-sidebar", so ⌘B silently did nothing; owner
-	// 2026-09-25).
 	useEffect(() => {
 		const event = kbdEventForAction("toggle-sidebar");
 		const onToggle = () => toggle();
@@ -235,33 +153,16 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
 	return (
 		<SidebarContext.Provider value={{ open: rendered, toggle }}>
-			{/* transitions gated on mount: no slide-in flash on page load */}
 			<div className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
 		</SidebarContext.Provider>
 	);
 }
 
-/**
- * The row's status indicator (owner, minimal-color round): the braille
- * spinner, ONLY while a teach turn is in flight — monochrome motion, the
- * terminal's own glyph, existing exactly as long as the work does and
- * vanishing the moment it ends. Every other state renders NOTHING:
- * phases only advance (all sessions end in Teaching — phase-as-signal was
- * decoration, now retired app-wide), and question-pending is the dominant
- * RESTING state of real sessions — a resting state has no scan value, so
- * the meta line's "Waiting for input" text carries it. Idle is the
- * absence of a signal, by design.
- */
 function SessionStatus({ busy }: { busy: boolean }) {
 	if (!busy) return null;
 	return <BrailleSpinner />;
 }
 
-/** The row's second line: the state when a state exists (waiting/working),
- *  otherwise just how long ago. The message count is DROPPED (owner,
- *  typography round 5): it informed no decision — clutter. messageCount
- *  still rides the API payload, so this is a one-line flip back if it's
- *  ever wanted. */
 function sessionMeta(chat: ChatListItem): string {
 	if (chat.compacting) return `Compacting context · ${timeAgo(chat.updatedAt)}`;
 	if (chat.pendingQuestion) return `Waiting for input · ${timeAgo(chat.updatedAt)}`;
@@ -272,11 +173,6 @@ function sessionMeta(chat: ChatListItem): string {
 	return timeAgo(chat.updatedAt);
 }
 
-/**
- * One session row: the status spinner (only while working), then title +
- * state-aware meta. Exported for render tests — pure function of the
- * list item.
- */
 export function SessionRow({
 	chat,
 	active,
@@ -290,10 +186,7 @@ export function SessionRow({
 	compact?: boolean;
 	active: boolean;
 	onOpen: () => void;
-	/** Folder depth in the sidebar tree (0 = unfiled). */
 	depth?: number;
-	/** Keyboard-cycle highlight (shortcut wave A: Alt+↑/↓ + Alt+Enter) —
-	 *  visually distinct from the active session, which stays filled. */
 	kbdSelected?: boolean;
 	/** Right-click, the Menu key or Shift+F10 opens the context menu (wave 6:
 	 *  Rename / Delete; the keys after T3's sidebar rows, #302). */
@@ -306,8 +199,6 @@ export function SessionRow({
 			onContextMenu={onContextMenu}
 			onKeyDown={(e) => {
 				if (!onContextMenu || !isMenuKey(e)) return;
-				// Prevented here (Linux and macOS send no contextmenu then); Windows
-				// sends its contextmenu on the key's keyup, which the next line cancels.
 				e.preventDefault();
 				swallowNextContextMenu();
 				onContextMenu(e);
@@ -328,9 +219,6 @@ export function SessionRow({
 				<span className={cn("block truncate", sidebarNameFont(compact))}>{chat.title}</span>
 				{!compact && <span className="block text-xs text-muted-foreground">{sessionMeta(chat)}</span>}
 			</span>
-			{/* The dumbbell rides the FAR RIGHT (owner round 6, 2026-10-05) —
-			    was left of the name; right-aligned keeps the titles flush with
-			    the teaching rows and reads cleaner. */}
 			{(chat.kind ?? "teach") === "practice" && (
 				<DumbbellIcon className="size-3.5 shrink-0 text-muted-foreground/70" aria-label="Practice session" />
 			)}
@@ -338,10 +226,6 @@ export function SessionRow({
 	);
 }
 
-/** The inline-rename row (wave 6): same geometry as SessionRow, but the
- *  title line becomes a text input — select-all on entry (the click means
- *  "replace", the header rename's rule), Enter/blur commits, Esc discards.
- *  The row retains the list's density mid-edit. */
 export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false }: { chat: ChatListItem; onCommit: (next: string) => void; onCancel: () => void; depth?: number; compact?: boolean }) {
 	const [draft, setDraft] = useState(chat.title);
 	const interactions = useOptionalInteractionLayers();
@@ -359,13 +243,6 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 			className={cn("relative flex w-full items-center bg-accent pr-3", compact ? SIDEBAR_COMPACT_ROW : "py-2")}
 			style={{ paddingLeft: sidebarRowBox(depth).paddingLeft }}
 		>
-			{/* NOTHING MOVES (owner, polish round): an idle row renders no
-			    status spacer (SessionStatus is null when not busy), so the
-			    title starts at the row's own px-3 — 12px in. The old rename
-			    row always carried a 14px spacer + gap + the input's border
-			    and padding, landing the text ~41px in (and the meta with
-			    it). The input here is borderless and padding-free at the
-			    exact title x; the underline is the only editing cue. */}
 			<span className="flex min-w-0 w-full flex-col">
 				<input
 					ref={inputRef}
@@ -378,7 +255,7 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 						if (e.key === "Escape") {
 							if (interactions && !interactions.isElementEligible(e.currentTarget)) return;
 							interactions?.claimEscape(e);
-							e.stopPropagation(); // discard, not also the sidebar/chat chains
+							e.stopPropagation();
 							onCancel();
 						}
 					}}
@@ -392,9 +269,6 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 	);
 }
 
-/** The three-way kind filter (practice sessions, owner 2026-10-04):
- *  Teaching / All / Practice — a client-side filter over the same
- *  snapshot, persisted in localStorage, defaulting to All. */
 export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
@@ -417,27 +291,14 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 	const router = useRouter();
 	const { open: openSettings } = useSettingsDialog();
 
-	/* New session (owner, 2026-09-13): NO POST — the button opens the
-	   sessionless draft view; the session is created only when the first
-	   message is sent (and that message becomes its title). Search: a
-	   client-side filter over the poll snapshot — no server round trip. */
 	const newSession = useCallback(() => {
 		router.push("/chat/new");
 	}, [router]);
 
-	/* FUZZY (owner round 8, 2026-10-05): subsequence match ranked by
-	 * fuzzyScore — prefix beats word-boundary beats scattered. FOLDERS
-	 * (approved plan): the list is the shared source organization's tree;
-	 * the type filter still narrows sessions first, search keeps matching
-	 * titles only, and each tree level ranks by match while searching.
-	 * Outside search every level orders by recent activity. Any active
-	 * filter or search hides folders without matches. */
 	const { directory, failure: folderFailure, clearFailure: clearFolderFailure, reportFailure: reportFolderFailure, change: changeFolders } = useSourceDirectory(open);
 	const organization = directory?.organization;
 	const { openFolders, setOpen: setFolderOpen } = useOpenFolders();
 	const searching = query.trim() !== "";
-	// Search shows every folder open; collapsing one there affects only that
-	// search, never the remembered open/closed state.
 	const [searchFolds, setSearchFolds] = useState<{ query: string; ids: ReadonlySet<string> }>({ query: "", ids: new Set() });
 	const searchFolded = useCallback((id: string) => searchFolds.query === query && searchFolds.ids.has(id), [searchFolds, query]);
 	const isFolderOpen = useCallback((id: string) => searching ? !searchFolded(id) : openFolders.has(id), [searching, searchFolded, openFolders]);
@@ -458,14 +319,10 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		return buildSessionTree(chats, organization, { query, include });
 	}, [chats, kindFilter, organization, query]);
 	const rows = useMemo(() => tree && flattenSessionTree(tree, isFolderOpen), [tree, isFolderOpen]);
-	// The keyboard walk follows the visible session rows in tree order.
 	const shown = useMemo(() => rows?.flatMap((r) => r.type === "session" ? [r.session] : []) ?? null, [rows]);
 
 	const refreshInFlightRef = useRef(false);
 	const refresh = useCallback(async () => {
-		// In-flight coalesce (S6): event bursts may land several refresh
-		// calls at once — one fetch serves them all; anything newer arrives
-		// with the next event's fetch.
 		if (refreshInFlightRef.current) return;
 		refreshInFlightRef.current = true;
 		try {
@@ -473,16 +330,12 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 			const d = (await res.json()) as { chats: ChatListItem[] };
 			setChats(d.chats);
 		} catch {
-			// a transient failure keeps the last snapshot
 			setChats((prev) => prev ?? []);
 		} finally {
 			refreshInFlightRef.current = false;
 		}
 	}, []);
 
-	/* Instant rename propagation (2026-09-17): the chat header's rename
-	   commits dispatch lh:chat-renamed; patch the snapshot in place instead
-	   of waiting for the 2.5s poll. */
 	useEffect(() => {
 		const onRenamed = (e: Event) => {
 			const { id, title } = (e as CustomEvent<{ id: string; title: string }>).detail;
@@ -492,16 +345,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		return () => window.removeEventListener("lh:chat-renamed", onRenamed);
 	}, []);
 
-	/* INSTANT TURN-STATE (owner, sidebar round 2026-10-02): the open
-	   session broadcasts lh:turn-state the instant its turn starts
-	   (submitted — the optimistic machine's own flip) and at settle —
-	   busy mirrors the server's own definition (isTurnRunning), so the
-	   patch is exact: spinner up the moment the action happens, cleared
-	   and refetched once at settle (title/order move with turns). The
-	   events channel is the backstop for everything only the server
-	   knows: other windows, wake turns in unopened sessions. A start on
-	   a chat not yet in the snapshot (a brand-new session) = one
-	   immediate refresh instead of a patch. */
 	const chatsRef = useRef(chats);
 	chatsRef.current = chats;
 	useEffect(() => {
@@ -511,26 +354,17 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 				if (chatsRef.current?.some((c) => c.id === id)) {
 					setChats((prev) => (prev ? prev.map((c) => (c.id === id ? { ...c, busy: true } : c)) : prev));
 				} else {
-					void refresh(); // the brand-new session: it isn't in the snapshot yet
+					void refresh();
 				}
 				return;
 			}
 			setChats((prev) => (prev ? prev.map((c) => (c.id === id ? { ...c, busy: false } : c)) : prev));
-			void refresh(); // settle: the server snapshot is now truthful — land it now
+			void refresh();
 		};
 		window.addEventListener("lh:turn-state", onTurnState);
 		return () => window.removeEventListener("lh:turn-state", onTurnState);
 	}, [refresh]);
 
-	/* PUSH (architecture S6, 2026-10-02): the 2.5s poll is RETIRED — the
-	   last standing network poll in the app. List truth arrives as
-	   events: chats-changed (create/rename/delete — the list-SHAPE
-	   writes), and turn-started/turn-settled for EVERY chat (unfiltered:
-	   any chat's turn flips busy/order/phase in this list). Announced
-	   fetches ride the 250ms trailing debounce (the S4/S5 law); resync
-	   (reconnect / dev-restart) is immediate. lh:turn-state +
-	   lh:chat-renamed stay for same-tab INSTANTS — local beats any
-	   round-trip. */
 	const refreshRef = useRef(refresh);
 	refreshRef.current = refresh;
 	const eventDebounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -553,16 +387,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		[],
 	);
 
-	/* ── Keyboard seams (shortcut wave A, 2026-09-17; search-walk round
-	   2026-10-10) ── ⌘⇧F focuses the search field — and THE SEARCH OWNS THE
-	   WALK: ↑/↓ cycle the filtered list (wrap — "cycle"), Enter opens the
-	   walked row, or the FIRST match when nothing is walked (owner,
-	   2026-10-10 — the quick-open pattern: ⌘⇧F, type, Enter, done). The
-	   Alt+↑/↓/↵ global cycle was RETIRED the same round: barely used,
-	   felt laggy. The selection is a row index into `shown`, so the walk
-	   follows whatever the query + kind filter leave. Mouse and keyboard
-	   coexist: hovering doesn't claim, a click or an open clears the
-	   selection. */
 	const [kbdIndex, setKbdIndex] = useState<number | null>(null);
 	const searchRef = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -587,26 +411,13 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 	}, [open]);
 	useEffect(() => footerRef.current ? watchFooterFocus(footerRef.current) : undefined, []);
 
-	/* ── Wave 6 chunk A: context menu + inline rename + deletion ──
-	   Right-click a session row → MenuShell: the two management actions
-	   first (owner ruling), then — below a hairline — the extraction
-	   coverage block (owner-locked redesign 2026-09-24, order refined
-	   2026-09-24: Rename/Delete on top, the numbers + manual Extract
-	   affordance at the bottom). The anchor is the row that was
-	   right-clicked — assigned into a ref before the state flip so the
-	   shell measures it on its first (hidden) pass. */
 	const [ctxChatId, setCtxChatId] = useState<string | null>(null);
 	const ctxAnchorRef = useRef<HTMLElement | null>(null);
 	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [deleting, setDeleting] = useState<ChatListItem | null>(null);
-	// The row a Delete dialog was opened from: the dialog's opener (#302).
 	const deleteOpenerRef = useRef<HTMLElement | null>(null);
-	/** Every way the session menu closes goes through here, so focus returns
-	 *  to the row when it closes from the keyboard (#302). */
 	const closeSessionMenu = (then?: () => void) =>
 		closeMenuToRow("session-context-menu", ctxAnchorRef.current, () => { setCtxChatId(null); then?.(); });
-	// Keyboard focus stays in the list when a live update removes or moves the
-	// focused row, and passes to a deleted row's neighbour.
 	const getRows = () => listRef.current?.querySelector('[data-testid="session-rows"]') ?? null;
 	const [focusKeeper] = useState(() => createRowFocusKeeper(getRows));
 	const [deleteHandoff] = useState(() => createNeighborHandoff(getRows));
@@ -615,16 +426,12 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 	useLayoutEffect(() => { deleteHandoff.afterRender(); focusKeeper.afterRender(searchRef.current); });
 
 	const openContext = (e: React.SyntheticEvent<HTMLButtonElement>, chat: ChatListItem) => {
-		e.preventDefault(); // suppress the native menu
+		e.preventDefault();
 		ctxAnchorRef.current = e.currentTarget;
 		setCtxFolderId(null);
 		setCtxChatId(chat.id);
 	};
 
-	// The menu contract (agent-section's): any pointerdown outside the menu
-	// or its row closes it; Esc is CLAIMED so it never also aborts a turn
-	// or folds the sidebar. Right-clicking another row re-anchors: its
-	// pointerdown closes this menu, its contextmenu opens the next.
 	useEffect(() => {
 		if (ctxChatId === null) return;
 		const onPointerDown = (e: PointerEvent) => {
@@ -632,21 +439,15 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 			const target = e.target as Node;
 			if (target instanceof Element && target.closest("[data-lh-menu]")) return;
 			if (ctxAnchorRef.current?.contains(target)) return;
-			// A pointer close: focus stays where the pointer put it.
 			closeMenuToRow("session-context-menu", ctxAnchorRef.current, () => setCtxChatId(null));
 		};
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
 	}, [ctxChatId, interactions]);
 
-	// Inline rename (owner ruling, wave 6): the row swaps to a text input;
-	// commit rides the SAME plumbing as the header rename — PUT the title,
-	// then lh:chat-renamed patches every listener (this sidebar's own
-	// listener patches the snapshot instantly; an open chat header hears
-	// it too). Esc discards; empty commit discards (the header's rules).
 	const commitRename = useCallback(async (id: string, next: string) => {
 		setRenamingId(null);
-		focusWhenLost(`[data-testid="session-rows"] [data-session-id="${id}"]`); // the new row, not the menu's anchor (#302)
+		focusWhenLost(`[data-testid="session-rows"] [data-session-id="${id}"]`);
 		const t = next.trim();
 		if (t === "") return;
 		try {
@@ -658,7 +459,7 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 			if (!res.ok) throw new Error(`rename failed: ${res.status}`);
 			window.dispatchEvent(new CustomEvent("lh:chat-renamed", { detail: { id, title: t } }));
 		} catch (err) {
-			console.error("rename failed:", err); // keep the old title
+			console.error("rename failed:", err);
 		}
 	}, []);
 
@@ -689,7 +490,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 	}, [dropDeletedChats, router]);
 	const onDeleted = useCallback(
 		(id: string, _mode: ChatDeleteMode, graphRevision: number) => {
-			// Confirmed from the keyboard, its neighbour takes focus (deleteHandoff, #302).
 			releaseRowAfterPointerClose(deleteOpenerRef.current);
 			setDeleting(null);
 			dropDeletedChats([id]);
@@ -702,15 +502,12 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		const onFocusSearch = () => {
 			if (interactions.getActiveModal() || interactions.getTopLayer()?.kind === "popup") return;
 			if (!open) toggle();
-			// A clipped (overflow-hidden) input still focuses — the sidebar's
-			// slide-in doesn't gate the keystroke.
 			requestAnimationFrame(() => { if (isInteractionScopeEligible(searchRef.current, interactions)) searchRef.current?.focus(); });
 		};
 		window.addEventListener("lh:kbd-sessions-search", onFocusSearch);
 		return () => window.removeEventListener("lh:kbd-sessions-search", onFocusSearch);
 	}, [open, toggle, interactions]);
 
-	// Keep the kbd-selected row in view.
 	const kbdId = kbdIndex === null ? null : shown?.[kbdIndex]?.id ?? null;
 	useEffect(() => {
 		if (kbdId === null) return;
@@ -720,12 +517,8 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 	useEffect(() => {
 		if (!open) return;
 		void refresh();
-		// Opening + navigation refetch; while open, the events channel owns
-		// freshness (S6) — no interval, nothing standing.
 	}, [open, pathname, refresh]);
 
-	/* ── Folders (approved plan): drag to move, right-click a folder for
-	   Rename / New subfolder / Delete. ── */
 	const folderDrop = useSidebarDrop(organization, changeFolders);
 	const [creatingFolder, setCreatingFolder] = useState<{ parentId: string | null } | null>(null);
 	const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
@@ -753,19 +546,12 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
 	}, [ctxFolderId, interactions]);
-	// A folder deletion's success: the session Delete's, for every session
-	// that went (list patch, home if the open one died, router cache drop,
-	// graph refetch).
 	const onFolderDeleted = useCallback(({ deletedChatIds, graphRevision }: { deletedChatIds: string[]; graphRevision: number }) => {
 		releaseRowAfterPointerClose(folderDeleteOpenerRef.current);
 		setDeletingFolder(null);
 		dropDeletedChats(deletedChatIds);
 		window.dispatchEvent(new CustomEvent("lh:graph-revision", { detail: { revision: graphRevision } }));
 	}, [dropDeletedChats]);
-	// The folder Delete (owner, 2026-11-18): the folder, its subfolders and
-	// every session inside go — practice sessions hidden by the type filter
-	// included — after the session dialog's confirmation; imported notes
-	// inside move to the parent. A folder without sessions goes at once.
 	const deleteFolder = (id: string) => {
 		if (!directory) return;
 		const organization = directory.organization;
@@ -774,11 +560,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		if (!folder || !scope) return;
 		const row = folderAnchorRef.current;
 		const dialog = scope.chatIds.length > 0;
-		// The folder row is focused first, so the Delete dialog takes it as its
-		// opener: a keyboard close gives focus back to it, a pointer close lets
-		// it go, and a delete confirmed from the keyboard hands focus to the next
-		// row still there. An empty folder goes at once: closed from the keyboard,
-		// the menu gives the row focus, and its disappearing is the focus keeper's case.
 		closeFolderMenu(() => {
 			if (!dialog || !row) return;
 			row.focus({ preventScroll: true });
@@ -843,10 +624,7 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		const contentsShown = folderOpen && (node.children.length > 0 || creatingHere);
 		return (
 			<div key={folder.id} data-testid={`sidebar-folder-branch-${folder.id}`} className="relative" {...folderDrop.dropProps(folder.id)}>
-				{/* Adjacent folders share one rule. Expanded folders use the
-				    same outer rules, with no line under the folder heading. */}
 				{nodes[index - 1]?.type !== "folder" && <SidebarFolderRule depth={depth} edge="top" />}
-				{/* Keep the guide joined to the bottom rule below the last item. */}
 				{contentsShown && (
 					<div aria-hidden="true" data-testid={`sidebar-folder-thread-${folder.id}`} className="pointer-events-none absolute top-[23px] bottom-0 w-px bg-border/50"
 						style={{ left: sidebarRail(depth) }} />
@@ -881,22 +659,8 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 			aria-hidden={!open}
 		>
 			<div className="flex h-full w-72 flex-col border-r bg-background">
-				{/* LH wordmark — the owner's header; close toggle sits at the edge.
-				    Merged chrome (2026-09-17): in Electron this band is the
-				    window's drag surface and starts after the traffic lights
-				    (.lh-lights-gutter); in the browser those classes are inert. */}
 				<div className="lh-drag lh-lights-gutter flex items-center justify-between px-4 py-3">
-					{/* The owner's mark (2026-09-17) replaces the "LH" text — still the
-					    home link, still vertically centered by the band's items-center.
-					    The 92px .lh-lights-gutter keeps it clear of the traffic lights
-					    with the lights' own edge-inset as the gap. */}
-					{/* Hover mirrors the ghost toggle buttons (owner ask, 2026-09-17):
-					    same size-9 chip geometry, same hover:bg-accent treatment. */}
 					<Hint
-						// Kept (owner, subtlety round 2026-09-25) but to the RIGHT
-						// of the logo, carrying its real shortcut: ⌘G jumps to
-						// the graph view (keyboard-shortcuts routes it to "/",
-						// the same destination as this logo).
 						label="Home"
 						action="jump-graph"
 						side="right"
@@ -922,7 +686,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 					</Hint>
 				</div>
 
-				{/* Core doors always lead explicit plugin sidebar placements. */}
 				<PluginSidebarActions>
 					<button
 						type="button"
@@ -958,23 +721,9 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 							value={query}
 							onChange={(e) => {
 								setQuery(e.target.value);
-								// The list reorders under the query every keystroke —
-								// a stale walk index would point at the wrong row.
 								setKbdIndex(null);
 							}}
-							// THE SEARCH OWNS THE WALK (owner, 2026-10-10 — the
-							// retired Alt+↑/↓/↵ cycle's successor): ↑/↓ cycle the
-							// filtered rows (wrap), Enter opens the walked row —
-							// or the FIRST match when nothing is walked (the
-							// quick-open pattern) — then blurs (focus returns to
-							// the app per the Enter law; the query stays for
-							// re-searching). Esc leaves the search (owner,
-							// keyboard wave): blur back to normal, and claim the
-							// key so the window Esc chain (dictation / abort)
-							// doesn't also fire.
 							onKeyDown={(e) => {
-								// Tab enters the session list's first row (#302).
-								// Tab enters the row the ↑/↓ walk is on, else the first.
 								const walked = kbdId === null ? null : listRef.current?.querySelector<HTMLElement>(`[data-testid="session-rows"] [data-session-id="${kbdId}"]`) ?? null;
 								if (tabIntoList(e, listRef.current, walked, footerRef.current)) { setKbdIndex(null); return; }
 								if (e.key === "Escape") {
@@ -984,12 +733,10 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 									e.currentTarget.blur();
 									return;
 								}
-								// Modified keys belong to the surface (⇧↵ etc.).
 								if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 								const n = shown?.length ?? 0;
 								if (n === 0) return;
 								if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-									// The rows move, not the caret.
 									e.preventDefault();
 									const dir = e.key === "ArrowDown" ? 1 : -1;
 									setKbdIndex((i) =>
@@ -1028,13 +775,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 					)}
 				</div>
 
-				{/* The three-way filter, HEADING THE LIST (owner round 8b,
-				    2026-10-05 — moved below the search): it scopes what the
-				    list shows, so it sits directly above it as a caption row;
-				    search stays the top muscle-memory target. Order: Teaching /
-				    Practice / All — the real modes first, "All" as the escape
-				    hatch on the right, mirroring the create-buttons above.
-				    Persisted client-side. */}
 				<div data-testid="session-kind-filter-band" className="pb-2">
 				<div className="mx-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="session-kind-filter">
 					{(["teach", "practice", "all"] as const).map((f) => (
@@ -1063,8 +803,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 					</div>
 				)}
 
-				{/* The bar overlays the rows (owner polish round): rules and
-				    highlights run to the edge; it shows while scrolling/hovering. */}
 				<OverlayScrollArea scrollRef={listRef} data-testid="session-list" className="flex flex-col" {...folderDrop.containerProps}>
 					{(creatingFolder?.parentId === null || (rows !== null && rows.length > 0)) && (
 						<div data-testid="session-rows" onKeyDown={(e) => { if (!tabThroughList(e, e.currentTarget, searchRef.current, footerStops(footerRef.current)[0])) keepRowKeys(e); }}>
@@ -1082,22 +820,13 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 							{query.trim() ? "No sessions match." : "No sessions yet."}
 						</div>
 					)}
-					{/* Empty space below the list: drop here to move out of all folders. */}
 					{organization && (
 						<SidebarRootDrop active={folderDrop.dropTarget === null} dropProps={folderDrop.dropProps(null)} />
 					)}
 				</OverlayScrollArea>
 
-					{/* Background agents (owner, sidebar round): the section is
-					    ALWAYS here — empty means empty (the header sits alone); it
-					    populates and grows when processes run. The session list is
-					    flex-1, so this pins to the bottom. Sidebar closed = the
-					    learner opted out (no ambient signal, user decision). */}
 					<ActivitySection />
 
-					{/* Settings entry (settings-app wave): same row language as
-					    New session — quiet, bottom-pinned, opens the centered
-					    dialog (also mod+, in the keyboard registry). */}
 					<div ref={footerRef} data-testid="sidebar-footer" onKeyDown={(e) => { if (!tabThroughFooter(e, e.currentTarget, listRef.current, searchRef.current)) keepFooterKeys(e); }} className="flex items-center justify-between gap-2 px-3 pb-3 pt-1">
 						<Hint label="Settings" action="open-settings" side="right">
 							<button
@@ -1110,16 +839,10 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 								Settings
 							</button>
 						</Hint>
-						{/* The update pill (docs/specs/t3-style-updates.md): only
-						    when an update or a rollback notice needs a click. */}
 						<SidebarUpdatePill />
 					</div>
 				</div>
 
-				{/* The context menu (wave 6 + the extraction-UX redesign): the
-				    coverage block above, then exactly two management actions
-				    (owner ruling — no more). MenuShell owns placement/focus/arrow
-				    cycling; the dismissal effect above owns the contract. */}
 				{ctxChatId !== null && (
 					<MenuShell onClose={() => { closeMenuToRow("session-context-menu", ctxAnchorRef.current, () => setCtxChatId(null)); return "closed"; }}
 						anchorRef={ctxAnchorRef}
@@ -1127,28 +850,17 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 						preferredSide="down"
 						menuClass="flex w-52 flex-col gap-0.5 rounded-xl border bg-card p-2 text-xs shadow-xl"
 					>
-						{/* The two management actions first, then the extraction block
-						    (owner refinement round, 2026-09-24): Rename/Delete stay at the
-						    top, the coverage numbers + Extract affordance sit below the
-						    hairline — the block is info + a stateful affordance, the
-						    actions above it. Fetched on menu open (the block mounts WITH
-						    the menu); 409 = benign. Renders nothing on a failed read. */}
 						<button
 							type="button"
 							data-testid="ctx-rename"
 							onClick={() => {
 								const id = ctxChatId;
-								closeSessionMenu(() => setRenamingId(id)); // Rename's field takes focus
+								closeSessionMenu(() => setRenamingId(id));
 							}}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
 						>
 							Rename
 						</button>
-						{/* Export as Markdown (owner, release polish 2026-10-06): the
-					    session-markdown engine's user-facing debut — same-origin
-						    anchor download; the route's Content-Disposition names the
-						    file. Sits with the management actions, above Delete (the
-						    destructive action stays last — the danger-fence law). */}
 						<button
 							type="button"
 							data-testid="ctx-export-md"
@@ -1157,7 +869,7 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 								closeSessionMenu();
 								const a = document.createElement("a");
 								a.href = `/api/chats/${chatId}/markdown`;
-								a.download = ""; // the route's filename wins
+								a.download = "";
 								document.body.appendChild(a);
 								a.click();
 								a.remove();
@@ -1172,9 +884,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 							onClick={() => {
 								const target = chats?.find((c) => c.id === ctxChatId);
 								const row = ctxAnchorRef.current;
-								// The row is focused first, so the dialog takes it as its opener: a
-								// keyboard close gives focus back to it, a pointer close lets it go,
-								// and a delete confirmed from the keyboard hands focus to its neighbour.
 								closeSessionMenu(() => {
 									if (row) { row.focus({ preventScroll: true }); deleteHandoff.arm(row); }
 									deleteOpenerRef.current = row;
@@ -1190,9 +899,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 					</MenuShell>
 				)}
 
-				{/* The folder menu (approved plan): Rename, New subfolder, Delete.
-				    Delete only removes folders that are empty everywhere and
-				    otherwise explains why, keeping the menu open. */}
 				{ctxFolderId !== null && (
 					<MenuShell onClose={() => { closeMenuToRow("folder-context-menu", folderAnchorRef.current, () => setCtxFolderId(null)); return "closed"; }}
 						anchorRef={folderAnchorRef}
@@ -1216,7 +922,7 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 							data-testid="folder-ctx-new-subfolder"
 							onClick={() => {
 								const id = ctxFolderId;
-								closeFolderMenu(); // the new folder's field takes focus
+								closeFolderMenu();
 								if (searching) setSearchFolds((previous) => ({ query, ids: new Set([...(previous.query === query ? previous.ids : [])].filter((f) => f !== id)) }));
 								else setFolderOpen(id, true);
 								setCreatingFolder({ parentId: id });
@@ -1236,8 +942,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 					</MenuShell>
 				)}
 
-				{/* The two-option delete dialog (wave 6) — portaled to body
-				    by the component itself, lives here for state locality. */}
 				<DeleteSessionDialog
 					chat={deleting}
 					onClose={() => { deleteHandoff.cancel(); releaseRowAfterPointerClose(deleteOpenerRef.current); setDeleting(null); }}
@@ -1259,15 +963,9 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 	);
 }
 
-/** The app frame: sidebar inline + content. Rendered once in the root layout. */
 export function AppShell({ children }: { children: React.ReactNode }) {
 	const [contentRoot, setContentRoot] = useState<HTMLElement | null>(null);
 	const pathname = usePathname();
-	// The session the learner deleted while viewing it: its route content
-	// stops rendering now, not when the navigation home commits (see
-	// SessionsSidebar's onDeleted). Only for that gap: once the route has
-	// left it, the mark clears, so a later visit (Back to an older history
-	// entry, a link) renders the route again (its not-found page).
 	const [deletedViewedId, setDeletedViewedId] = useState<string | null>(null);
 	const showRoute = deletedViewedId === null || pathname !== `/chat/${deletedViewedId}`;
 	useEffect(() => {
@@ -1279,15 +977,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 			<InteractionLayersProvider><SettingsDialogProvider>
 				<SessionsSidebar onViewedSessionDeleted={setDeletedViewedId} />
 				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{showRoute ? children : null}</FilePathDropZone>
-				{/* The single document-level keydown listener (keyboard wave A) —
-				    after the content in the tree, but it's window-level so order only
-				    matters for the events it dispatches, never for DOM priority. */}
 				<KeyboardShortcuts />
 				<PluginWidgets />
-				{/* The one-time "What's new in X" popup after an update
-				    (docs/specs/t3-style-updates.md, section 6). */}
 				<WhatsNewDialog />
-				{/* Toasts (revision PR 4): the update control's, and "did not apply" once per launch. */}
 				<UpdateLaunchNotice />
 				<Toaster />
 				<StartupMessage />

@@ -14,7 +14,6 @@ import {
 	type CloseOutcome, type CloseReason, type LayerId, type OpeningLease,
 } from "./interaction-layers";
 
-/** Shared declarative paint ranks, never per-dialog foreground constants. */
 export const INTERACTION_LAYER_Z_BASE = 100;
 type FrameProps = HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> };
 export interface HostDialogProps {
@@ -24,12 +23,9 @@ export interface HostDialogProps {
 	ownerId?: LayerId | null;
 	openingLease?: OpeningLease;
 	initialFocusRef?: RefObject<HTMLElement | null>;
-	/** Context to focus if the original opener is no longer eligible. */
 	returnFocusFallback?: HTMLElement | (() => HTMLElement | null);
-	/** An optional close-modality rule for dialogs with no explicit opener. */
 	restoreFocusOnClose?: () => boolean;
 	headingRef?: RefObject<HTMLElement | null>;
-	/** Existing visual root: classes, styles, ref and test IDs are retained. */
 	frame?: ReactElement<FrameProps>;
 	backdropProps?: HTMLAttributes<HTMLDivElement> & { "data-testid"?: string };
 	"aria-label"?: string;
@@ -38,7 +34,6 @@ export interface HostDialogProps {
 	children: ReactNode;
 }
 
-/** Closed standalone/SSR renders are deliberately safe without a provider. */
 export function HostDialog(props: HostDialogProps) {
 	return props.open && (!props.openingLease || props.openingLease.owns()) ? <OpenHostDialog {...props} /> : null;
 }
@@ -105,7 +100,6 @@ function OpenHostDialog({
 	useLayoutEffect(() => {
 		if (!layer.active || focusedRef.current) return;
 		focusedRef.current = true;
-		// Existing explicit autofocus remains an approved explicit focus choice.
 		if (!boundaryRef.current?.contains(document.activeElement)) focusInitial();
 	}, [layer.active, focusInitial]);
 
@@ -113,8 +107,6 @@ function OpenHostDialog({
 		focusAuthorityRef.current = { active: layer.active, order: layer.order };
 	});
 	useLayoutEffect(() => () => {
-		// The registration cleanup runs first. Deposed parents never acquire
-		// return authority; a newer modal also revokes an old closing ticket.
 		const authority = focusAuthorityRef.current;
 		if (!authority.active || (controller.getActiveModal()?.order ?? 0) > authority.order) return;
 		if (restoreFocusOnClose && !restoreFocusOnClose()) return;
@@ -132,8 +124,6 @@ function OpenHostDialog({
 	if (!portalTarget || (openingLease && !openingLease.owns())) return null;
 	const visual = cloneElement(frame, {
 		ref: frameRef,
-		// The semantic boundary includes popup portals; the visual frame may
-		// transform/clip freely without changing fixed viewport menu geometry.
 		role: undefined,
 		"aria-modal": undefined,
 	}, children);
@@ -158,9 +148,6 @@ function OpenHostDialog({
 						aria-hidden={!layer.active || undefined} inert={!layer.active}
 						data-interaction-layer={layer.id}
 						style={{ position: "fixed", inset: 0, zIndex: INTERACTION_LAYER_Z_BASE + layer.order }}>
-						{/* Local stacking contexts keep caller backdrop/frame z-index
-						    classes from covering their owned popup host. Isolation does
-						    not transform, clip or establish a fixed-position container. */}
 						<div style={{ isolation: "isolate" }}><div {...composedBackdrop}>{visual}</div></div>
 						<div ref={popupRef} data-interaction-popup-host={layer.id} style={{ isolation: "isolate" }} />
 					</div>

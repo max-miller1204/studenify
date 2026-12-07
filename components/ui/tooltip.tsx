@@ -9,7 +9,6 @@ import { Slot, VisuallyHidden, type Tooltip as TooltipPrimitive } from "radix-ui
 import { InteractionLayerOwner, useOptionalInteractionLayers } from "@/components/interaction-layers"
 import { cn } from "@/lib/utils"
 
-/** Cold pointer rest. Keyboard focus opens immediately; no tooltip owns keys. */
 export const TOOLTIP_DELAY_MS = 500
 
 type Timer = ReturnType<typeof setTimeout>
@@ -69,7 +68,6 @@ function useTooltip() {
   return value
 }
 
-/** Standard convex hull/ray intersection for the optional hover transit area. */
 function hull(points: Point[]): Point[] {
   const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y)
   const cross = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
@@ -201,8 +199,6 @@ const TooltipTrigger = React.forwardRef<HTMLButtonElement, React.ComponentPropsW
       pointerDown.current = true
       document.addEventListener("pointerup", pointerUp, { once: true })
     }}
-    // Keyboard focus only: a dialog handing focus back to its opener after a
-    // click (Settings closing) must not leave the hint up until a re-hover.
     onFocus={event => { onFocus?.(event); if (!event.defaultPrevented && !pointerDown.current && focusVisible(event.currentTarget)) context.immediate() }}
     onBlur={event => { onBlur?.(event); if (!event.defaultPrevented) context.close() }}
     onClick={event => { onClick?.(event); if (!event.defaultPrevented) context.close() }}
@@ -225,8 +221,6 @@ const PositionedContent = React.forwardRef<HTMLDivElement, ContentProps>(functio
     const cleanup = setRef(forwardedRef, node)
     if (typeof cleanup === "function") return () => { contentRef.current = null; setContent(null); cleanup() }
   }, [forwardedRef, setContent])
-  // Retain the source-compatible prop type, but passive tooltips never observe
-  // Escape. In particular there is no dismissal primitive or keyboard listener.
   void onEscapeKeyDown
   void forceMount
   React.useLayoutEffect(() => { setContentId(id); return () => setContentId() }, [id, setContentId])
@@ -250,8 +244,6 @@ const PositionedContent = React.forwardRef<HTMLDivElement, ContentProps>(functio
       if (!(target instanceof Node) || contentRef.current?.contains(target)) return
       const outside = () => {
         const event = new CustomEvent("tooltip.pointerDownOutside", { cancelable: true, detail: { originalEvent } })
-        // Dispatch at the original target so the existing callback receives
-        // the normal target/currentTarget and cancellable custom-event API.
         const handler = () => latest.current.onPointerDownOutside?.(event)
         target.addEventListener(event.type, handler, { once: true })
         target.dispatchEvent(event)

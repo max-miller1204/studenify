@@ -31,32 +31,16 @@ import { Hint } from "@/components/ui/hint";
 import { useAppearance } from "@/components/settings/appearance";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
 
-/**
- * In-chat plan DAG blocks (frozen snapshots rendered as stored) and the live
- * session-scoped focus overlay (latest transcript tree with derived statuses).
- */
-
-/** Width-relevant classes for measuring node labels at the heaviest status weight
- *  so box sizes do not shift when the active node changes. */
 const LABEL_TYPE = "text-xs";
 const PROBE_TYPE = `${LABEL_TYPE} font-medium`;
 const SENTINEL_TEXT = "Hamburgefonstiv 0123 漢字";
 
-/** The hidden probe a diagram carries in a fixed-size sibling SVG. It
- *  inherits the same reading font (including subtree --font-prose overrides)
- *  without inheriting the diagram's changing viewBox scale:
- *  - sentinel: fixed text the ResizeObserver watches;
- *  - measurer: SVG <text> whose width answers `width(line)`;
- *  - breaker: HTML block where the browser's own line breaker lays out each
- *    title, answering `lines(title)`. */
 interface PlanProbe {
 	sentinel: RefObject<SVGTextElement | null>;
 	measurer: RefObject<SVGTextElement | null>;
 	breaker: RefObject<HTMLDivElement | null>;
 }
 
-/** Keep this outside the drawing's viewBox and any pan/zoom transform.
- * It shares the reading-font cascade and display:none ancestors. */
 export function PlanLayoutProbe({ probe }: { probe: PlanProbe }) {
 	return (
 		<svg aria-hidden="true" visibility="hidden" data-plan-probe="" width={1} height={1}
@@ -79,17 +63,8 @@ export function PlanLayoutProbe({ probe }: { probe: PlanProbe }) {
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const HANGUL = /\p{Script=Hangul}/u;
 
-/** The lines the browser itself broke `title` into, read back from where
- *  each grapheme landed: a grapheme on a new row starts a new line. The
- *  breaker never splits words or hyphenates (CSS on the element), so this
- *  is the browser's word-level line breaking, every script's rules
- *  included. */
 function browserLines(box: HTMLDivElement, title: string, maxWidth: number): string[] {
 	box.style.maxWidth = `${maxWidth}px`;
-	// Korean separates words with spaces, but browsers break Hangul between
-	// any two syllables by default; keep-all keeps its words whole. Chinese
-	// and Japanese have no spaces and break between characters by their own
-	// rules, so they keep the default.
 	box.style.wordBreak = HANGUL.test(title) ? "keep-all" : "normal";
 	box.textContent = title;
 	const text = box.firstChild;
@@ -114,9 +89,6 @@ function browserLines(box: HTMLDivElement, title: string, maxWidth: number): str
 	return kept.length > 0 ? kept : [""];
 }
 
-/** The real-font measure: the breaker answers line breaks, the SVG
- *  measurer answers widths (PROBE_TYPE on both). Answers are cached per
- *  measure — a new measure is made whenever the font may have changed. */
 function probeMeasure(el: SVGTextElement, box: HTMLDivElement): LabelMeasure {
 	const widths = new Map<string, number>();
 	const breaks = new Map<string, string[]>();
@@ -143,34 +115,10 @@ function probeMeasure(el: SVGTextElement, box: HTMLDivElement): LabelMeasure {
 	};
 }
 
-/** Stable empties for "no plan yet" (the layout keys on identity). */
 const NO_NODES: readonly LayoutNode[] = [];
 const NO_EDGES: ReadonlyArray<{ from: string; to: string }> = [];
 
-/**
- * One plan's layout, measured in the real font (null plan = empty layout).
- * Pass the result to the PlanDiagram that draws this plan.
- *
- * - Server render and the first client render lay out with `chartMeasure`
- *   (the Source Sans estimate), so the server HTML and hydration agree.
- * - Right after mount (layout effect, before paint) the real labels are
- *   measured and the layout is replaced.
- * - Reading-font changes and completed font loads invalidate measurement
- *   directly: a font can change a title without changing the sentinel.
- *   The scheduled frame reads AFTER the Appearance provider's layout
- *   effect applies the font variables (its effect runs after ours).
- * - A ResizeObserver covers changes to the sentinel's actual font metrics
- *   and hidden-to-visible transitions. The sentinel is never rewritten and
- *   its SVG is not scaled by the diagram's viewBox, so measuring and width
- *   drags don't retrigger it.
- *
- * Does NOT measure while the diagram has no layout box (an ancestor with
- * display:none reads 0 widths); the chart layout stays until it shows.
- */
 export function usePlanLayout(plan: { nodes: readonly LayoutNode[]; edges: ReadonlyArray<{ from: string; to: string }> } | null) {
-	// Canonical reads can recreate the same plan, and status changes do not
-	// move its boxes. Key the chart and real-font probe on ordered geometry
-	// inputs, not the identities of the record's arrays or view objects.
 	const geometryKey = plan?.nodes.length ? JSON.stringify([
 		plan.nodes.map(({ id, title }) => ({ id, title })),
 		plan.edges.map(({ from, to }) => ({ from, to })),
@@ -190,14 +138,12 @@ export function usePlanLayout(plan: { nodes: readonly LayoutNode[]; edges: Reado
 		const box = breaker.current;
 		if (nodes.length === 0 || !watch || !el || !box || typeof el.getComputedTextLength !== "function") return;
 		const measure = () => {
-			if (watch.getComputedTextLength() === 0) return; // not rendered yet
+			if (watch.getComputedTextLength() === 0) return;
 			setMeasured({ nodes, edges, layout: blockLayout(nodes, edges, probeMeasure(el, box)) });
 		};
 		measure();
 		const remeasure = () => flushSync(measure);
 		const frame = requestAnimationFrame(remeasure);
-		// A loaded subset may affect only glyphs absent from SENTINEL_TEXT.
-		// Do not gate these notifications on the sentinel's dimensions.
 		const fonts = document.fonts;
 		fonts?.addEventListener("loadingdone", remeasure);
 		let active = true;
@@ -225,44 +171,19 @@ export function usePlanLayout(plan: { nodes: readonly LayoutNode[]; edges: Reado
 	return { layout, probe };
 }
 
-// ─── Status styling (the retired panel's color language, unchanged) ──────────
-
-// The simple look (owner, plan-graph round 4): rectangular boxes,
-// outlines/arrows/text in the strong line ink (white in dark, the
-// foreground in light); no fill on visited, today's gray look on upcoming,
-// and the current node carries a faint yellow glow (a blurred yellow fill
-// bleeding over the edges). The IN-CHAT block is monochrome instead — no
-// status language; the popup/window show the progression.
 const BOX: Record<PlanNodeStatus, string> = {
-	// 50%-opacity app background instead of true transparency: a routed
-	// edge passing behind the box composites UNDER the fill — dimmed to
-	// half, not shown straight through (owner, round 9).
 	visited: "fill-background/50 stroke-line-strong",
 	current: "fill-background/50 stroke-line-strong",
-	// The grayed-out not-yet-visited look stays as-is (owner).
 	upcoming: "fill-card stroke-border",
 };
-// Every label's size + weight must stay within PROBE_TYPE (the probe
-// measures the heaviest of them), or boxes stop fitting their text.
 const TEXT: Record<PlanNodeStatus, string> = {
 	visited: `fill-line-strong ${LABEL_TYPE}`,
 	current: `fill-line-strong ${LABEL_TYPE} font-medium`,
 	upcoming: `fill-muted-foreground/80 ${LABEL_TYPE}`,
 };
-// The in-chat block speaks the dock language now (owner, plan-hug
-// round 2026-10-07): boxes in the lighter background variant like
-// the composer/dock shells — but the outlines STAY the strong line ink,
-// white in dark (owner follow-up: the gray fill is good, white box edges).
 const MONO_BOX = "fill-card stroke-line-strong";
 const MONO_TEXT = `fill-foreground ${LABEL_TYPE}`;
 
-/** The diagram itself: positioned nodes + bezier edges, drawn from the
- *  layout usePlanLayout hands it (`plan`) — every input is data, so SSR
- *  render tests pin the whole thing. The root sets font-family
- *  var(--font-prose): node titles render in the READING font, not the mono
- *  UI font (owner, 2026-09-26) — and the runtime var rides the Appearance
- *  reading-font override (the utility can't: @theme inline bakes literals —
- *  the --font-title trap). Its hidden sibling probe uses the same token. */
 export function PlanDiagram({
 	layout,
 	nodes,
@@ -277,45 +198,24 @@ export function PlanDiagram({
 	monochrome,
 	fill,
 }: {
-	/** usePlanLayout's result for these same nodes + edges. */
 	layout: PlanLayout;
 	nodes: readonly LayoutNode[];
 	edges: ReadonlyArray<{ from: string; to: string }>;
 	statusOf: (id: string) => PlanNodeStatus;
 	glowId?: string | null;
 	markerId: string;
-	/** A windowed viewBox (the plan window) instead of the full extent. */
 	viewBoxOverride?: string;
-	/** Pads the viewBox by this many svg units so centered strokes and the
-	 *  glow halo never clip at the extent edges (full-extent renders only). */
 	pad?: number;
-	/** The largest on-screen label size (px): the diagram fills its column
-	 *  but never scales labels past this. Callers pass the chat's reading
-	 *  size (Appearance proseFontSize), so plan text never outgrows prose. */
 	textCap?: number;
-	/** Renders at the viewBox width in px (1 svg unit = 1 px at zoom 1) —
-	 *  the popup's transform math depends on it; w-full inside the popup's
-	 *  shrink-to-fit wrapper resolved to the popup width and broke fit. */
 	naturalSize?: boolean;
-	/** The in-chat block's mode: every node in the strong line ink (stroke
-	 *  and text, no glow) — statuses never show in the transcript (owner). */
 	monochrome?: boolean;
-	/** Meet-fits the diagram inside a fixed box (h-full w-full — the svg's
-	 *  default preserveAspectRatio centers + contains the viewBox): the
-	 *  dock band's marginalia mode, where the diagram must fit BOTH the
-	 *  flank's width and the band's height rather than run width-first. */
 	fill?: boolean;
 }) {
-	// Pad only the full-extent render — the plan window's override viewBox is
-	// a deliberate viewport crop, and the popup keeps its own fit margins.
 	const pad = viewBoxOverride ? 0 : (padUnits ?? 0);
 	const w = Math.max(layout.width, 1);
 	const h = Math.max(layout.height, 1);
 	const vbW = w + 2 * pad;
 	const vbH = h + 2 * pad;
-	// The origin rides the ink extent (owner, 2026-10-10): an arrow
-	// bulging past zero shifts the viewBox with it instead of clipping.
-	// Zero-origin plans (the ordinary case) render exactly as before.
 	const ox = viewBoxOverride ? 0 : (layout.originX ?? 0);
 	const oy = viewBoxOverride ? 0 : (layout.originY ?? 0);
 	return (
@@ -323,8 +223,6 @@ export function PlanDiagram({
 			viewBox={viewBoxOverride ?? `${ox - pad} ${oy - pad} ${vbW} ${vbH}`}
 			className={`block ${fill ? "h-full w-full" : `h-auto${naturalSize ? "" : " w-full"}`}${textCap ? " mx-auto" : ""}`}
 			style={{
-				// The READING font (owner, 2026-09-26) — the same runtime token
-				// consumed by font-prose, so Appearance changes reach SVG text.
 				fontFamily: "var(--font-prose)",
 				...(textCap
 					? { maxWidth: `${Math.round(((vbW * textCap) / layout.fontSize) * 100) / 100}px` }
@@ -346,12 +244,8 @@ export function PlanDiagram({
 					markerUnits="userSpaceOnUse"
 					orient="auto"
 				>
-					{/* The owner's arrowhead. The mouth (x 27.2) sits at refX so the
-					    line ends AT the notch — the tip beyond it is solid fill. */}
 					<path d={ARROW_HEAD} className="fill-line-strong" />
 				</marker>
-				{/* Same head, grayed — arrows into not-yet-visited nodes are
-				    grayed out like the nodes themselves (owner, round 6). */}
 				<marker
 					id={`${markerId}-dim`}
 					viewBox="0 0 50.2 104"
@@ -364,32 +258,19 @@ export function PlanDiagram({
 				>
 					<path d={ARROW_HEAD} className="fill-border" />
 				</marker>
-				{/* The current node's highlight: a faint yellow fill BLURRED so it
-				    bleeds out over the node's edges (owner). Generous filter region
-				    so the blur never clips at its own bounds. */}
 				<filter id={`${markerId}-glow`} x="-60%" y="-60%" width="220%" height="220%">
 					<feGaussianBlur stdDeviation={GLOW_BLUR} />
 				</filter>
 			</defs>
 			{edges.map((e) => {
-				// Dagre's route for this edge: border-intersected waypoints —
-				// the line leaves/enters nodes on whatever side dagre chose
-				// (mermaid's drawing, owner round 11). Unroutable edges
-				// (dangling endpoints) draw nothing.
 				const pts = layout.edgePts.get(`${e.from}->${e.to}`);
 				if (!pts) return null;
-				// The target's box — drives the docking gap + entry-angle clamp.
 				const tx = layout.x.get(e.to);
 				const ty = layout.y.get(e.to);
 				const target =
 					tx !== undefined && ty !== undefined
 						? { x: tx, y: ty, w: layout.nodeW.get(e.to) ?? NODE_W_MIN, h: layout.nodeH.get(e.to) ?? 0 }
 						: undefined;
-				// An arrow is white only when BOTH its ends are white (owner,
-				// 2026-09-26): origin AND terminal covered — a gray box's outgoing
-				// arrows stay gray even when they point into covered territory
-				// (supersedes round 6's target-only rule); the in-chat block
-				// stays all-white.
 				const dim =
 					!monochrome &&
 					(statusOf(e.from) === "upcoming" || statusOf(e.to) === "upcoming");
@@ -407,10 +288,6 @@ export function PlanDiagram({
 				const status = statusOf(n.id);
 				const glow = n.id === glowId && !monochrome;
 				const lines = layout.lines.get(n.id) ?? [n.title];
-				// The box hugs its measured, wrapped lines; text centers in it
-				// both ways — each line's middle sits on its own row's middle
-				// (dominant-baseline central), so no font-specific baseline
-				// offset is needed.
 				const h = layout.nodeH.get(n.id) ?? 0;
 				const w = layout.nodeW.get(n.id) ?? NODE_W_MIN;
 				const y0 = (h - lines.length * layout.lineH) / 2 + layout.lineH / 2;
@@ -421,7 +298,6 @@ export function PlanDiagram({
 						data-testid={`plan-node-${n.id}`}
 						data-status={status}
 					>
-						{/* Rectangular — no corner rounding (owner). */}
 						<rect
 							width={w}
 							height={h}
@@ -429,11 +305,6 @@ export function PlanDiagram({
 							strokeWidth={STROKE_W}
 						/>
 						{glow && (
-							// The current node's highlight: faint yellow, blurred so it
-							// bleeds over the edges — static, no pulse (owner, round 6).
-							// Paints ABOVE the box fill (owner, round 10): the round-9
-							// background fill no longer dims the glow inside the box,
-							// while edges behind the box still dim under that fill.
 							<rect
 								x={-GLOW_MARGIN}
 								y={-GLOW_MARGIN}
@@ -462,15 +333,6 @@ export function PlanDiagram({
 	);
 }
 
-// ─── The transcript block ─────────────────────────────────────────────────────
-
-/**
- * A persisted plan-block part, rendered as carried (snapshot statuses,
- * never re-derived): borderless and column-filling, it opens the live plan
- * popup. Full-only by design since the 2026-09-11 pivot (the neighborhood
- * fragments are retired — position derives live in the popup and the
- * future DAG window).
- */
 export function PlanBlock({ data, onOpen }: { data: PlanBlockData; onOpen: () => void }) {
 	const markerId = useId().replace(/[^a-zA-Z0-9-]/g, "");
 	const statusMap = useMemo(() => new Map(data.nodes.map((n) => [n.id, n.status] as const)), [data]);
@@ -486,9 +348,6 @@ export function PlanBlock({ data, onOpen }: { data: PlanBlockData; onOpen: () =>
 			onClick={onOpen}
 			className="block w-full text-left"
 		>
-			{/* pad keeps centered strokes + the glow halo inside the frame; the
-		    cap keeps node text at or below chat prose size while still filling
-		    the column when it can (owner, plan-graph refinement round 1). */}
 		<PlanDiagram
 			layout={plan.layout}
 			nodes={data.nodes}
@@ -505,29 +364,8 @@ export function PlanBlock({ data, onOpen }: { data: PlanBlockData; onOpen: () =>
 	);
 }
 
-// ─── The live plan popup ──────────────────────────────────────────────────────
-
-/** The popup shows the glow, so its frame pads by the glow's reach —
- *  the in-chat block (monochrome, no glow) stays tight at GRAPH_PAD. */
 const POPUP_PAD = GLOW_REACH;
 
-// The pan/zoom math now lives in components/pan-zoom.ts (shared with the
-// mermaid focus overlay since the session-overlay wave, 2026-09-19) — same
-// fit-floor semantics: fully zoomed out IS the fit, panning locks at the
-// floor, zoom ceiling 4× for reading node titles closely.
-
-/**
- * The full plan, live: latest tree + statuses derived at click time. Esc,
- * backdrop click, or the X close it; drag pans, wheel zooms to the cursor,
- * the zoom floor is the fit (panning locks at it — nothing to move).
- *
- * SESSION-SCOPED since the chrome-melt wave (2026-09-19): it mounts
- * ABSOLUTE inside the chat page's session-area div (chat.tsx) — below the
- * 60px drag bar, right of the sidebar — instead of a fixed inset-0 overlay.
- * The top bar stays sharp and draggable, and the X can never land in drag
- * territory. Surface 80% + blur (owner decision): the transcript ghosts
- * through while the focus owns the session area.
- */
 export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessage[]; onClose: () => void }) {
 	const tree = useMemo(() => latestTree(messages), [messages]);
 	const statuses = useMemo(
@@ -542,7 +380,6 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 		onClose: () => { onClose(); return "closed"; },
 	});
 
-	// ── pan/zoom viewport (harvested semantics: fit floor = the default) ──
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState({ w: 0, h: 0 });
 	useEffect(() => {
@@ -553,13 +390,8 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 		return () => ro.disconnect();
 	}, []);
 
-	// ONE layout for both the fit math and the drawing — measured once, so
-	// the zoom-to-fit frames exactly the boxes on screen.
 	const plan = usePlanLayout(tree);
 	const { layout } = plan;
-	// The fit box is the PADDED ink box — the diagram renders with POPUP_PAD
-	// (= the glow's reach) so the blurred glow never clips at the frame, and
-	// the fit must account for that padding.
 	const box = useMemo(
 		() => (tree ? { w: layout.width + 2 * POPUP_PAD, h: layout.height + 2 * POPUP_PAD } : { w: 0, h: 0 }),
 		[tree, layout],
@@ -569,9 +401,6 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 	const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
 	const userAdjustedRef = useRef(false);
 	const atFloor = view.zoom <= fitZoom + 1e-9;
-	// The transition stays off until the FIRST fit has been applied — the
-	// popup paints at the fit directly instead of flying in from the initial
-	// top-left zoom:1 state (owner, plan-graph round 4).
 	const [settled, setSettled] = useState(false);
 
 	useEffect(() => {
@@ -580,10 +409,6 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 	useEffect(() => {
 		if (userAdjustedRef.current || !size.w || !size.h) return;
 		setView(fitGraphView(box, size, fitZoom));
-		// Enable the transition only AFTER the fit has painted: flipping
-		// settled in the SAME commit lets the browser animate from the
-		// initial top-left zoom:1 state — the fly-in the owner keeps
-		// seeing (round 4's gate wasn't enough; round 7 fix).
 		const raf = requestAnimationFrame(() => setSettled(true));
 		return () => cancelAnimationFrame(raf);
 	}, [fitZoom, size, box]);
@@ -605,9 +430,6 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 		return () => el.removeEventListener("wheel", onWheel);
 	}, [fitZoom, box, size]);
 
-	// Smooth zoom: the transform eases between states (CSS retargets from the
-	// current computed value, so chained wheel ticks stay fluid). Panning is
-	// per-frame — the transition is off while dragging or it rubber-bands.
 	const [panning, setPanning] = useState(false);
 	const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
 	const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -653,11 +475,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 		<div
 			ref={rootRef}
 			data-testid="plan-popup"
-			// SESSION-SCOPED (absolute, not fixed): the chat page mounts this
-			// INSIDE the session-area div — below the drag bar, right of the
-			// sidebar. 80% + blur: the transcript ghosts through.
 			className="pointer-events-auto absolute inset-0 z-40 flex flex-col bg-background/80 p-4 backdrop-blur-sm"
-			// Ranked inside the session's bounded view stack, below app modals.
 			style={{ zIndex: 100 + layer.order }}
 			role="region"
 			aria-label="The full plan"
@@ -697,11 +515,6 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 							className="absolute top-0 left-0 origin-top-left"
 							style={{
 								transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-								// Hidden until the first fit has APPLIED — the fit runs in an
-								// effect (after paint), so an opacity-gated chart can never flash
-								// at the initial top-left zoom:1 state (same fix as the mermaid
-								// overlay; transition-gating alone didn't hide the fly-in the
-								// owner kept seeing in rounds 4–7).
 								opacity: settled ? 1 : 0,
 								transition:
 									panning || !settled

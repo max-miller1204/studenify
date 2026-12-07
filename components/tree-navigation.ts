@@ -1,5 +1,3 @@
-/** Pure visible-row navigation shared by native Chains and embedded trees.
- * Adapters own event routing, focus, disclosure changes and optional selection. */
 export interface TreeNavigationRow { key: string; depth: number; expanded?: boolean }
 
 function parentIndices(rows: TreeNavigationRow[]): number[] {
@@ -12,8 +10,6 @@ function parentIndices(rows: TreeNavigationRow[]): number[] {
 		return parent;
 	});
 }
-/** Visible DOM order is the navigation order, including the current sort/filter.
- * Up/Down visit siblings, not every row of an expanded subtree. */
 export function navigateTreeRows(rows: TreeNavigationRow[], active: string | null, key: string): {
 	key?: string; toggle?: string; enter?: boolean;
 } {

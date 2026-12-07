@@ -13,8 +13,6 @@ export const SOURCE_DRAG_TYPE = "application/x-learnharness-source";
 const DRAG_TYPE = SOURCE_DRAG_TYPE;
 const RowEditing = createContext<((editing: boolean) => void) | null>(null);
 
-/** Keep the existing row as the drag surface, not the editor. A transient,
- * fixed-position preview carries only the icon/name, never the row's columns. */
 export function SourceDragRow({ kind, id, name, enabled, children, ...props }: HTMLAttributes<HTMLDivElement> & {
 	kind: "source" | "folder"; id: string; name: string; enabled: boolean; children: ReactNode;
 }) {
@@ -42,7 +40,6 @@ export function SourceDragRow({ kind, id, name, enabled, children, ...props }: H
 	</RowEditing.Provider>;
 }
 
-/** Source/folder names are also searchable, including sources without nodes. */
 export function sourceNameMatches(directory: SourceDirectory | undefined, id: string, label: string | null, query: string): boolean {
 	if (!query.trim()) return true;
 	if (fuzzyScore(query, label ?? "") !== null) return true;
@@ -59,8 +56,6 @@ export function sourceNameMatches(directory: SourceDirectory | undefined, id: st
 	return false;
 }
 
-/** Same Enter/blur commit and Escape cancel interaction as session titles.
- * The in-flight guard prevents Enter followed by blur from double-writing. */
 export function EditableSourceName({ name, onSave, onCancel, initiallyEditing = false, muted = false, inputClassName }: {
 	name: string; onSave: (name: string) => Promise<unknown>; onCancel?: () => void; initiallyEditing?: boolean; muted?: boolean; inputClassName?: string;
 }) {
@@ -182,12 +177,7 @@ export function SourceFolderTree<T extends TreeSource>({ groups, directory, quer
 				<SourceDragRow {...chainRow(["folder", folder.id], depth, open)} kind="folder" id={folder.id} name={folder.name} enabled={Boolean(onAction)} data-testid={`folder-row-${folder.id}`}
 					data-drop-active={dropTarget === folder.id}
 					{...treeRowLayout({ depth, className: `relative transition-colors ${dropTarget === folder.id ? "bg-accent/50" : ""}`,
-						// Inline: the unlayered global `* { border-color }` outranks
-						// Tailwind's transparent border, which drew this slot full width.
 						style: { paddingLeft: 12 + depth * 36, borderBottom: "1px solid transparent" } })}>
-					{/* An open folder's contents are framed top AND bottom (owner,
-					    polish round): a rule under the folder row starting at the
-					    rail, like every rule between its items. */}
 					{open && hasChildren && <TreeSeparator data-testid={`folder-head-separator-${folder.id}`} outside inset={(depth + 1) * 36 + 1} />}
 					<TreeCheckbox aria-label={`Select ${sourceSelection ? "folder" : "contents of"} ${folder.name}`} data-testid={`folder-checkbox-${folder.id}`}
 						disabled={entryCheck ? false : empty ? !allowEmptySelection : members.length === 0}
@@ -215,7 +205,7 @@ export function SourceFolderTree<T extends TreeSource>({ groups, directory, quer
 		try {
 			const item = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
 			if (item && (item.kind === "source" || item.kind === "folder") && typeof item.id === "string") setDraggedItem(item);
-		} catch { /* An unrelated native text/file drag is not an organization move. */ }
+		} catch { }
 	}} onDragEnd={() => { setDropTarget(undefined); setDraggedItem(undefined); }}>
 		<div>{renderLevel(null, 0)}</div>
 		{onAction && <div data-testid="source-root-drop" aria-label="Move outside folders" data-drop-active={dropTarget === null}

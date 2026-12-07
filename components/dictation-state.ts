@@ -2,8 +2,6 @@
 
 import { useSyncExternalStore } from "react";
 
-// The keyboard chain needs a synchronous answer; settings also subscribe
-// so the language control locks from connecting until cleanup completes.
 let active = false;
 const listeners = new Set<() => void>();
 

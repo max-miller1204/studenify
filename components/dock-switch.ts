@@ -1,23 +1,11 @@
-/**
- * Across a question card's layout switch (columns ⇄ stacked, Adapt question
- * layout): the subtree is kept, so focus and the caret survive — but which
- * element scrolls changes, so what was on screen does not survive by
- * itself. These helpers put it back once the new scroller and its caps
- * have settled (the width morph and the dock's height caps land over the
- * following frames).
- */
-
 const SCROLLER = "[data-dock-scroll-area], [data-dock-viewport]";
 
-/** The visible box of a scroller's content (inside borders and bars). */
 function view(scroller: HTMLElement) {
 	const r = scroller.getBoundingClientRect();
 	const top = r.top + scroller.clientTop;
 	return { top, bottom: top + scroller.clientHeight };
 }
 
-/** Scroll `scroller` the least amount that shows `el` (its top first, if
- *  it cannot show all of it), keeping a small margin from the edges. */
 export function scrollNearest(scroller: HTMLElement, el: Element, margin = 8) {
 	if (scroller.scrollHeight <= scroller.clientHeight) return;
 	const v = view(scroller);
@@ -26,8 +14,6 @@ export function scrollNearest(scroller: HTMLElement, el: Element, margin = 8) {
 	else if (e.bottom > v.bottom - margin) scroller.scrollTop += Math.min(e.bottom - (v.bottom - margin), e.top - (v.top + margin));
 }
 
-/** Snapshot focus before the switch, but only if some of the control is
- *  actually visible. Scrolling away from an editor does not blur it. */
 export function visibleFocused(root: HTMLElement): Element | null {
 	const doc = root.ownerDocument;
 	const win = doc.defaultView;
@@ -53,9 +39,6 @@ export function visibleFocused(root: HTMLElement): Element | null {
 	return top < bottom && left < right ? el : null;
 }
 
-/** Show the focused control inside `root` again: each scrolling ancestor,
- *  innermost first, up to the dock's own viewport (its whole-card scroll in
- *  very short windows). Nothing outside the dock ever scrolls. */
 export function revealFocused(root: HTMLElement) {
 	const focused = root.ownerDocument.activeElement;
 	if (!focused || focused === root || !root.contains(focused)) return;
@@ -67,13 +50,10 @@ export function revealFocused(root: HTMLElement) {
 
 type Anchor = { section: HTMLElement; target: Range | Element; edge: "top" | "bottom"; inset: number };
 
-/** Use the same character after reflow, not the old scrollTop: widths and
- *  line breaks are different in the two arrangements. Search text only on
- *  a layout switch; once found, restore from the single character's box. */
 function firstVisible(section: HTMLElement, top: number, bottom: number): Range | Element | null {
 	const doc = section.ownerDocument;
 	if (!doc.createTreeWalker || !doc.createRange) return null;
-	const walker = doc.createTreeWalker(section, 5); // SHOW_ELEMENT | SHOW_TEXT
+	const walker = doc.createTreeWalker(section, 5);
 	const range = doc.createRange();
 	let node: Node | null;
 	while ((node = walker.nextNode())) {
@@ -89,8 +69,6 @@ function firstVisible(section: HTMLElement, top: number, bottom: number): Range 
 		range.selectNodeContents(text);
 		const box = range.getBoundingClientRect();
 		if (!box.height || box.bottom <= top || box.top >= bottom) continue;
-		// Find the first readable line, not the clipped tail of the one
-		// above it. A pixel of slack covers fractional font geometry.
 		let lo = 0, hi = text.length - 1;
 		while (lo < hi) {
 			const mid = (lo + hi) >>> 1;
@@ -116,9 +94,6 @@ function scrollingAncestor(el: HTMLElement): HTMLElement | null {
 	return null;
 }
 
-/** Capture the question's top visible line, or its end if the learner has
- *  already scrolled down to the options in the stacked card. In that case
- *  carry the visible option over into the answer column too. */
 export function captureReadingPosition(question: HTMLElement, options: HTMLElement | null, toColumns: boolean): Anchor[] {
 	const scroller = scrollingAncestor(question);
 	if (!scroller?.scrollTop) return [];
@@ -143,7 +118,6 @@ export function restoreReadingPosition(anchors: Anchor[]) {
 	let lastScroller: HTMLElement | null = null;
 	for (const { section, target, edge, inset } of anchors) {
 		const scroller = scrollingAncestor(section);
-		// If the whole dock scrolls, keep the question ahead of the options.
 		if (!scroller || scroller === lastScroller) continue;
 		const desired = view(scroller)[edge] + (edge === "top" ? inset : -inset);
 		scroller.scrollTop += target.getBoundingClientRect()[edge] - desired;
@@ -151,9 +125,6 @@ export function restoreReadingPosition(anchors: Anchor[]) {
 	}
 }
 
-/** Remember the last actual scroll position. By the time React learns of a
- *  resize, the browser can already have squeezed the old columns and
- *  adjusted their scroll offsets. Ignore scroll events from that reflow. */
 export function trackReadingPosition(question: HTMLElement, options: () => HTMLElement | null, save: (anchors: Anchor[]) => void): () => void {
 	const viewport = question.closest<HTMLElement>("[data-dock-viewport]");
 	if (!viewport) return () => {};
@@ -176,12 +147,6 @@ export function trackReadingPosition(question: HTMLElement, options: () => HTMLE
 
 const INPUT_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
-/**
- * Re-apply `apply` every frame until the card's scrollers stop changing
- * size (a few stable frames), the learner acts (wheel, touch, pointer, key
- * — never fight their own scrolling or typing) or `maxMs` passes. Applied
- * once immediately. Returns a cancel.
- */
 export function holdAcrossSwitch(root: HTMLElement, apply: () => void, { maxMs = 600, stableFrames = 3, onStop }: { maxMs?: number; stableFrames?: number; onStop?: () => void } = {}): () => void {
 	const doc = root.ownerDocument;
 	const win = doc.defaultView;

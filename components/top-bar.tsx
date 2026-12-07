@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Electron's app-region subtraction resolves by DOM order, not z-index: a
- * full-bleed overlay containing a TopBar must be the last child of its
- * container so later no-drag elements cannot punch dead zones through it.
- */
-
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { SidebarToggle } from "@/components/sidebar-toggle";
 
@@ -18,7 +12,6 @@ export function TopBar({
 	drag?: boolean;
 	onMouseDown?: React.MouseEventHandler<HTMLElement>;
 	children?: ReactNode;
-	/** Host picker chrome: native clearance without changing sidebar state. */
 	sidebarToggle?: boolean;
 }) {
 	const header = useRef<HTMLElement>(null);

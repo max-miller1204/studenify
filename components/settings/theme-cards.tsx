@@ -1,25 +1,10 @@
 "use client";
-/**
- * THE THEME PICKER (theme wave, 2026-11-04): a grid of theme cards — the
- * presets, then the imported customs, then the dashed "Import JSON" card —
- * under a header that names the active theme and offers "Export JSON".
- *
- * Each card previews its theme with literal colors (never the page's live
- * tokens): an "Aa ai" sample on the theme background (text + accent ink)
- * and four dots — surface, accent, error, success. Picking a card only
- * changes `appearance.theme`; overrides ride along untouched. Imports POST
- * the file's JSON to /api/themes (the server validates; its error shows in
- * the import card). Export downloads the ACTIVE theme with every override
- * applied — re-importing it reproduces what is on screen.
- */
 
 import { useRef, useState } from "react";
 import { CheckIcon, DownloadIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { exportThemeFile, type AppearanceSettings, type Theme } from "@/src/core";
 
-/** The selected card's frame: a 2px gap in the dialog surface, then a 1px
- *  ring in the theme accent (the check by the name does the rest). */
 const SELECTED_FRAME = "shadow-[0_0_0_2px_var(--card),0_0_0_3px_var(--lh-accent)]";
 
 function Dot({ color, edge }: { color: string; edge?: string }) {
@@ -32,7 +17,6 @@ function Dot({ color, edge }: { color: string; edge?: string }) {
 	);
 }
 
-/** The literal-color miniature: never reads the page tokens. */
 function Preview({ theme }: { theme: Theme }) {
 	const c = theme.colors;
 	return (
@@ -54,7 +38,6 @@ function Preview({ theme }: { theme: Theme }) {
 	);
 }
 
-/** Save a JSON file through a transient object URL (browser + Electron). */
 function downloadJson(filename: string, data: unknown) {
 	const url = URL.createObjectURL(new Blob([`${JSON.stringify(data, null, "\t")}\n`], { type: "application/json" }));
 	const a = document.createElement("a");
@@ -64,7 +47,6 @@ function downloadJson(filename: string, data: unknown) {
 	URL.revokeObjectURL(url);
 }
 
-/** The Theme row of Settings → Appearance (see the file header). */
 export function ThemeCards({
 	themes,
 	active,
@@ -73,16 +55,11 @@ export function ThemeCards({
 	onRemoved,
 	onImported,
 }: {
-	/** Presets, then customs (the provider's catalog). */
 	themes: readonly Theme[];
-	/** The active theme — its card is pressed. */
 	active: Theme;
-	/** The record delta — the export applies its overrides. */
 	appearance: AppearanceSettings | undefined;
 	onSelect: (id: string) => void;
-	/** After a successful DELETE (the catalog must be re-read). */
 	onRemoved: (theme: Theme) => void;
-	/** After a successful import (the catalog must be re-read). */
 	onImported: (theme: Theme) => void;
 }) {
 	const fileRef = useRef<HTMLInputElement>(null);
@@ -205,7 +182,7 @@ export function ThemeCards({
 					data-testid="theme-import-file"
 					onChange={(e) => {
 						const file = e.target.files?.[0];
-						e.target.value = ""; // the same file can be picked again
+						e.target.value = "";
 						if (file) void importFile(file);
 					}}
 				/>

@@ -5,10 +5,6 @@ import { HostDialog } from "@/components/host-dialog";
 import { DELETE_SESSION_COPY, type ChatDeleteMode, type ChatListItem, type FolderDeletionScope } from "@/src/core";
 import { beginSessionDelete, beginSessionDeletes } from "@/components/session-deletion";
 
-/** The graph-traces checkbox copy (owner, 2026-09-24 flow rework — was
- *  the delete-nodes option's body in the two-button design): the
- *  graph-touching consequence says so, shared-topic survival included.
- *  Exported pure for render pins: the copy is design, not implementation. */
 export const TRACES_COPY = {
 	testid: "delete-traces",
 	checkbox: "delete-traces-checkbox",
@@ -24,7 +20,6 @@ export interface DeleteDialogCopy {
 	traces: { title: string; body: string };
 }
 
-// The session's wording is the fork's shared copy (src/core, also the phone app's).
 export const SESSION_DELETE_COPY: DeleteDialogCopy = {
 	label: "Delete session",
 	testid: "delete-session-dialog",
@@ -35,8 +30,6 @@ export const SESSION_DELETE_COPY: DeleteDialogCopy = {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The folder Delete's wording (owner, 2026-11-18): the session dialog's
- *  shape, plural, saying what goes and where notes move. */
 export function folderDeleteCopy(input: { sessions: number; subfolders: number; notes: number; parentName: string | null }): DeleteDialogCopy {
 	const what = [count(input.sessions, "session", "sessions"), ...(input.subfolders ? [count(input.subfolders, "subfolder", "subfolders")] : [])].join(" and ");
 	const notes = input.notes
@@ -54,49 +47,19 @@ export function folderDeleteCopy(input: { sessions: number; subfolders: number; 
 	};
 }
 
-/**
- * Session deletion (wave 6 chunk A; owner flow rework 2026-09-24) — THE
- * destructive-confirmation surface, portaled z-50 like the setup dialog,
- * now in the node dialog's shape (the two must read as one design):
- *
- *   - red title "Delete session?" in the abort-turn look (owner, 2026-10-13
- *     polish: text-sm font-semibold JetBrains Mono via the UI default —
- *     the serif display title is gone), the session name below it in
- *     JetBrains Mono at normal text-sm size (was sized-up text-lg), no
- *     code-block chrome;
- *   - ONE unchecked-by-default checkbox "Also remove its graph traces"
- *     (unchecked = preserve-graph: the session record, its jobs, and its
- *     extraction bookkeeping die; the graph keeps every contribution.
- *     checked = delete-nodes: the session's ledger traces go too);
- *   - a bottom row Cancel + destructive-red Delete, exactly the node
- *     dialog's pair.
- *
- * Retryable failures render honestly with a Try-again: 409 turn_in_flight /
- * jobs_running ("wait for running work") and 503 extraction_winding_down
- * ("in a moment") both clear on their own — the server's error line is
- * already written for the user; we show it verbatim. Try-again is just
- * Delete pressed again — the mode re-derives from the checkbox.
- */
 export function DeleteSessionDialog({
 	chat,
 	onClose,
 	onDeleted,
 }: {
-	/** The session up for deletion; null = closed. */
 	chat: Pick<ChatListItem, "id" | "title"> | null;
 	onClose: () => void;
-	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string, mode: ChatDeleteMode, graphRevision: number) => void;
 }) {
 	const [traces, setTraces] = useState(false);
 	const [busy, setBusy] = useState(false);
-	// Retry IS pressing Delete again: the mode always derives from the
-	// checkbox's current state (a toggle between failure and retry is a
-	// change of intent, honored as such — the checkbox is disabled while
-	// busy, so no mid-flight switches).
 	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
 
-	// Fresh state per session: closing resets, opening a new chat starts clean.
 	useEffect(() => {
 		if (!chat) {
 			setTraces(false);
@@ -110,14 +73,10 @@ export function DeleteSessionDialog({
 		const mode: ChatDeleteMode = traces ? "delete-nodes" : "preserve-graph";
 		setBusy(true);
 		setFailure(null);
-		// Before the request: the session's view holds its reads of it until
-		// the outcome, so nothing 404s in the gap between the server's delete
-		// and the view unmounting; a refused delete lets them run.
 		const settle = beginSessionDelete(chat.id);
 		try {
 			const res = await fetch(`/api/chats/${chat.id}?mode=${mode}`, { method: "DELETE" });
 			settle(res.ok);
-			// An unreadable body never undoes a delete the status confirmed.
 			const body = (await res.json().catch(() => ({}))) as {
 				ok?: boolean;
 				error?: string;
@@ -125,15 +84,13 @@ export function DeleteSessionDialog({
 				graphRevision?: number;
 			};
 			if (!res.ok) {
-				// 409 (turn/jobs running) and 503 (extraction winding down) are
-				// both retryable — keep the dialog open, show the server's line.
 				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
 				setBusy(false);
 				return;
 			}
 			onDeleted(chat.id, mode, body.graphRevision ?? 0);
 		} catch {
-			settle(false); // no answer: the session is still there as far as we know
+			settle(false);
 			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
 			setBusy(false);
 		}
@@ -156,8 +113,6 @@ export function DeleteSessionDialog({
 			/>;
 }
 
-/** The dialog's pure body — exported for SSR pins (the settings-dialog /
- *  node-dialog body pattern). The wrapper owns state + effects + portal. */
 export function DeleteSessionBody({
 	chat,
 	traces,
@@ -170,7 +125,6 @@ export function DeleteSessionBody({
 	copy = SESSION_DELETE_COPY,
 }: {
 	chat: Pick<ChatListItem, "id" | "title">;
-	/** The graph-traces checkbox — unchecked by default (preserve-graph). */
 	traces: boolean;
 	busy: boolean;
 	failure: { code: string; error: string } | null;
@@ -178,7 +132,6 @@ export function DeleteSessionBody({
 	onClose: () => void;
 	onRun: () => void;
 	renderFrame?: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
-	/** The wording; the folder Delete reuses this exact surface. */
 	copy?: DeleteDialogCopy;
 }) {
 	const frame = (
@@ -191,11 +144,6 @@ export function DeleteSessionBody({
 			className="w-[32rem] max-w-[calc(100vw-2rem)] rounded-xl border bg-card p-5 shadow-xl"
 		>
 			<h2 className="text-sm font-semibold text-destructive">{copy.heading}</h2>
-			{/* The session name below the title in JetBrains Mono (owner,
-			    2026-09-24): no code-block chrome — the font already says
-			    code. Owner, 2026-10-13 polish: normal text-sm size (was
-			    sized-up text-lg), still white. Same shape as the node
-			    dialog. */}
 			<div className="mt-1.5">
 				<code data-testid="session-name-code" className="font-mono text-sm text-foreground">
 					{chat.title}
@@ -237,9 +185,6 @@ export function DeleteSessionBody({
 					</button>
 				</div>
 			)}
-			{/* The node dialog's exact bottom row: quiet Cancel, destructive
-			    red Delete (border + text, fill on hover — the app's
-			    established destructive pair). */}
 			<div className="mt-4 flex justify-end gap-2">
 				<button
 					type="button"
@@ -264,8 +209,6 @@ export function DeleteSessionBody({
 	);
 	return renderFrame ? renderFrame(frame) : frame;
 }
-/** The sidebar's folder Delete, on the session dialog's surface: the same
- *  unchecked traces box, the same retryable-failure line. */
 export function DeleteFolderDialog({
 	folder,
 	onClose,
@@ -277,7 +220,6 @@ export function DeleteFolderDialog({
 	onStale: (message: string) => void;
 	onClose: () => void;
 	onDeleted: (result: { deletedChatIds: string[]; graphRevision: number }) => void;
-	/** A Delete that failed partway: these sessions went anyway. */
 	onPartlyDeleted?: (deletedChatIds: string[]) => void;
 }) {
 	const [traces, setTraces] = useState(false);
@@ -296,9 +238,6 @@ export function DeleteFolderDialog({
 		const mode: ChatDeleteMode = traces ? "delete-nodes" : "preserve-graph";
 		setBusy(true);
 		setFailure(null);
-		// Before the request, as the session Delete does: every session in the
-		// folder holds its view's reads until the outcome, so an open one never
-		// 404s in the gap (docs/specs/polish-first-load.md, item 4).
 		const settle = beginSessionDeletes(folder.scope.chatIds);
 		try {
 			const res = await fetch(`/api/graph/sources/folders/${encodeURIComponent(folder.id)}?mode=${mode}`, {
@@ -306,9 +245,7 @@ export function DeleteFolderDialog({
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(folder.scope),
 			});
-			// An unreadable body never undoes a delete the status confirmed: the scope is exact.
 			const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; graphRevision?: number; deletedChatIds?: string[] };
-			// A failure partway names the sessions it already removed; they stay gone.
 			settle(res.ok ? body.deletedChatIds ?? folder.scope.chatIds : body.deletedChatIds ?? []);
 			if (body.code === "folder_scope_changed" || body.code === "not_found") {
 				onStale(body.error ?? "This folder changed. Nothing was deleted.");
@@ -322,7 +259,7 @@ export function DeleteFolderDialog({
 			}
 			onDeleted({ deletedChatIds: body.deletedChatIds ?? folder.scope.chatIds, graphRevision: body.graphRevision ?? 0 });
 		} catch {
-			settle([]); // no answer: the sessions are still there as far as we know
+			settle([]);
 			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
 			setBusy(false);
 		}

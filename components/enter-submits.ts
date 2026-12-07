@@ -15,11 +15,9 @@ export function setPointerFocusedSidebarControl(target: EventTarget | null): voi
 
 export function buttonKeepsNativeEnter(el: HTMLElement): boolean {
 	if (el === pointerFocusedSidebarControl && el.matches('[data-testid="settings-entry"], [data-testid="update-pill"], [data-testid="update-capsule-button"]')) return false;
-	// Guarded because linkedom in the test harness does not support :focus-visible.
 	try {
 		if (el.matches(":focus-visible")) return true;
 	} catch {
-		// Treat unsupported selector engines as pointer focus.
 	}
 	return !!el.closest(OVERLAY_ROOTS);
 }

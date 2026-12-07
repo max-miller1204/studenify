@@ -15,7 +15,6 @@
 
 export type UpdateRunMachineStatus = "waiting" | "downloading" | "restarting" | "done" | "failed";
 
-/** One machine of the run, as main reports it. */
 export type UpdateRunMachine = {
 	label: string;
 	status: UpdateRunMachineStatus;
@@ -26,18 +25,13 @@ export type UpdateRunMachine = {
 /** The run as main reports it (T3's UpdateEverythingRun, :488-494, without providers). */
 export type UpdateEverythingRun = {
 	phase: "servers" | "countdown" | "installing";
-	/** The version this app restarts into, or null once it won't in this run. */
 	localVersion: string | null;
 	restartAt: number | null;
 	machines: UpdateRunMachine[];
-	/** Main waits for the page to say the capsule shows this (window.lh.desktopUpdate.ready()). */
 	awaitingPage: boolean;
-	/** A key closed main's dialog with Update: the page showing this puts focus on the capsule. */
 	keyboard: boolean;
 };
 
-/** A run that moves (a machine working, the countdown, the restart, or main waiting on the
- *  page), as opposed to one kept only for Retry and Dismiss. */
 export function runIsLive(run: UpdateEverythingRun | null): boolean {
 	if (!run) return false;
 	return run.awaitingPage || run.phase !== "servers" || run.localVersion !== null || run.machines.some(({ status }) => status !== "done" && status !== "failed");
@@ -70,7 +64,6 @@ export function formatUpdateElapsed(ms: number): string {
 	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** Seconds left before this app restarts, or null outside the countdown (SidebarUpdateCapsule.tsx:49-53). */
 export function restartSecondsLeft(run: UpdateEverythingRun, now: number): number | null {
 	return run.phase === "countdown" && run.restartAt !== null ? Math.max(0, Math.ceil((run.restartAt - now) / 1000)) : null;
 }
@@ -103,15 +96,12 @@ export function describeUpdateCapsule(run: UpdateEverythingRun, local: UpdateRun
 	}
 	const failed = machines.filter(({ status }) => status === "failed");
 	if (failed.length > 0) {
-		// Every failed machine here is a server main can try again.
 		return { tone: "failed", label: failed.length === 1 ? `${failed[0]!.label} failed` : `${failed.length} failed`, action: "retry" };
 	}
-	// This app alone (no server to move): nothing to count while the countdown waits to show.
 	if (machines.length === 0 && run.localVersion !== null) return { tone: "default", label: "Updating this app", action: null };
 	return { tone: "default", label: `${done} of ${machines.length} updated`, action: null };
 }
 
-/** The popover's line for this app (SidebarUpdateCapsule.tsx:55-70). */
 export function localStatusLabel(run: UpdateEverythingRun, local: UpdateRunLocalState, now: number): string {
 	const seconds = restartSecondsLeft(run, now);
 	if (seconds !== null) return `restarts in ${seconds}s`;
@@ -120,7 +110,6 @@ export function localStatusLabel(run: UpdateEverythingRun, local: UpdateRunLocal
 	return "restarts after the servers";
 }
 
-/** The run's result, as main hands it to the page once (also after the restart). */
 export type UpdateEverythingResult = {
 	localVersion: string | null;
 	updatedServers: number;
@@ -129,7 +118,6 @@ export type UpdateEverythingResult = {
 
 const servers = (count: number) => `${count} ${count === 1 ? "server" : "servers"}`;
 
-/** "Updated this app and 1 server", one sentence per combination; null when nothing. */
 export function updateTargetsSentence(verb: "update" | "updated", { app, servers: count }: { app: boolean; servers: number }): string | null {
 	const lead = verb === "update" ? "Update" : "Updated";
 	if (app && count > 0) return `${lead} this app and ${servers(count)}`;
@@ -152,7 +140,6 @@ const MAX_LABEL = 120;
 const MAX_FAILURE = 400;
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-/** Tolerant read of the bridge's run: anything malformed reads as no run, never a broken capsule. */
 export function readUpdateEverythingRun(value: unknown): UpdateEverythingRun | null {
 	if (typeof value !== "object" || value === null) return null;
 	const run = value as Record<string, unknown>;
@@ -176,7 +163,6 @@ export function readUpdateEverythingRun(value: unknown): UpdateEverythingRun | n
 	};
 }
 
-/** Tolerant read of the result toast's data. */
 export function readUpdateEverythingResult(value: unknown): UpdateEverythingResult | null {
 	if (typeof value !== "object" || value === null) return null;
 	const result = value as Record<string, unknown>;
@@ -189,12 +175,8 @@ export function readUpdateEverythingResult(value: unknown): UpdateEverythingResu
 	};
 }
 
-/** What the app's everything() or retry() answered: what to tell (or null), whether a run
- *  started, whether its dialog showed at all (`dialog`) and whether a key closed it (for where
- *  focus goes after it). */
 export type BridgeAnswer = { error: { title: string; detail: string } | null; started: boolean; keyboard: boolean; dialog: boolean };
 
-/** A bridge call that failed (an older app, or no click behind it): still never a silent click. */
 export const BRIDGE_FAILED = { title: "Couldn’t update everything.", detail: "The app didn’t answer. Try again." };
 
 export function readBridgeAnswer(value: unknown): BridgeAnswer {
@@ -204,7 +186,6 @@ export function readBridgeAnswer(value: unknown): BridgeAnswer {
 
 const text = (value: unknown, max: number) => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null);
 
-/** What the app's everything() or retry() asks the page to tell, or null (its dialog closed). */
 export function readBridgeError(value: unknown): { title: string; detail: string } | null {
 	if (typeof value !== "object" || value === null) return null;
 	const error = (value as Record<string, unknown>).error;

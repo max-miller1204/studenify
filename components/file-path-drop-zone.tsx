@@ -10,19 +10,14 @@ import { ATTACHMENT_DROP_EVENT } from "@/components/attachment-draft";
 export const BROWSER_NOTICE = "Local file paths can only be attached in the desktop app. You can paste a full path instead.";
 const UPLOAD_DROP = "Drop to upload files or a folder";
 
-/** Without the desktop bridge, a page composer that can upload takes drops:
- * the focused one, else the first. */
 function uploadTarget(root: HTMLElement | null): HTMLElement | null {
 	if (window.lh?.getPathForFile || !root) return null;
 	const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-attachment-upload]"));
 	return targets.find(target => target.closest("[data-attachment-composer]")?.contains(document.activeElement)) ?? targets[0] ?? null;
 }
 
-/** While a turn runs the composer takes no uploads: no overlay, and a drop does nothing. */
 const busy = (target: HTMLElement | null) => target?.getAttribute("data-attachment-upload") === "busy";
 
-/** The content area only: the sidebar is deliberately outside this zone.
- * Existing files stay where they are; only quoted path strings enter drafts. */
 export function FilePathDropZone({ children, className, onContentRoot }: {
 	children: React.ReactNode;
 	className?: string;
@@ -40,8 +35,6 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 	const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes("Files");
 	const clearDrag = () => { depth.current = 0; setDragging(false); };
 	useEffect(() => {
-		// The sidebar remains a non-target, but dropping a file there must not
-		// navigate the app away. No indicator or attachment is produced there.
 		const preventOutsideNavigation = (event: DragEvent) => {
 			if (Array.from(event.dataTransfer?.types ?? []).includes("Files")
 				&& event.target instanceof Node && !root.current?.contains(event.target)) event.preventDefault();
@@ -87,13 +80,12 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				const upload = uploadTarget(root.current);
 				if (busy(upload)) { setNotice(""); return; }
 				if (upload) {
-					// Entries must be read during the drop event; walking happens later.
 					const entries: FileSystemEntry[] = [];
 					const files: File[] = [];
 					const items = Array.from(event.dataTransfer.items).filter((item) => item.kind === "file");
 					for (const [index, item] of items.entries()) {
 						let entry: FileSystemEntry | null = null;
-						try { entry = item.webkitGetAsEntry?.() ?? null; } catch { /* Fall back to the plain file. */ }
+						try { entry = item.webkitGetAsEntry?.() ?? null; } catch { }
 						const file = event.dataTransfer.files[index];
 						if (entry) entries.push(entry);
 						else if (file) files.push(file);
@@ -103,8 +95,6 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 					return;
 				}
 				if (!resolve) { setNotice(BROWSER_NOTICE); return; }
-				// Inspect only the dropped item's type, never traverse its entries.
-				// Positively known directories get a durable trailing separator.
 				const entries = Array.from(event.dataTransfer.items).filter((item) => item.kind === "file");
 				const paths: string[] = [];
 				let skipped = 0;
@@ -112,10 +102,10 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 					try {
 						let directory = false;
 						try { directory = entries[index]?.webkitGetAsEntry?.()?.isDirectory === true; }
-						catch { /* Unknown type stays unmarked, not guessed. */ }
+						catch { }
 						const original = resolve(file);
 						const path = directory ? directoryReferencePath(original) : original;
-						quoteFilePath(path); // Same rooted-path validity rule as typed chips.
+						quoteFilePath(path);
 						paths.push(path);
 					} catch { skipped++; }
 				}

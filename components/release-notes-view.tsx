@@ -59,13 +59,11 @@ export function formatReleaseAge(releasedAt: string, now: number = Date.now()): 
 	return `${Math.floor(hours / 24)}d ago`;
 }
 
-/** "X · 3h ago", or the version alone when its time is unknown. */
 export function versionWithAge(version: string, releasedAt: string | undefined, now: number = Date.now()): string {
 	const age = releasedAt ? formatReleaseAge(releasedAt, now) : "";
 	return age ? `${version} · ${age}` : version;
 }
 
-/** The release link's label: a summary's stats, else "View release on GitHub" or "N more changes on GitHub". */
 export function releaseLinkLabel(group: ReleaseNoteGroup): string {
 	if (group.stats) return group.stats;
 	const omitted = Math.max(0, totalReleaseItems(group) - withoutSummaryEcho(group.items, group).length);
@@ -112,7 +110,6 @@ export function ReleaseNoteSections({ groups, omittedReleaseCount, homepage, off
 			{groups.map((group, index) => {
 				const link = releaseUrl(homepage, group.version);
 				const generated = group.stats !== undefined || group.intro !== undefined;
-				// The notes keep the old-client copy of the intro or footer; it shows once, as itself.
 				const items = withoutSummaryEcho(group.items, group);
 				return (
 					<section className={index > 0 ? "mt-4" : undefined} key={group.version} data-testid="release-notes-group">

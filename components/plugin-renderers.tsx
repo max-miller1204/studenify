@@ -17,8 +17,6 @@ export function reservedToolRendererNames(): string[] {
 	return [...new Set([...Object.keys(artifactRenderers), ...QUESTION_TOOLS, "plan_init"])];
 }
 
-/** Preserve native text (and an honest image attachment note) when no details
- * payload exists. Never serialize image bytes/base64 into the transcript. */
 export function nativeToolResultText(result: PluginToolRenderProps["result"]): string | undefined {
 	if (!result) return;
 	return result.content.map(block => block.type === "text" ? block.text : `[Image attached to the model: ${block.mimeType}]`).join("\n");
@@ -31,9 +29,6 @@ export function toolFallbackPart(part: LhViewPart): ArtifactPartProps["part"] {
 	};
 }
 
-/** Ordinary tools retain the expandable trace; accepted background calls use
- * the native dispatch/status card. Custom renderers replace either default body.
- * Disabled, failed, or uninstalled renderers never make native results vanish. */
 export function PluginToolRenderer({ part, fallback: suppliedFallback }: { part: LhViewPart; fallback?: ReactNode }) {
 	const { snapshot } = usePlugins();
 	const jobs = useContext(JobsContext);
@@ -51,8 +46,6 @@ export function PluginToolRenderer({ part, fallback: suppliedFallback }: { part:
 			...(pluginId !== undefined && taskId !== undefined && status !== undefined ? { background: { pluginId, taskId, status } } : {}), signal,
 		});
 	}, [registration, toolName, part.toolCallId, part.input, part.state, part.output, part.errorText, content, details, isError, pluginId, taskId, status]);
-	// Native ACK details identify dispatch even before the jobs feed catches up.
-	// A later synthetic result must not turn back into its original dispatch.
 	const ack = details as { jobId?: unknown; dispatched?: unknown } | null | undefined;
 	const dispatched = !background && part.state === "output-available" && !isError && (
 		jobs.some(job => job.kind === "plugin" && job.toolCallId === part.toolCallId) ||
@@ -66,9 +59,6 @@ export function PluginToolRenderer({ part, fallback: suppliedFallback }: { part:
 	return <RendererMount registration={registration} mount={mount} label={`Plugin tool (${toolName})`} fallback={fallback} />;
 }
 
-/** The generic card for a plugin tool call. While the call has no result its arguments are
- *  not shown: they may carry hidden data (a problem tool's solution and tests), and only the
- *  settled card decides what the learner sees. A call still streaming shows the live card. */
 function UnsettledOrSettledCard({ part }: { part: LhViewPart }) {
 	if (part.state === "input-streaming") return <LiveToolCard part={part as ArtifactPartProps["part"]} />;
 	const fallback = toolFallbackPart(part);
@@ -79,12 +69,7 @@ function isToolState(state: unknown): state is PluginToolRenderProps["state"] {
 	return state === "input-streaming" || state === "input-available" || state === "output-available" || state === "output-error";
 }
 
-/** Called by chat's default tool branch AFTER its explicit question/dock
- * handling. Built-in cards and the hidden settled plan call remain exclusive;
- * only the generic fallback slot is extensible by plugins. */
 export function ToolPartRenderer({ part }: { part: LhViewPart }) {
-	// Attempts/unreadable metadata must never fall through to raw payloads or
-	// validator error text, including when the renderer is missing.
 	if (part.pluginQuestion) return <p role="status" className="text-xs text-muted-foreground">Question unavailable</p>;
 	const toolName = part.type.slice("tool-".length);
 	const Builtin = Object.hasOwn(artifactRenderers, toolName) ? artifactRenderers[toolName] : undefined;

@@ -1,6 +1,5 @@
 import { pendingPluginQuestionOf, pluginQuestionCallsOf, samePluginQuestionOccurrence, type PluginQuestionOccurrence, type LhMessage } from "@/src/core";
 
-/** Private confirmation identity, captured when the existing dialog opens. */
 export interface PluginQuestionDismissalTarget {
 	readonly occurrence: PluginQuestionOccurrence;
 	readonly questionId?: string;
@@ -15,9 +14,6 @@ export function capturePluginQuestionDismissal(messages: readonly LhMessage[]): 
 	return Object.freeze({ occurrence: Object.freeze({ ...occurrence }), ...(questionId === undefined ? {} : { questionId }) });
 }
 
-/** Same canonical question only. Detach the old local submission before the
- * silent route parks+stops its server owner; its late refusal must not repaint
- * an error. No new abort request, answer, draft mutation or teacher wake. */
 export function confirmPluginQuestionDismissal(target: PluginQuestionDismissalTarget, current: {
 	canonicalMessages: readonly LhMessage[];
 	reconciliation: "ready" | "syncing" | "failed";

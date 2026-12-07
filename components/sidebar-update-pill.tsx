@@ -68,30 +68,18 @@ import type { ReleaseNoteGroup } from "@/src/core";
 
 export type UpdateControlKind = "check" | "checking" | "unavailable" | "download" | "downloading" | "install" | "restarting" | "dismiss-notice" | "reload" | "everything" | "app-download" | "app-install";
 
-/** True when the server runs a different exact version than the code of this
- *  page: newer after an update, older after a rollback. Either way, reload. */
 export function pageIsStale(state: UpdateState | null, pageVersion: string = APP_VERSION): boolean {
 	const running = state?.runningVersion;
 	return !!running && isExactVersion(running) && isExactVersion(pageVersion) && running !== pageVersion;
 }
 
-/** Owner decision (docs/specs/update-control.md): a page whose server now runs
- *  a newer version reloads by itself, without asking about unsent text. Only
- *  newer: after a rollback the button waits for a click. */
 export function autoReloadVersion(state: UpdateState | null, pageVersion: string = APP_VERSION): string | null {
 	return state?.runningVersion && pageIsStale(state, pageVersion) && isNewerVersion(state.runningVersion, pageVersion) ? state.runningVersion : null;
 }
 
 export const AUTO_RELOAD_KEY = "lh-auto-reloaded-versions";
-/** How many versions a tab remembers; the oldest drops off past this. */
 export const AUTO_RELOAD_MEMORY = 50;
 
-/** At most one automatic reload per server version per tab: every version
- *  the tab reloaded for is kept in sessionStorage (a JSON list) so it
- *  survives the reload. A page whose code still doesn't match afterwards (a
- *  stale cache) keeps the button instead of looping, also when the server
- *  goes back and forth between versions. No usable storage means no
- *  automatic reload, only the button. */
 export function claimAutoReload(version: string): boolean {
 	try {
 		const storage = window.sessionStorage;
@@ -108,7 +96,6 @@ export function claimAutoReload(version: string): boolean {
 	}
 }
 
-/** The server runs exactly `version` and its launcher committed it (not an uncommitted trial). */
 const serverKept = (state: UpdateState, version: string) =>
 	!!state.runningVersion && isExactVersion(state.runningVersion) && state.runningVersion === version && state.committed === true;
 
@@ -137,8 +124,6 @@ export function resolveUpdateControl(state: UpdateState | null, { showCheckIcon 
 	if (showCheckIcon) return "checking";
 	if (desktop?.phase === "downloading") return "downloading";
 	const offered = desktopOffer(desktop);
-	// Only this app's restart is left once the server runs its version and the launcher kept it,
-	// the run's own condition (electron/update-everything.cjs, updateServer).
 	if (desktop?.phase === "updating") return offered && serverKept(state, offered) ? "restarting" : "everything";
 	if (offered && (desktop?.phase === "available" || desktop?.phase === "downloaded")) {
 		if (isNewerVersion(offered, state.runningVersion)) return "everything";
@@ -170,7 +155,6 @@ export function updateControlTooltip(state: UpdateState, kind: UpdateControlKind
 		case "checking": return "Checking for updates…";
 		case "unavailable": return UNAVAILABLE_TITLE;
 		case "download": return retryTooltip(state) ?? (state.version ? `Update ${state.version} ready to download` : "Update available ready to download");
-		// Owner decision 2026-11-19: once the server has every byte it checks and unpacks it.
 		case "downloading": return state.preparing ? PREPARING_LABEL : downloadingTooltip(state.downloadPercent);
 		case "install": return retryTooltip(state) ?? `Update ${state.version ?? "ready"} downloaded. Click to restart and install.`;
 		case "restarting": return restartingTooltip(state.version);
@@ -185,11 +169,8 @@ export function updateControlTooltip(state: UpdateState, kind: UpdateControlKind
 
 export { downloadingTooltip, PREPARING_LABEL, retryTooltip } from "@/components/update-tooltips";
 
-/** Owner decision 2026-11-19: the label between the confirmed install and the restart. */
 export const restartingTooltip = (version: string | null | undefined) => `Restarting to install ${version || "the update"}…`;
 
-/** How far the download shown by the "downloading" state is: this app's own when it is the
- *  one downloading (resolveUpdateControl checks it first), else the server's. */
 export function shownDownloadPercent(state: UpdateState | null, desktop: DesktopAppStatus | null = null): number | null {
 	const percent = desktop?.phase === "downloading" ? desktop.downloadPercent : state?.downloadPercent;
 	return typeof percent === "number" && Number.isFinite(percent) ? percent : null;
@@ -222,7 +203,6 @@ export type ShownReleaseNotes = {
 
 export function shownReleaseNotes(state: UpdateState | null, kind: UpdateControlKind | null, desktop: DesktopAppStatus | null = null): ShownReleaseNotes | null {
 	if (!kind || !DETAIL_KINDS.has(kind) || desktop?.phase === "updating") return null;
-	// Only the server is behind: this app offers nothing, so there are no notes to show.
 	if (kind === "everything" && !activeDesktopOffer(desktop)) return null;
 	const appOwned = kind === "everything" || kind === "app-download" || kind === "app-install" || (kind === "downloading" && desktop?.phase === "downloading");
 	const source = appOwned ? desktop : state;
@@ -232,7 +212,6 @@ export function shownReleaseNotes(state: UpdateState | null, kind: UpdateControl
 		releaseNotes,
 		omittedReleaseCount: source?.omittedReleaseCount ?? 0,
 		offeredVersion: appOwned ? desktop?.target ?? null : state?.version ?? null,
-		// A retry or did-not-apply state heads the notes with its own line (the control's hover text).
 		available: appOwned ? desktop?.phase === "available" : state?.status === "available" && !!state && retryTooltip(state) === null,
 	};
 }
@@ -241,7 +220,6 @@ export function shownReleaseNotes(state: UpdateState | null, kind: UpdateControl
 export const unavailableDetail = (state: UpdateState) => state.message?.trim() || UNAVAILABLE_DETAIL;
 
 const TEXT_INPUT_TYPES = new Set(["", "text", "email", "url", "tel"]);
-/** Search and filter boxes hold a query, not a draft: no prompt for those. */
 const SEARCH_LIKE = /^(search|find|filter)\b/i;
 
 function isDraftField(field: Element): boolean {
@@ -253,20 +231,15 @@ function isDraftField(field: Element): boolean {
 		!input.readOnly && !input.disabled && !input.hasAttribute("readonly") && !input.hasAttribute("disabled") && input.value.trim().length > 0;
 	if (field instanceof HTMLTextAreaElement) return editable(field);
 	if (field instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(field.getAttribute("type")?.toLowerCase() ?? "") && editable(field);
-	// The chat composer, the home topic box, answer and thinking fields (PathInput).
 	return field.getAttribute("contenteditable") !== "false" && (field.textContent ?? "").trim().length > 0;
 }
 
-/** Any user-editable text field on the page holding text that hasn't been sent:
- *  composers and answer fields, the side-question box, the comment editor,
- *  rename fields. Skips read-only, disabled, hidden and search or filter boxes. */
 export function hasUnsentMessage(root: ParentNode = document): boolean {
 	return Array.from(root.querySelectorAll('[role="textbox"][contenteditable], textarea, input')).some(isDraftField);
 }
 
 /** T3's check-spin latch rule: show the spinning icon while checking, or while a started turn finishes. */
 export const showsCheckIcon = (checking: boolean, latched: boolean, reducedMotion: boolean) => checking || (latched && !reducedMotion);
-/** At each turn boundary: keep spinning only while the check still runs. */
 export const continuesCheckSpin = (checking: boolean, reducedMotion: boolean) => checking && !reducedMotion;
 
 const CLOSE_DELAY_MS = 150;
@@ -301,7 +274,6 @@ function pauseWhileHidden(element: SVGSVGElement | null) {
 const DOWNLOAD_PROGRESS_RADIUS = 14;
 const DOWNLOAD_PROGRESS_CIRCUMFERENCE = 2 * Math.PI * DOWNLOAD_PROGRESS_RADIUS;
 
-/** How much of the ring is left unfilled, from a percent (empty when unknown). */
 export function downloadRingOffset(percent: number | null): number {
 	const filled = percent === null || !Number.isFinite(percent) ? 0 : Math.min(100, Math.max(0, percent));
 	return DOWNLOAD_PROGRESS_CIRCUMFERENCE * (1 - filled / 100);
@@ -380,7 +352,6 @@ function ControlIcon({ kind, spinning, onIteration, downloadPercent = null }: { 
 
 export const RELOAD_CONFIRM_TITLE = "You have an unsent message. Reload anyway?";
 
-/** The confirm before a reload would erase unsent text. */
 export function ReloadConfirmBody({ onClose, onConfirm, confirmRef }: { onClose: () => void; onConfirm: () => void; confirmRef?: RefObject<HTMLButtonElement | null> }) {
 	return (
 		<>
@@ -413,8 +384,6 @@ function ReloadConfirmDialog({ open, onClose, onConfirm }: { open: boolean; onCl
 	);
 }
 
-/** Whether the sidebar shows (data-lh-sidebar on <html>, components/sidebar.tsx): closed, it is
- *  still mounted at width 0, and the capsule in it can't be seen. */
 function subscribeSidebar(onChange: () => void) {
 	if (typeof MutationObserver === "undefined") return () => {};
 	const observer = new MutationObserver(onChange);
@@ -431,9 +400,7 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	const [confirming, setConfirming] = useState(false);
 	const [confirmingReload, setConfirmingReload] = useState(false);
 	const [pending, setPending] = useState(false);
-	// Confirmed Install in this page: "restarting" until the page reloads, or the state moves on (a failure).
 	const [installing, setInstalling] = useState(false);
-	// Update everything in the page (revision PR 7): the app shows its own dialog; the page shows the capsule.
 	const everything = desktop?.everything ?? null;
 	// The run's result toast, once each (main numbers them), also after the restart that finished
 	// the run (T3's saved result). "This app" counts by the app's own version, not this page's.
@@ -445,23 +412,15 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 		takenResult.current = resultId;
 		void everything.takeResult().then((result) => { if (result) showUpdateEverythingResult(result, appVersion ?? undefined); });
 	}, [resultId, everything, appVersion]);
-	// The app waits for the capsule to show this (the countdown starts only then): say so once
-	// each time it starts waiting, and only where it can be seen. In a closed sidebar the app's
-	// own countdown shows instead, once its wait is up.
 	const awaitingPage = desktopStatus?.run?.awaitingPage === true;
 	const keyboardRun = desktopStatus?.run?.keyboard === true;
 	const shown = useSyncExternalStore(subscribeSidebar, sidebarShown, () => true);
-	// A key closed the app's dialog with Update: focus goes onto the capsule that stands in for the
-	// control, and again on the page main reloads after the server's cover (focus starts in the
-	// composer there), so the countdown's Later stays one Enter away.
 	const [focusCapsule, setFocusCapsule] = useState(0);
 	useEffect(() => {
 		if (!awaitingPage || !shown || !everything) return;
 		everything.ready();
 		if (keyboardRun) setFocusCapsule((count) => count + 1);
 	}, [awaitingPage, shown, everything, keyboardRun]);
-	// While the capsule shows a run, the What's new popup waits (components/whats-new-dialog.tsx):
-	// a modal over the countdown would keep Later from the keyboard.
 	const runShown = !!(everything && desktopStatus?.run && runIsLive(desktopStatus.run));
 	useEffect(() => {
 		holdWhatsNew(runShown);
@@ -472,8 +431,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 		return answer;
 	};
 	const [open, setOpen] = useState(false);
-	// The plain tooltip's open state, controlled all the time: switching Radix between controlled and
-	// uncontrolled lost a close made while the notes applied, and the old state came back after.
 	const [plainOpen, setPlainOpen] = useState(false);
 	useEffect(() => {
 		const close = () => { setOpen(false); setPlainOpen(false); };
@@ -483,7 +440,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	const [spinKey, setSpinKey] = useState(0);
 	const isChecking = state?.status === "checking" || desktopStatus?.phase === "checking";
 	const [latched, setLatched] = useState(false);
-	// Latch when a check starts (also one started elsewhere: Settings, the timer); drop it under reduced motion.
 	useEffect(() => {
 		if (reducedMotion) setLatched(false);
 		else if (isChecking) setLatched(true);
@@ -501,22 +457,17 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 
 	const showCheckIcon = showsCheckIcon(isChecking, latched, reducedMotion);
 	const kind = resolveUpdateControl(state, { showCheckIcon, pageVersion, desktop: desktopStatus, installing, everythingBridge: !!everything });
-	// Anything but the restart (an error, a newer version to download, a rollback notice) is the normal
-	// button again. A check spin started elsewhere (this app's own timer) outranks it only for a moment.
-	// An install main recovered from says so through its notice (components/update-toasts.tsx), not here:
-	// main reloads this page after it, and an Install may have gone through a download on the way.
 	useEffect(() => { if (kind !== "restarting" && kind !== "checking") setInstalling(false); }, [kind]);
 	const autoReloadTo = autoReloadVersion(state, pageVersion);
 	useEffect(() => {
 		if (autoReloadTo && claimAutoReload(autoReloadTo)) reload();
-	}, [autoReloadTo, reload]); // claimAutoReload keeps it to once per version, whatever reruns the effect
+	}, [autoReloadTo, reload]);
 	const shownNotes = shownReleaseNotes(state, kind, desktopStatus);
 	const showsNotes = shownNotes !== null;
 	// The notes close when they stop applying, and open when they start applying while the
 	// button already holds keyboard focus (T3's SidebarUpdatePill.tsx:282-290).
 	useEffect(() => { setOpen(showsNotes && keyboardOnButton.current); if (showsNotes) setPlainOpen(false); }, [showsNotes]);
 	const notesOpen = open && showsNotes;
-	// Notes that close with focus inside them hand it back to the button, never to the page.
 	useEffect(() => {
 		if (notesOpen || !focusInNotes.current) return;
 		focusInNotes.current = false;
@@ -535,17 +486,13 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 		if (!notesOpen) return;
 		const onEscape = (event: globalThis.KeyboardEvent) => {
 			if (event.key !== "Escape" || event.isComposing) return;
-			// A focused toast takes its own Escape first (components/ui/toast.tsx).
 			if ((document.activeElement as HTMLElement | null)?.closest?.("[data-toast-region]")) return;
 			const inside = !!popoverRef.current?.contains(document.activeElement);
-			// The provider's own capture listener ran first and snapshotted the owner.
 			if (!inside && (layers ? layers.isEscapeOwned(event) : hasLegacyInteractionForeground(document))) return;
 			event.preventDefault();
 			event.stopPropagation();
 			if (closeTimer.current) clearTimeout(closeTimer.current);
 			closeTimer.current = null;
-			// From inside the notes, onto the button; it doesn't open them again (removing a focused
-			// element fires no blur, so don't wait for the effect above to notice).
 			if (inside) {
 				focusInNotes.current = false;
 				suppressFocusOpen.current = true;
@@ -558,7 +505,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	}, [notesOpen, layers]);
 	const onIteration = useCallback(() => setLatched(continuesCheckSpin(isChecking, reducedMotion)), [isChecking, reducedMotion]);
 
-	// While the app runs Update everything, or keeps a run that failed, the capsule stands in for the control.
 	const run = everything ? desktopStatus?.run ?? null : null;
 	if (run && everything) {
 		const local: UpdateRunLocalState = run.localVersion === null ? null
@@ -569,7 +515,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 			<div className="@container/sidebar-update ml-auto flex min-w-8 flex-1 justify-end">
 				<SidebarUpdateCapsule run={run} local={local} icon={<CircleArrowUpIcon className="size-4" aria-hidden />} focusRequest={focusCapsule} actions={{
 					later: everything.later,
-					// The app asks again in its own dialog before it retries anything.
 					retry: () => everything.retry().then(toastOf),
 					dismiss: everything.dismiss,
 				}} />
@@ -594,8 +539,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	const hideSoon = () => {
 		cancelClose();
 		closeTimer.current = setTimeout(() => {
-			// Keyboard focus inside the notes keeps them open when the pointer leaves; a link a
-			// mouse click focused does not.
 			const active = document.activeElement;
 			if (active && popoverRef.current?.contains(active) && focusVisible(active)) return;
 			setOpen(false);
@@ -639,7 +582,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 			event.nativeEvent.stopImmediatePropagation();
 			inside[at + 1]?.focus();
 		} else {
-			// Past the last link the notes close onto the button, and the app's own Tab goes on from there.
 			closeToButton();
 		}
 	};
@@ -650,7 +592,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 			if (hasUnsentMessage()) setConfirmingReload(true);
 			else reload();
 		} else if (everything && kind === "everything") {
-			// The app's own Update everything dialog (revision PR 7): it plans, asks and starts.
 			setPending(true);
 			const trigger = buttonRef.current;
 			void everything.open().then((answer) => {
@@ -658,14 +599,12 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 				focusAfterDialog(answer, trigger, () => setFocusCapsule((count) => count + 1));
 			}).finally(() => setPending(false));
 		} else if (desktop && (kind === "everything" || kind === "app-install")) {
-			// An older app asks first in its own native dialog (electron/update-everything.cjs).
 			setPending(true);
 			void desktop.install().catch(() => {}).finally(() => setPending(false));
 		} else if (desktop && kind === "app-download") void desktop.download().catch(() => {});
 		else if (kind === "download") {
 			// T3's downloadLocalUpdate (SidebarUpdatePill.tsx:147-170 at df09ced7), with LearnHarness's fixed messages.
 			void download().then((result) => {
-				// "failed": the server's own request; its updater raises no toasts.
 				if (result === "failed") return;
 				if (result === "threw") showUpdateErrorToast(DOWNLOAD_START_FAILED_TITLE, UNEXPECTED_ERROR);
 				else if (result?.completed) showUpdateDownloadedToast(result.state?.downloadedVersion ?? result.state?.version ?? state.version);
@@ -722,8 +661,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 
 	return (
 		<div className="ml-auto shrink-0">
-			{/* One tree for every state, so the button stays mounted (and keeps keyboard focus) when the
-			    release notes come and go. The notes anchor on the trigger through the Tooltip's own Popper. */}
 			<TooltipProvider>
 				{/* T3's <Tooltip disabled={showReleaseNotesPopover}>: the notes replace the plain tooltip. */}
 				<Tooltip open={!shownNotes && plainOpen} onOpenChange={(next) => setPlainOpen(next && !shownNotes)}>
@@ -772,8 +709,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 				onClose={() => setConfirming(false)}
 				onConfirm={() => {
 					setConfirming(false);
-					// The dialog hands focus back only to an enabled opener, and the restarting button is
-					// disabled: put focus back on it when it would otherwise drop to the page.
 					const target = buttonRef.current;
 					const startRestarting = () => {
 						setInstalling(true);
@@ -795,7 +730,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 						return;
 					}
 					startRestarting();
-					// A failed request (the existing error behavior: the server's error state) shows the normal button again.
 					void install().then((sent) => { if (!sent) setInstalling(false); });
 				}}
 			/>

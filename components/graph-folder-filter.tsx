@@ -10,13 +10,6 @@ import { Hint } from "@/components/ui/hint";
 import { TreeCheckbox } from "@/components/tree-presentation";
 import { cn } from "@/lib/utils";
 
-/**
- * The graph's folder filter (approved plan): VIEW ONLY. Ticked folders of the
- * shared source organization narrow what the canvas shows; nothing in the
- * graph or the organization changes. The choice is remembered per device;
- * deleted folders silently drop out of it.
- */
-
 const STORAGE_KEY = "lh.graph.folder-filter.v1";
 
 export function useGraphFolderSelection(organization: SourceOrganization | undefined) {
@@ -25,13 +18,12 @@ export function useGraphFolderSelection(organization: SourceOrganization | undef
 		try {
 			const raw: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
 			if (Array.isArray(raw)) setSelected(new Set(raw.filter((id): id is string => typeof id === "string")));
-		} catch { /* corrupt → no filter */ }
+		} catch { }
 	}, []);
 	const save = useCallback((next: ReadonlySet<string>) => {
 		setSelected(next);
-		try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next])); } catch { /* storage denied */ }
+		try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next])); } catch { }
 	}, []);
-	// Drop folders deleted since (only once the organization is known).
 	useEffect(() => {
 		if (!organization) return;
 		const existing = new Set(organization.folders.map((f) => f.id));
@@ -42,7 +34,6 @@ export function useGraphFolderSelection(organization: SourceOrganization | undef
 
 export function GraphFolderFilterControl({ organization, listed, selected, onChange }: {
 	organization: SourceOrganization;
-	/** Folders containing graph material (subtree). */
 	listed: ReadonlySet<string>;
 	selected: ReadonlySet<string>;
 	onChange: (next: ReadonlySet<string>) => void;
@@ -86,8 +77,6 @@ export function GraphFolderFilterControl({ organization, listed, selected, onCha
 		options[index]?.focus();
 	};
 	const active = new Set([...selected].filter((id) => listed.has(id)));
-	// Count CHOICES, not folders: a ticked folder's ticked subfolders came with
-	// it. One choice → its name on the button; several → how many (owner polish).
 	const choices = organization.folders.filter((f) => active.has(f.id) && !(f.parentId !== null && active.has(f.parentId)));
 	const activeCount = choices.length;
 	const soleName = activeCount === 1 ? choices[0]!.name : null;
@@ -145,7 +134,6 @@ export function GraphFolderFilterControl({ organization, listed, selected, onCha
 						<span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Show folders</span>
 						{activeCount > 0 && (
 							<button type="button" data-testid="graph-folder-filter-clear" data-folder-filter-control onClick={() => {
-								// This button disappears once cleared; keep focus inside the popup.
 								(panelRef.current?.querySelector<HTMLElement>("input[data-folder-filter-control]") ?? panelRef.current)?.focus();
 								onChange(new Set());
 							}}

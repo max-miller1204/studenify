@@ -15,7 +15,6 @@ const EXCLUDED = "button, input, textarea, select, [role=button], [contenteditab
 const BLOCKS = new Set(["ADDRESS", "ARTICLE", "ASIDE", "BLOCKQUOTE", "DD", "DIV", "DL", "DT", "FIGCAPTION", "FIGURE", "FOOTER", "H1", "H2", "H3", "H4", "H5", "H6", "HEADER", "HR", "LI", "MAIN", "NAV", "OL", "P", "PRE", "SECTION", "TABLE", "TD", "TH", "TR", "UL"]);
 const LEGACY_TEX = 'annotation[encoding="application/x-tex"]';
 
-/** A run of the message text: a text node, or an atomic formula element. */
 export interface TextChunk {
 	node: Node;
 	start: number;
@@ -49,7 +48,6 @@ export function readSourceText(sources: readonly Element[]): { text: string; chu
 	let pendingBreak = false;
 	const add = (node: Node, value: string, atomic?: boolean) => {
 		if (!value) return;
-		// One "\n" between content only — never leading, never doubled.
 		if (pendingBreak && text.length > 0) text += "\n";
 		pendingBreak = false;
 		chunks.push({ node, start: text.length, end: text.length + value.length, ...(atomic ? { atomic } : {}) });
@@ -57,8 +55,6 @@ export function readSourceText(sources: readonly Element[]): { text: string; chu
 	};
 	const walk = (node: Node) => {
 		if (node.nodeType === 3) {
-			// Markup indentation between blocks (e.g. "\n" between <li>s) is
-			// not text the learner sees; the block boundary already counts.
 			if (!/\S/.test((node as Text).data) && besideBlock(node)) return;
 			add(node, (node as Text).data);
 			return;
@@ -84,8 +80,6 @@ export function readSourceText(sources: readonly Element[]): { text: string; chu
 	return { text, chunks };
 }
 
-/** The raw text offset of a DOM boundary, or null when it is not in the
- *  message. A boundary inside a formula widens to the whole formula. */
 function rawOffset(chunks: readonly TextChunk[], point: BoundaryPoint, side: "start" | "end"): number | null {
 	for (const chunk of chunks) {
 		if (chunk.atomic) {
@@ -97,7 +91,6 @@ function rawOffset(chunks: readonly TextChunk[], point: BoundaryPoint, side: "st
 	return null;
 }
 
-/** The selector for a selection already tightened to text/formula boundaries. */
 export function selectorFromBoundaries(text: string, chunks: readonly TextChunk[], start: BoundaryPoint, end: BoundaryPoint): TextSelector | null {
 	const rawStart = rawOffset(chunks, start, "start");
 	const rawEnd = rawOffset(chunks, end, "end");
@@ -105,8 +98,6 @@ export function selectorFromBoundaries(text: string, chunks: readonly TextChunk[
 	return createTextSelector(text, rawStart, rawEnd);
 }
 
-/** Normalised → raw offsets. Start: the last raw index at that normalised
- *  length (after a collapsed run); end: the first. */
 export function rawRangeFor(text: string, selector: TextSelector): { start: number; end: number } | null {
 	const found = findCitationText(text, selector);
 	if (!found) return null;
@@ -120,8 +111,6 @@ export function rawRangeFor(text: string, selector: TextSelector): { start: numb
 	return start === -1 || end === -1 || end <= start ? null : { start, end };
 }
 
-/** The DOM point for a raw offset; separators resolve to the next (start)
- *  or previous (end) chunk. Atomic chunks resolve around their element. */
 export function chunkPoint(chunks: readonly TextChunk[], offset: number, side: "start" | "end"): (BoundaryPoint & { atomic?: Node }) | null {
 	if (side === "start") {
 		const chunk = chunks.find((c) => offset < c.end);
@@ -134,8 +123,6 @@ export function chunkPoint(chunks: readonly TextChunk[], offset: number, side: "
 	if (chunk.atomic) return { node: chunk.node, offset: 0, atomic: chunk.node };
 	return { node: chunk.node, offset: Math.min(chunk.end - chunk.start, offset - chunk.start) };
 }
-
-// ─── browser-only: live selections and ranges ────────────────────────────────
 
 export interface CapturedSelection {
 	messageId: string;
@@ -168,14 +155,12 @@ export function captureSelection(viewport: Element, selection: Selection | null)
 	}
 	if (!source || !viewport.contains(source)) return null;
 	const messageId = source.getAttribute(SOURCE_ATTRIBUTE);
-	// Live (still streaming) messages carry c_ ids replaced at persist.
 	if (!messageId || messageId.startsWith("c_")) return null;
 	const { text, chunks } = readSourceText(sourceElements(viewport, messageId));
 	const selected = chunks.filter((chunk) => selectableSlice(chunk, range));
 	const first = selected[0];
 	const last = selected.at(-1);
 	if (!first || !last) return null;
-	// The end must not leave this message (another message or the page).
 	const endElement = range.endContainer.nodeType === 1 ? (range.endContainer as Element) : range.endContainer.parentElement;
 	const endSource = endElement?.closest(`[${SOURCE_ATTRIBUTE}]`);
 	if (endSource && endSource.getAttribute(SOURCE_ATTRIBUTE) !== messageId) return null;
@@ -189,7 +174,6 @@ export function captureSelection(viewport: Element, selection: Selection | null)
 	return { messageId, range: tight, selector };
 }
 
-/** Re-find a quote in the live transcript; null when gone or ambiguous. */
 export function resolveCitationRange(viewport: Element, messageId: string, selector: TextSelector): Range | null {
 	const sources = sourceElements(viewport, messageId);
 	if (sources.length === 0) return null;

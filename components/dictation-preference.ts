@@ -9,9 +9,6 @@ import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-sign
 
 const INITIAL = { language: undefined as DictationLanguage | undefined, saving: false, error: null as string | null };
 
-/** One confirmed preference and one write in flight, shared by every surface.
- * The factory keeps transport tests isolated without a second persistence path.
- */
 export function createDictationLanguageStore(request: typeof fetch, saved: () => void = () => {}) {
 	let snapshot = INITIAL;
 	let reading: Promise<DictationLanguage> | null = null;
@@ -56,7 +53,6 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 	}
 
 	function save(language: DictationLanguage): Promise<boolean> {
-		// A different selection must never inherit the previous write's success.
 		if (writing || snapshot.language === undefined) return Promise.resolve(false);
 		revision++;
 		reading = null;
@@ -105,8 +101,6 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 
 let announcingSave = false;
 const store = createDictationLanguageStore((...args) => fetch(...args), () => {
-	// All our readers already received the confirmed PUT response. Keep the
-	// repo's notification contract without depending on a redundant GET.
 	announcingSave = true;
 	try { notifySettingsSaved("dictation"); } finally { announcingSave = false; }
 });
@@ -119,8 +113,6 @@ function subscribe(listener: () => void) {
 		stopSignals = onSettingsSaved((section) => {
 			if (section === "dictation" && !announcingSave) void store.load(true).catch(() => {});
 		});
-		// A confirmed preference lives for the window, not the page. Navigation
-		// and reopening Settings must not add a new network failure point.
 		void store.getLanguage().catch(() => {});
 	}
 	return () => { off(); if (--readers === 0) { stopSignals?.(); stopSignals = undefined; } };

@@ -1,22 +1,5 @@
 "use client";
 
-/**
- * The one-time "What's new in X" popup (docs/specs/t3-style-updates.md,
- * section 6). The server decides (GET /api/whats-new): it answers the notes
- * of every version since the one last seen on this server, or null. Any
- * dismissal marks the running version seen (POST /api/whats-new/seen), which
- * emits "whats-new-changed", so the popup closes on every other open device
- * too. Mounted once in the root layout, inside the events provider.
- *
- * Held back while the server runs a newer version than this page's code
- * (docs/specs/update-control.md): the old page reloads by itself (or shows
- * the sidebar's "Updated to X. Click to reload." button until it does), and
- * the popup shows on the first page that runs X (after the reload, or the
- * next time the app opens). It is
- * not marked seen while held back, so it is neither lost nor shown twice. It also waits while
- * the sidebar's Update everything capsule shows a run (components/whats-new-hold.ts).
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { closedFromKeyboard } from "@/components/sidebar-keyboard";
@@ -38,7 +21,6 @@ function isWhatsNew(value: unknown): value is WhatsNew {
 		&& Array.isArray((value as WhatsNew).releaseNotes) && typeof (value as WhatsNew).omittedReleaseCount === "number";
 }
 
-/** The pure body, exported for render pins. */
 export function WhatsNewBody({ whatsNew, homepage, onDone, doneRef }: {
 	whatsNew: WhatsNew;
 	homepage: string;
@@ -89,7 +71,7 @@ export default function WhatsNewDialog({ pageVersion = APP_VERSION }: { pageVers
 			void fetch("/api/whats-new", { cache: "no-store" })
 				.then((response) => (response.ok ? response.json() : null))
 				.then((body: unknown) => { if (live) setWhatsNew(isWhatsNew(body) ? body : null); })
-				.catch(() => { /* offline: keep what we have */ });
+				.catch(() => { });
 		};
 		const offEvent = hub?.subscribe("whats-new-changed", refetch);
 		const offResync = hub?.onResync(refetch);
@@ -105,7 +87,7 @@ export default function WhatsNewDialog({ pageVersion = APP_VERSION }: { pageVers
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ version }),
-		}).catch(() => { /* shows again on the next load */ });
+		}).catch(() => { });
 	}, [whatsNew]);
 
 	const held = useWhatsNewHeld();
@@ -117,7 +99,6 @@ export default function WhatsNewDialog({ pageVersion = APP_VERSION }: { pageVers
 	const fallback = useCallback(() => returnToUpdate.current
 		? document.querySelector<HTMLElement>('[data-testid="update-pill"], [data-testid="update-capsule-button"]')
 		: null, []);
-	// The server's running version is whatsNew.version: newer than this page's code means reload first.
 	if (!whatsNew || held || isNewerVersion(whatsNew.version, pageVersion)) return null;
 	return (
 		<HostDialog

@@ -3,7 +3,6 @@
 import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
 
-/** Private presentation only. Callers retain hierarchy, identity and behavior. */
 type RowVariant = "branch" | "compact" | "detail";
 type Layout = { className: string; style?: CSSProperties };
 const classes = (...values: (string | undefined | false)[]) => values.filter(Boolean).join(" ");
@@ -18,14 +17,10 @@ export function treeRowLayout({ depth = 0, variant = "branch", className, style 
 	};
 }
 
-/** Existing native drag rows use the layout helper directly, without wrappers. */
 export function TreeRow({ depth = 0, variant, selectionColumn, selection, disclosure, children, trailing, className, style, ...props }: HTMLAttributes<HTMLDivElement> & {
 	depth?: number; variant?: RowVariant; selectionColumn: boolean;
 	selection?: ReactNode; disclosure?: ReactNode; trailing?: ReactNode;
 }) {
-	// Indent inside the flex content box, not its padding: percentage cells must
-	// resolve against the same width as the header at every depth. The spacer's
-	// following gap completes the indentation, even when no controls are present.
 	const gap = variant === "detail" ? 8 : 4;
 	return <div {...props} {...treeRowLayout({ depth: 0, variant, className, style })}>
 		{depth > 0 && <span aria-hidden="true" className="shrink-0" style={{ width: depth * 36 - gap }} />}
@@ -57,7 +52,6 @@ export function TreeDisclosure({ open, plain = false, className, ...props }: Omi
 	</button>;
 }
 
-/** Also spreads onto native sortable buttons: no replacement header element. */
 export function treeColumnLayout({ widthClassName, grow = false, align, className, style }: {
 	widthClassName?: string; grow?: boolean; align?: "left" | "center" | "right"; className?: string; style?: CSSProperties;
 } = {}): Layout {
@@ -74,9 +68,6 @@ export function TreeHeader({ sticky = false, className, ...props }: HTMLAttribut
 	return <div {...props} className={classes(sticky && "sticky top-0 z-10", "flex shrink-0 items-center gap-1 border-b border-border/60 bg-background/80 px-3 py-1.5 text-[11px] uppercase tracking-widest text-muted-foreground/70 backdrop-blur", className)} />;
 }
 
-/** `through`: the rail runs to the branch's bottom rule instead of stopping at
- * the last row's checkbox — for contents separated by horizontal rules
- * (folders), so the last item's rule still meets the rail. */
 export function TreeGuide({ depth = 0, selectionColumn, variant = "branch", through = false, className, style, ...props }: HTMLAttributes<HTMLDivElement> & {
 	depth?: number; selectionColumn: boolean; variant?: "branch" | "compact"; through?: boolean;
 }) {

@@ -7,51 +7,34 @@ import type { ImportEstimateInput } from "@/lib/notes-import-estimate";
 
 export { extensionLabel, relativePath };
 
-/** The browser's measures for the estimate endpoint (docs/specs/extract-more-types.md, "Folder picks"). */
 export type FolderMeasures = ImportEstimateInput;
 
-/** A folder pick, sorted: what each source will be, what was skipped, and the estimate inputs. */
 export interface FolderPlan {
-	/** The picked folder's name (segment 0 of every relative path). */
 	root: string;
-	/** One source per file: notes, PDFs, documents, images. */
 	files: File[];
-	/** The folder's code, one grouped source (empty when there is none or it is over the caps). */
 	code: File[];
-	/** Set when the folder had code but it is over the caps. */
 	codeSkipped?: string;
-	/** Hidden, .gitignore'd and default-excluded paths. */
 	ignored: number;
-	/** Paths of files over 25 MB. */
 	oversized: string[];
-	/** Code files over 100 KB (usually generated). */
 	codeTooLarge: number;
-	/** Code files with a NUL byte in their first 8 KB (binary, or UTF-16): the server would refuse the group. */
 	codeNotText: number;
-	/** Extensions (or "no extension") of files no kind takes. */
 	unsupported: string[];
-	/** Names the import can't use (e.g. a ':' in the name). */
 	unsafe: number;
 	measures: FolderMeasures;
 }
 
-/** Hidden (dot-prefixed) segments and default-excluded folders below the picked root, or an excluded file name.
- * The root is segment 0 and stays importable even when hidden. */
 function excluded(path: string): boolean {
 	const parts = path.split("/");
 	const below = parts.slice(1);
 	return below.some((part) => part.startsWith(".")) || below.slice(0, -1).some((part) => EXCLUDED_FOLDERS.has(part)) || excludedFileName(parts.at(-1)!);
 }
 
-/** Sort a folder pick into sources. Reads every `.gitignore` first (the hidden rule would drop them), then the
- * text of notes and code files to measure them. */
 export async function planFolder(picked: readonly File[]): Promise<FolderPlan> {
 	const root = relativePath(picked[0]!).split("/")[0]!;
 	const ignoreFiles = new Map<string, IgnoreFile>();
 	for (const file of picked) {
 		const path = relativePath(file);
 		if (file.name !== ".gitignore" || excluded(path.split("/").slice(0, -1).join("/") + "/x")) continue;
-		// git ignores a leading UTF-8 byte order mark.
 		ignoreFiles.set(path.split("/").slice(0, -1).join("/"), parseIgnoreFile((await file.text()).replace(/^\uFEFF/, "")));
 	}
 	const gitignored = createGitignoreFilter(ignoreFiles);
@@ -67,7 +50,6 @@ export async function planFolder(picked: readonly File[]): Promise<FolderPlan> {
 		if (file.size > MAX_IMPORT_BYTES) { plan.oversized.push(path); continue; }
 		if (kind === "code" && file.size > MAX_CODE_FILE_BYTES) { plan.codeTooLarge++; continue; }
 		if (kind === "code") {
-			// The server's binary check, run here so one unreadable file can't fail the whole group (owner, 2026-11-17).
 			if (new Uint8Array(await file.slice(0, 8192).arrayBuffer()).includes(0)) { plan.codeNotText++; continue; }
 			plan.code.push(file);
 			codeBytes += file.size;
@@ -88,7 +70,6 @@ export async function planFolder(picked: readonly File[]): Promise<FolderPlan> {
 	return plan;
 }
 
-/** The error-list lines a confirmed folder adds, as the queue words them for file picks. */
 export function planSummaries(plan: FolderPlan): string[] {
 	return [
 		...plan.oversized.map((path) => `${path}: Too big. Max 25 MB.`),

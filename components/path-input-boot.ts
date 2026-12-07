@@ -1,4 +1,3 @@
-// Capture compositions before the editable fields hydrate.
 export const PATH_INPUT_BOOT_SCRIPT = `(function(){
   document.addEventListener('compositionstart',function(e){
     var root=e.target.closest && e.target.closest('[data-path-input]');

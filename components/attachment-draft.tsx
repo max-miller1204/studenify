@@ -9,20 +9,15 @@ import type { AttachmentReference } from "@/src/core";
 import { dropStoredAttachments, isForgotten, onStoredAttachmentsDropped, readStoredAttachments, storeAttachment, storedLimitInputs, type StoredAttachment } from "@/lib/attachment-drafts";
 import { droppedAttachments, folderFromFiles, type FolderPick, type PickedFolder } from "./attachment-folder";
 
-/** Dispatched by the page drop zone on an uploading composer's chips. */
 export const ATTACHMENT_DROP_EVENT = "lh:attachment-drop";
 
-/** A file or a whole folder. A folder's grant id is its folder id. */
 interface DraftFile {
 	key: string;
 	name: string;
 	file?: File;
 	folder?: PickedFolder;
-	/** A finished upload restored from the session's draft: no bytes here, only what its chip and the limits need. */
 	stored?: StoredAttachment;
-	/** Aborts a restored row's status check (Remove, leaving). */
 	check?: AbortController;
-	/** `deadline` is the upload start deadline on this device's clock. */
 	grant?: { id: string; deadline: number; uploadUrl?: string };
 	uploads: Set<XMLHttpRequest>;
 	work?: Promise<void>;
@@ -49,7 +44,7 @@ export async function attachmentResponseError(response: Response): Promise<strin
 	try {
 		const error = JSON.parse(body)?.error;
 		if (typeof error === "string" && error) return error;
-	} catch { /* The send handler can also return plain text. */ }
+	} catch { }
 	return body || "The attachment operation failed. Try again.";
 }
 
@@ -58,29 +53,21 @@ async function deleteGrant(id: string): Promise<void> {
 	if (!response.ok && response.status !== 404) throw new Error(await attachmentResponseError(response));
 }
 
-/** Wait for running puts to settle before asking the server to release the
- * reservation. A transfer the server still sees as running answers 409 and
- * the server removes it when it settles. A released folder starts no further
- * files. A restored row has no transfer: its release never waits on its
- * status check. */
 function releaseGrant(row: DraftFile): void {
 	void (async () => {
 		if (!row.stored) await row.work;
 		if (row.grant) await deleteGrant(row.grant.id);
-	})().catch(() => { /* The server also expires abandoned grants. */ });
+	})().catch(() => { });
 }
 
-/** Stop a row's transfers and status check and release its reservation. */
 function cancelRow(row: DraftFile): void {
 	for (const upload of row.uploads) upload.abort();
 	row.check?.abort();
 	releaseGrant(row);
 }
 
-/** How long a restore waits for the server before it goes on without it. */
 export const restoreTimeouts = { info: 5000, check: 5000 };
 
-/** A signal that aborts when `signal` does or after `ms`, and a way to stop its timer. */
 function within(signal: AbortSignal, ms: number) {
 	const controller = new AbortController();
 	const abort = () => controller.abort();
@@ -90,7 +77,6 @@ function within(signal: AbortSignal, ms: number) {
 	return { signal: controller.signal, stop: () => { clearTimeout(timer); signal.removeEventListener("abort", abort); } };
 }
 
-/** The number of files in a folder row; undefined for a single file. */
 const folderCount = (row: DraftFile): number | undefined => row.folder?.files.length ?? row.stored?.files?.length;
 
 function putBytes(row: DraftFile, file: File, url: string, progress: (loaded: number) => void): Promise<void> {
@@ -105,7 +91,7 @@ function putBytes(row: DraftFile, file: File, url: string, progress: (loaded: nu
 			if (upload.status === 204) { resolve(); return; }
 			let message = "Upload failed. Try again.";
 			let code: string | undefined;
-			try { const body = JSON.parse(upload.responseText); message = body.error || message; code = body.code; } catch { /* Non-JSON proxy error. */ }
+			try { const body = JSON.parse(upload.responseText); message = body.error || message; code = body.code; } catch { }
 			reject(new RequestError(upload.status, message, code));
 		};
 		upload.onerror = upload.onabort = () => { settle(); reject(new Error("Upload interrupted. Try again.")); };
@@ -117,9 +103,6 @@ class RequestError extends Error {
 	constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 
-/** The server's `expiresAt` on this device's clock. The response's Date
- * header gives the server's time, so a skewed device clock doesn't matter.
- * Date has one-second resolution: allow that second. */
 export function localDeadline(expiresAt: number, serverDate: string | null, now = Date.now()): number {
 	const server = Date.parse(serverDate ?? "");
 	return expiresAt - 1000 + (Number.isFinite(server) ? now - server : 0);
@@ -137,13 +120,10 @@ async function postGrant<T extends { expiresAt: number }>(url: string, body?: un
 	return { ...grant, deadline: localDeadline(grant.expiresAt, response.headers.get("date")) };
 }
 
-/** One composer per session: callers key it by the chat id (app/chat/[id]/page.tsx), so
- * the hook lives for one `chatId`. */
 export function useAttachmentDraft(chatId?: string) {
 	useEffect(() => { listenForDeletions(); }, []);
 	const [info, setInfo] = useState<ServerInfo>();
 	const [infoDone, setInfoDone] = useState(false);
-	/** Server info could not be read (error, 503 or timeout), as opposed to read and lacking a capability. */
 	const [infoFailed, setInfoFailed] = useState(false);
 	const enabled = !!info && hasCapability(info, ATTACHMENT_UPLOADS);
 	const folders = !!info && hasCapability(info, ATTACHMENT_FOLDERS);
@@ -156,8 +136,6 @@ export function useAttachmentDraft(chatId?: string) {
 	const generation = useRef(0);
 	const lastSend = useRef<{ identity: string; id: string }>(null);
 	const changed = () => redraw(n => n + 1);
-	// Until the session's saved uploads are shown or ruled out, a Send waits
-	// (restored()), so it never goes without a file the learner can't see yet.
 	const restoreSettled = useRef(false);
 	const restoreWaiters = useRef<(() => void)[]>([]);
 	const wakeRestoreWaiters = () => { for (const wake of restoreWaiters.current.splice(0)) wake(); };
@@ -175,9 +153,6 @@ export function useAttachmentDraft(chatId?: string) {
 				.catch(() => { if (!unmounted) setInfoFailed(true); })
 				.finally(() => { bound.stop(); if (!unmounted) setInfoDone(true); });
 		}
-		// A reload or close while an upload runs: the page can't release it
-		// afterwards, so ask now. keepalive outlives the page; the server removes
-		// the files once it sees the transfer end.
 		const releaseUnfinished = () => {
 			for (const row of files.current) {
 				if (!row.ready && row.grant) void fetch(PROTOCOL_ROUTES.removeAttachment(row.grant.id), { method: "DELETE", keepalive: true }).catch(() => {});
@@ -188,10 +163,7 @@ export function useAttachmentDraft(chatId?: string) {
 			window.removeEventListener("pagehide", releaseUnfinished);
 			unmounted = true;
 			controller.abort();
-			wakeRestoreWaiters(); // a waiting Send finds the composer gone and does nothing
-			// Leaving with an upload still running cancels it and releases its
-			// reservation: it is never half kept. Finished uploads stay with the
-			// session's draft (lib/attachment-drafts.ts), and Back restores them.
+			wakeRestoreWaiters();
 			const leaving = files.current.filter(row => !row.ready);
 			files.current = files.current.filter(row => row.ready);
 			for (const row of leaving) cancelRow(row);
@@ -200,12 +172,9 @@ export function useAttachmentDraft(chatId?: string) {
 
 	const target = (): AttachmentTarget => chatId ? { chatId } : { draftId: openingDraft.current ??= randomUuid() };
 	const live = (row: DraftFile) => files.current.includes(row);
-	/** Keep a finished upload with the session's draft. */
 	const keep = (row: DraftFile) => {
 		if (!chatId || !row.grant) return;
 		if (isForgotten(chatId)) {
-			// The session was deleted while this uploaded: nothing is kept, and
-			// the server's copy is released.
 			files.current = files.current.filter(file => file !== row);
 			releaseGrant(row);
 			return;
@@ -237,14 +206,11 @@ export function useAttachmentDraft(chatId?: string) {
 		}
 		return true;
 	};
-	// Renew grants for the files that have not arrived, a few uploads at a
-	// time, until all are in. A folder whose reservation is gone starts over.
 	const uploadFolder = async (row: DraftFile, version: number) => {
 		const folder = row.folder!;
 		const total = folder.files.reduce((sum, { file }) => sum + file.size, 0);
 		const byPath = new Map(folder.files.map(({ file, path }) => [path, file]));
 		let retriedMissing = false;
-		// Each round finishes at least one file, so this bounds a misbehaving server.
 		for (let round = 0; round <= folder.files.length + 1; round++) {
 			if (!live(row) || generation.current !== version) return;
 			let grants: (AttachmentFolderGrantResponse & { deadline: number }) | undefined;
@@ -252,7 +218,7 @@ export function useAttachmentDraft(chatId?: string) {
 				try { grants = await postGrant<AttachmentFolderGrantResponse>(PROTOCOL_ROUTES.renewAttachmentFolder(row.grant.id)); }
 				catch (error) {
 					if (!(error instanceof RequestError && error.status === 404 && error.code !== OPENING_DELETED)) throw error;
-					row.grant = undefined; // Expired and collected: reserve the folder again.
+					row.grant = undefined;
 					continue;
 				}
 			} else {
@@ -342,13 +308,11 @@ export function useAttachmentDraft(chatId?: string) {
 		files.current = [...files.current, ...rows];
 		for (const row of rows) start(row);
 	};
-	/** Add the files, or return the limit they exceed. */
 	const addFiles = (selected: File[]): string | undefined => {
 		const error = attachmentLimitError([...limitInputs(files.current), ...selected.map(file => ({ name: file.name, mimeType: file.type, size: file.size }))]);
 		if (!error) add(selected.map(file => ({ key: randomUuid(), name: file.name, file, uploads: new Set(), ready: false, progress: 0 })));
 		return error;
 	};
-	/** Reject the whole folder before any bytes upload; keep the rest of the draft. */
 	const addFolder = (pick: FolderPick): string | undefined => {
 		if ("error" in pick) return pick.error;
 		const manifest = folderManifest(pick);
@@ -359,7 +323,6 @@ export function useAttachmentDraft(chatId?: string) {
 	};
 	const select = (selected: File[]) => { setValidation(addFiles(selected)); };
 	const selectFolder = (selected: File[]) => { if (selected.length) setValidation(addFolder(folderFromFiles(selected))); };
-	// One line per rejected item, so a later accepted folder hides none.
 	const drop = async (entries: readonly FileSystemEntry[], plain: readonly File[]) => {
 		let dropped: Awaited<ReturnType<typeof droppedAttachments>>;
 		try { dropped = await droppedAttachments(entries); }
@@ -375,9 +338,6 @@ export function useAttachmentDraft(chatId?: string) {
 		setValidation(undefined);
 		changed();
 	};
-	/** `selected` is the draft as it was when Send was pressed: the send stops
-	 * (null) if any of it changed before delivery, so what goes is exactly what
-	 * the learner saw. */
 	const prepare = async (identity: string, onUnavailable?: () => void, selected: DraftFile[] = files.current): Promise<AttachmentSend | null> => {
 		await Promise.all(selected.map(row => row.work));
 		if (resettingOpening.current || files.current !== selected || selected.some(row => !row.ready || !row.grant)) {
@@ -396,17 +356,9 @@ export function useAttachmentDraft(chatId?: string) {
 		setValidation(undefined);
 		changed();
 	};
-	// Restore the session's finished uploads when Back returns to it. Each
-	// chip shows at once and Send waits for the server's answer, like for a
-	// running upload: a 404 (expired, removed, sent meanwhile) drops the chip
-	// quietly and a send waiting on it stops, keeping the draft. Any other
-	// failure keeps the chip; the send checks it again.
 	const restorable = enabled && statusChecks;
 	useEffect(() => {
 		if (!chatId || !infoDone) return;
-		// A server that was read and can't check, has nothing to restore from. One
-		// that couldn't be read (down, 503, slow) still gets the saved chips,
-		// unchecked: the claim at send decides, so a Send never silently drops them.
 		if (!restorable && !infoFailed) { settleRestore(); return; }
 		const restored = readStoredAttachments(chatId)
 			.filter(stored => !files.current.some(row => row.grant?.id === stored.id))
@@ -422,7 +374,7 @@ export function useAttachmentDraft(chatId?: string) {
 					if (response.status !== 404 || !live(row)) return;
 					files.current = files.current.filter(file => file !== row);
 					dropStoredAttachments(chatId, [row.grant!.id]);
-				} catch { /* Offline, slow or left: keep the chip. */ }
+				} catch { }
 				finally { bound.stop(); row.work = undefined; row.check = undefined; changed(); }
 			})();
 		}
@@ -430,7 +382,6 @@ export function useAttachmentDraft(chatId?: string) {
 		settleRestore();
 		return () => { for (const row of restored) row.check?.abort(); };
 	}, [chatId, restorable, infoDone, infoFailed]);
-	// A send accepted after the learner left and came back dropped these.
 	useEffect(() => onStoredAttachmentsDropped((id, ids) => {
 		if (id !== chatId || !files.current.some(row => row.grant && ids.includes(row.grant.id))) return;
 		files.current = files.current.filter(row => !row.grant || !ids.includes(row.grant.id));
@@ -439,11 +390,8 @@ export function useAttachmentDraft(chatId?: string) {
 	return {
 		enabled, folders: enabled && folders, files: files.current, validation, getDraftId: () => openingDraft.current ??= randomUuid(),
 		select, selectFolder, drop, remove, retry: start, prepare, accept, resetOpening,
-		/** The draft's attachments right now (`files` is what the last render saw). */
 		current: () => files.current,
-		/** Whether the session's saved uploads are still being loaded. */
 		restoring,
-		/** Resolves once they are shown or ruled out, or the composer is gone. */
 		restored: (): Promise<void> => restoring() ? new Promise<void>(resolve => { restoreWaiters.current.push(resolve); }) : Promise.resolve(),
 	};
 }
@@ -454,14 +402,12 @@ function folderLabel(name: string, count: number): string {
 	return `${name} · ${count} ${count === 1 ? "file" : "files"}`;
 }
 
-/** Always mounted while uploads are enabled: the page drop zone hands
- * dropped files and folders to this element. */
 export function DraftAttachmentChips({ draft, disabled = false }: { draft: AttachmentDraft; disabled?: boolean }) {
 	const root = useRef<HTMLDivElement>(null);
 	const { drop, enabled } = draft;
 	useEffect(() => {
 		const element = root.current;
-		if (!element || disabled) return; // Like the paperclip while a turn runs.
+		if (!element || disabled) return;
 		const receive = (event: Event) => {
 			const { entries, files } = (event as CustomEvent<{ entries: FileSystemEntry[]; files: File[] }>).detail;
 			void drop(entries, files);
