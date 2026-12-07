@@ -2807,7 +2807,7 @@
 			"id": "components/session-deletion.ts:1",
 			"outcome": "test",
 			"ref": "tests/folder-delete-viewing.test.tsx:63; tests/folder-delete-viewing.test.tsx:74",
-			"reason": "Reads during an in-flight delete could 404; :63 asserts reads hold in flight and after deletion, :74 asserts a refused delete lets them run."
+			"reason": "Reads during an in-flight delete could 404; :63 asserts reads hold in flight and after deletion, :74 asserts a refused delete lets them run. Uncovered view reads and delete paths are tracked in #87."
 		},
 		{
 			"id": "components/session-deletion.ts:19",
@@ -3724,7 +3724,7 @@
 		{
 			"id": "electron/chatgpt.cjs:3",
 			"outcome": "lint",
-			"ref": "new: no-restricted-syntax banning require(), import() and import of pi-ai's OAuth/login modules in electron/**/*.cjs (un-ignored, .cjs added to files) and src/server/**/*.ts",
+			"ref": "new: no-restricted-syntax banning require(), import() and import of pi-ai OAuth/login modules in every place pi-ai is imported: electron/**/*.cjs and electron/**/*.js (un-ignored), src/server/**, src/agent/**, src/core/**, app/**, components/**",
 			"reason": "The hazard is a require() or import() in electron/chatgpt.cjs, which ESLint ignores and no-restricted-imports can't see; the rule must lint .cjs and catch both forms."
 		},
 		{
@@ -6550,8 +6550,8 @@
 		{
 			"id": "src/agent/tools/graph.ts:9",
 			"outcome": "test",
-			"ref": "tests/graph-tools.test.ts:112",
-			"reason": "Prober graph tools must expose names only, never statement text; the test asserts output omits statements."
+			"ref": "tests/graph-tools.test.ts:112; tests/graph-tools.test.ts:150; tests/graph-tools.test.ts:163",
+			"reason": "Prober graph tools must expose names only, never statement text; tests cover list_sessions (:112) and list_propositions (:150, :163)."
 		},
 		{
 			"id": "src/agent/tools/heal.ts:1",
@@ -6875,7 +6875,7 @@
 			"id": "src/core/compaction.ts:314",
 			"outcome": "test",
 			"ref": "tests/compaction.test.ts:285",
-			"reason": "A missing kept id must degrade to rendering everything, not throw; test asserts the corrupt-cut fallback."
+			"reason": "A missing kept id must degrade to rendering everything, not throw; test asserts the corrupt-cut fallback. Callers in side-chat.ts:459 and compaction.ts:232 are tracked in #97."
 		},
 		{
 			"id": "src/core/content-reader.ts:1",
@@ -11998,8 +11998,8 @@
 		{
 			"id": "tests/server-keys.test.ts:45",
 			"outcome": "test",
-			"ref": "tests/server-keys.test.ts:89",
-			"reason": "Unknown auth-file vars must survive writes and surface as generic rows; asserted."
+			"ref": "tests/server-keys.test.ts:227",
+			"reason": "Unknown auth-file vars must survive writes and surface as generic rows; the test at :227 writes keys and asserts at :242 the unknown var still shows."
 		},
 		{
 			"id": "tests/server-keys.test.ts:177",
