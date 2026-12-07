@@ -20,12 +20,9 @@ interface PendingAttachment extends AttachmentReference {
 	mimeType: string;
 	size: number;
 	expiresAt: number;
-	/** A folder's file: claimable and removable only through its folder. */
 	folder?: string;
 }
 
-/** Bytes live in ordinary pending uploads, one per file, so receiving,
- * staging limits and expiry stay PR 1's. The folder lives while any of them does. */
 interface PendingFolder {
 	id: string;
 	owner: string;
@@ -40,8 +37,6 @@ export class AttachmentError extends Error {
 
 const active = (globalThis as typeof globalThis & { lhActiveAttachmentUploads?: Map<string, number>; lhCancelledAttachmentUploads?: Set<string> });
 const uploads = active.lhActiveAttachmentUploads ??= new Map();
-/** Uploads their owner asked to remove while bytes were still arriving: their
- *  files go when the transfer settles, however long that takes. */
 const cancelled = active.lhCancelledAttachmentUploads ??= new Set();
 
 const staging = path.join(/* turbopackIgnore: true */ PATHS.attachments, "pending");
@@ -76,7 +71,6 @@ function entryStat(file: string): fs.Stats | undefined {
 	return fs.lstatSync(/* turbopackIgnore: true */ file, { throwIfNoEntry: false });
 }
 
-/** A claimed copy is a file or a folder's directory tree. */
 function removeClaimed(file: string): void {
 	fs.rmSync(/* turbopackIgnore: true */ file, { recursive: true, force: true });
 }
@@ -143,8 +137,6 @@ function pendingIds(files: readonly string[]): Set<string> {
 }
 
 function stagedBytes(): number {
-	// A healthy reservation accounts for its upload. Count bytes on disk
-	// even if the reservation is corrupt, plus a duplicate retry's copy.
 	let total = 0;
 	const ids = pendingIds(entries(staging));
 	for (const id of uploads.keys()) ids.add(id);
@@ -174,7 +166,6 @@ function targetOf(request: AttachmentTarget): AttachmentTarget {
 	return "chatId" in request ? { chatId: request.chatId } : { draftId: request.draftId };
 }
 
-/** Write a pending upload's metadata and return its signed URL. */
 function grantUpload(upload: PendingAttachment): string {
 	const grant = signature(upload).toString("base64url");
 	writeFileAtomicSync(pendingFile(upload.id, ".json"), JSON.stringify(upload), { mode: 0o600 });
@@ -192,8 +183,6 @@ export function reserveAttachment(owner: string, request: AttachmentGrantRequest
 	return { id: upload.id, uploadUrl: grantUpload(upload), expiresAt: upload.expiresAt };
 }
 
-/** Validate the whole manifest and reserve every file's bytes before any
- * upload starts. */
 export function reserveAttachmentFolder(owner: string, request: AttachmentFolderRequest): AttachmentFolderGrantResponse {
 	const pathError = folderPathError(request.name, request.files);
 	if (pathError) throw new AttachmentError(400, pathError);
@@ -208,8 +197,6 @@ export function reserveAttachmentFolder(owner: string, request: AttachmentFolder
 	return grantFolder(folder, true);
 }
 
-/** Fresh grants for a pending folder's files that have not arrived, so a slow
- * or failed upload can resume without sending finished files again. */
 export function renewAttachmentFolder(id: string, owner: string, checkTarget: (target: AttachmentTarget) => void = () => {}): AttachmentFolderGrantResponse {
 	const folder = pendingFolder(id);
 	if (!folder || folder.owner !== owner) throw new AttachmentError(404, "Pending attachment not found.");
@@ -224,8 +211,6 @@ function grantFolder(folder: PendingFolder, created: boolean): AttachmentFolderG
 		const body = stat(pendingFile(file.member, ".body"));
 		return !uploads.has(file.member) && !(body && body.size === file.size && pending(file.member));
 	});
-	// A file whose upload record still exists keeps its reservation. Only
-	// records that expired and were swept need capacity again.
 	const added = needed.filter(file => created || !pending(file.member)).reduce((total, file) => total + file.size, 0);
 	if (added && stagedBytes() + added > MAX_STAGED_ATTACHMENT_BYTES) throw new AttachmentError(413, STAGING_LIMIT);
 	const files = needed.map(file => {
@@ -235,7 +220,6 @@ function grantFolder(folder: PendingFolder, created: boolean): AttachmentFolderG
 		const upload = { id: file.member, owner: folder.owner, target: folder.target, name, mimeType: file.mimeType, size: file.size, expiresAt, folder: folder.id };
 		return { path: file.path, uploadUrl: grantUpload(upload) };
 	});
-	// Members first: an interrupted reservation leaves only expiring uploads.
 	writeFileAtomicSync(folderFile(folder.id), JSON.stringify(folder), { mode: 0o600 });
 	return { id: folder.id, expiresAt, files };
 }
@@ -251,7 +235,7 @@ export async function receiveAttachment(
 	}
 	try { currentOwner(upload.target); } catch (error) {
 		if (error instanceof AttachmentError && error.status === 404) {
-			if (upload.folder) { const folder = pendingFolder(upload.folder); if (folder) { try { discardFolder(folder); } catch { /* Running transfers settle separately. */ } } }
+			if (upload.folder) { const folder = pendingFolder(upload.folder); if (folder) { try { discardFolder(folder); } catch { } } }
 			else removePending(id);
 		}
 		throw error;
@@ -278,7 +262,7 @@ export async function receiveAttachment(
 				cancelled.add(id);
 				if (upload.folder) {
 					const folder = pendingFolder(upload.folder);
-					if (folder) { try { discardFolder(folder); } catch { /* active members clean up on completion */ } }
+					if (folder) { try { discardFolder(folder); } catch { } }
 				}
 			}
 			throw error;
@@ -297,7 +281,6 @@ export async function receiveAttachment(
 }
 
 function removePending(id: string): void {
-	// Remove metadata last so sweep can retry interrupted cleanup.
 	unlink(pendingFile(id, ".part"));
 	unlink(pendingFile(id, ".body"));
 	unlink(pendingFile(id, ".json"));
@@ -306,7 +289,6 @@ function removePending(id: string): void {
 function discardFolder(folder: PendingFolder): void {
 	const running = folder.files.filter(file => uploads.has(file.member));
 	if (running.length) {
-		// Remove the rest now; each running file is removed when its transfer settles.
 		for (const file of running) cancelled.add(file.member);
 		for (const file of folder.files) if (!uploads.has(file.member)) removePending(file.member);
 		unlink(folderFile(folder.id));
@@ -357,8 +339,6 @@ export function discardAttachment(id: string, owner: string): void {
 		cancelled.add(id);
 		throw new AttachmentError(409, "This file is still uploading.");
 	}
-	// A crash can leave a copy and its pending metadata side by side. Keep
-	// the metadata until the copy is either referenced or removed.
 	const copy = claimedFile(id);
 	if (stat(copy)) {
 		const { ids, complete } = liveReferences();
@@ -374,7 +354,6 @@ export function attachmentReferences(messages: readonly LhMessage[]): Attachment
 	return messages.flatMap(message => message.role === "user" ? message.attachments ?? [] : []);
 }
 
-/** A claimed file, or the root directory of a claimed folder. */
 export function claimedAttachmentPath(id: string): string | undefined {
 	if (!isAttachmentId(id)) return;
 	const file = claimedFile(id);
@@ -387,8 +366,6 @@ export function unavailableAttachmentIds(messages: readonly LhMessage[]): string
 	return missing.length ? missing : undefined;
 }
 
-/** A pending file whose bytes have all arrived, for this owner and target.
- *  The id is validated, and the owner and target are checked, before the body is stat'ed. */
 function uploadedPending(id: string, owner: string, target: AttachmentTarget, folder?: string): PendingAttachment | undefined {
 	const upload = pending(id);
 	if (!upload || upload.owner !== owner || !sameTarget(upload.target, target) || upload.folder !== folder || uploads.has(id)) return;
@@ -397,7 +374,6 @@ function uploadedPending(id: string, owner: string, target: AttachmentTarget, fo
 	return upload;
 }
 
-/** A pending folder whose files have all arrived, for this owner and target. */
 function uploadedFolder(folder: PendingFolder, owner: string, target: AttachmentTarget): boolean {
 	return folder.owner === owner && sameTarget(folder.target, target) && folder.files.every(file => {
 		const member = uploadedPending(file.member, owner, target, folder.id);
@@ -405,8 +381,6 @@ function uploadedFolder(folder: PendingFolder, owner: string, target: Attachment
 	});
 }
 
-/** Whether a send could claim this pending file or folder right now: a
- *  restored draft chip asks this before it keeps a stored upload. */
 export function attachmentSendable(id: string, owner: string, target: AttachmentTarget): boolean {
 	if (!isAttachmentId(id)) return false;
 	const folder = pendingFolder(id);
@@ -446,7 +420,7 @@ export function claimAttachments(
 		for (const item of items) {
 			const id = item.folder ? item.folder.id : item.upload.id;
 			const file = claimedFile(id);
-			if (entryStat(file)) continue; // A previous process stopped after copying this immutable upload.
+			if (entryStat(file)) continue;
 			const part = claimedFile(id + ".part");
 			try {
 				removeClaimed(part);
@@ -461,7 +435,7 @@ export function claimAttachments(
 			: { id: item.upload.id, name: item.upload.name }));
 	} catch (error) {
 		for (const file of copied) {
-			try { removeClaimed(file); } catch { /* Pending metadata lets sweep collect an interrupted copy. */ }
+			try { removeClaimed(file); } catch { }
 		}
 		throw error;
 	}
@@ -480,14 +454,11 @@ function copyBytes(source: string, destination: string): void {
 	finally { fs.closeSync(fd); }
 }
 
-/** Only regular files and directories, all inside the folder's own root.
- * The manifest was validated at reservation; check again before writing. */
 function copyFolder(folder: PendingFolder, root: string): void {
 	if (folderPathError(folder.name, folder.files)) throw new AttachmentError(409, "A file is unavailable for this draft or chat. Attach it again to use it.");
 	fs.mkdirSync(/* turbopackIgnore: true */ root, { mode: 0o700 });
 	for (const file of folder.files) {
 		const destination = path.join(/* turbopackIgnore: true */ root, ...file.path.split("/"));
-		// A real ".." segment, not a name such as "..notes.txt".
 		const relative = path.relative(root, destination);
 		if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) throw new Error("Invalid folder attachment path");
 		fs.mkdirSync(/* turbopackIgnore: true */ path.dirname(destination), { recursive: true, mode: 0o700 });
@@ -495,8 +466,6 @@ function copyFolder(folder: PendingFolder, root: string): void {
 	}
 }
 
-/** Schedule before deleting a chat record. A surviving record protects its
- * files if deletion fails or the process exits before the record is removed. */
 export function scheduleAttachmentRemoval(attachments: readonly AttachmentReference[]): void {
 	const ids = attachments.map(({ id }) => id).filter(isAttachmentId);
 	if (!ids.length) return;
@@ -515,8 +484,6 @@ function liveReferences(): { ids: Set<string>; complete: boolean } {
 			const record = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8")) as { messages: LhMessage[] };
 			for (const { id } of attachmentReferences(record.messages)) ids.add(id);
 		} catch {
-			// A damaged record may still own a claimed copy. Defer only
-			// removals that need proof that no live chat references it.
 			complete = false;
 		}
 	}
@@ -535,7 +502,7 @@ export function sweepAttachments(now: number = Date.now()): void {
 		else if (part) continue;
 
 		if (refs.ids.has(id)) {
-			removePending(id); // A chat write committed before a restart.
+			removePending(id);
 			continue;
 		}
 		const body = stat(pendingFile(id, ".body"));
@@ -545,26 +512,25 @@ export function sweepAttachments(now: number = Date.now()): void {
 		const copy = claimedFile(id);
 		if (stat(copy)) {
 			if (!refs.complete) continue;
-			unlink(copy); // Copy left behind by a pre-commit interruption.
+			unlink(copy);
 		}
 		removePending(id);
 	}
 	for (const id of folderIds(entries(staging))) {
 		const folder = pendingFolder(id);
 		if (!folder) {
-			// Corrupt metadata reserves nothing; its files expire on their own.
 			if ((stat(folderFile(id))?.mtimeMs ?? now) + PENDING_MS <= now) unlink(folderFile(id));
 			continue;
 		}
 		if (refs.ids.has(id)) {
-			removeFolder(folder); // A chat write committed before a restart.
+			removeFolder(folder);
 			continue;
 		}
 		if (folder.files.some(file => uploads.has(file.member) || stat(pendingFile(file.member, ".json")) || stat(pendingFile(file.member, ".body")))) continue;
 		if ((stat(folderFile(id))?.mtimeMs ?? now) + GRANT_MS > now) continue;
 		if (entryStat(claimedFile(id))) {
 			if (!refs.complete) continue;
-			removeClaimed(claimedFile(id)); // Copy left behind by a pre-commit interruption.
+			removeClaimed(claimedFile(id));
 		}
 		removeFolder(folder);
 	}

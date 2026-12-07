@@ -31,14 +31,6 @@ type HeaderSource = { headers: Headers; url?: string; method?: string };
 
 export const isApiPath = (pathname: string) => pathname === "/api" || pathname.startsWith("/api/");
 
-/** Whether a request path can reach an API route. Next looks a path up both
- * as written and percent-decoded, and its Proxy matcher tries both
- * (next/dist/server/lib/router-utils/filesystem.js, resolve-routes.js), so
- * `/%61pi/stt/token` and `/api%2Fwhats-new` are API routes too. Each decoding
- * (up to three) is checked after resolving dot segments and backslashes,
- * merging repeated slashes and ignoring case (a decoded `?` or `#` stays part
- * of the path); a path that won't decode, or is still encoded after three,
- * counts as one (fail closed). */
 export function reachesApi(pathname: string): boolean {
 	let path = pathname;
 	for (let round = 0; round < 3; round++) {
@@ -67,11 +59,6 @@ function readCookie(headers: Headers, name: string): string | undefined {
 	return undefined;
 }
 
-/** A page load in the top-level window that another site started (a link or
- * a redirect): GET or HEAD, no Origin, and Fetch Metadata saying so, to a
- * page, never an API route (some API GETs do work: they mint tokens, save
- * records). The cookie's SameSite=Lax sends it cross-site only on these. A
- * layout reads headers with no method or path; it renders only for pages. */
 function topLevelNavigation(headers: Headers, method: string | undefined, pathname: string | null | undefined): boolean {
 	if (pathname === null || (pathname !== undefined && reachesApi(pathname))) return false;
 	if (method !== undefined && !["GET", "HEAD"].includes(method.toUpperCase())) return false;
@@ -80,7 +67,6 @@ function topLevelNavigation(headers: Headers, method: string | undefined, pathna
 	return dest === null || dest === "document";
 }
 
-/** Whether a URL header (Origin, Referer) names this request's own host. */
 function sameHost(value: string, headers: Headers): boolean {
 	const host = headers.get("host");
 	if (!host) return false;
@@ -91,9 +77,6 @@ function sameHost(value: string, headers: Headers): boolean {
 	}
 }
 
-/** Why the cookie rule refused a request: another site's page (a foreign
- *  Origin or Referer, or Fetch Metadata saying so), or no Referer at all
- *  where one is needed. */
 export type CookieRefusalReason = "cross-site" | "needs-referer";
 
 /** The rule for cookie credentials, and for the route that sets the cookie.
@@ -134,7 +117,6 @@ export const cookieOriginAllowed = (headers: Headers, method?: string, pathname?
 
 export type Credential = { token: string; via: "cookie" | "bearer" };
 
-/** The session cookie this request carries, whatever the cookie rule says. */
 export const presentedCookie = (headers: Headers): string | undefined => readCookie(headers, sessionCookieName());
 
 function requestPath(request: HeaderSource): string | null | undefined {
@@ -145,12 +127,9 @@ function requestPath(request: HeaderSource): string | null | undefined {
 export const cookieRuleAllows = (request: HeaderSource): boolean =>
 	cookieOriginAllowed(request.headers, request.method, requestPath(request));
 
-/** The words for a refused cookie, from the same checks that refused it. */
 export const cookieRefusal = (request: HeaderSource): string =>
 	cookieRefusalReason(request.headers, request.method, requestPath(request)) === "needs-referer" ? REFERER_REQUIRED : CROSS_SITE_REFUSED;
 
-/** The cookie first, then `Authorization: Bearer`. A cookie that fails the
- * cookie rule is not used; with no bearer to fall back on it's "refused". */
 export function readCredential(request: HeaderSource): Credential | "refused" | undefined {
 	const cookie = readCookie(request.headers, sessionCookieName());
 	if (cookie && cookieRuleAllows(request)) return { token: cookie, via: "cookie" };
@@ -179,7 +158,6 @@ export function authenticate(request: HeaderSource, dataDir: string = authDataDi
 	return { ok: true, session, via: credential.via, token: credential.token };
 }
 
-/** For handlers that check for themselves (the streamed documents route). */
 export function authRefusal(request: HeaderSource): Response | undefined {
 	const result = authenticate(request);
 	if (result.ok) return undefined;
@@ -191,11 +169,8 @@ function isHttps(request: HeaderSource): boolean {
 	try { return request.url ? new URL(request.url).protocol === "https:" : false; } catch { return false; }
 }
 
-/** The longest cookie life browsers keep (Chrome caps Expires at 400 days).
- * Sessions never expire, so proxy.ts sets the cookie again as it is used. */
 export const COOKIE_LIFETIME_MS = 400 * 24 * 60 * 60_000;
 
-/** HttpOnly, Path=/, SameSite=Lax, Secure over https, Expires 400 days on. */
 export function sessionCookie(request: HeaderSource, token: string, now = Date.now()): string {
 	return [
 		`${sessionCookieName()}=${token}`,

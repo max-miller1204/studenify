@@ -25,16 +25,12 @@ import type { OAuthErrorResponse, SessionStateResponse, TokenExchangeResponse } 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
 	Response.json(body, { status, headers: { ...CREDENTIAL_HEADERS, ...extra } });
 
-/** { expiresAt } for a session that expires (`lh`'s), nothing for the rest. */
 const sessionExpiry = (session: SessionRecord) => (session.expiresAt === NEVER_EXPIRES ? {} : { expiresAt: session.expiresAt });
 
 const BUSY = Symbol("busy");
 const LOCK_RETRY_MS = 12_000;
 const busy = () => json({ error: "The login store is busy. Try again in a moment." }, 503, { "Retry-After": "1" });
 
-/** Store writes from a request never block the event loop on a held lock
- * (that would stall every request, /api/health too): try once, then retry
- * asynchronously for up to 12 s, longer than a crashed writer's stale lock. */
 async function unlocked<T>(write: (options: { wait: false }) => T): Promise<T | typeof BUSY> {
 	const deadline = Date.now() + LOCK_RETRY_MS;
 	for (;;) {
@@ -57,7 +53,6 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 	}
 }
 
-/** GET /api/auth/session (public). */
 export function sessionState(request: Request): Response {
 	const result = authenticate(request);
 	if (!result.ok) return json({ authenticated: false } satisfies SessionStateResponse);
@@ -68,15 +63,6 @@ export const ALREADY_SIGNED_IN = "already_signed_in";
 export const STORE_UNREADABLE = "store_unreadable";
 const storeUnreadable = () => json({ error: "The login store couldn't be read. Try again in a moment.", reason: STORE_UNREADABLE }, 503, { "Retry-After": "1" });
 
-/** POST /api/auth/browser-session (public): body { credential, replace? } ->
- * session cookie. The cookie rule applies before the code is read, so a
- * request from another site's page neither sets the cookie nor spends a
- * code. JSON only, so a plain form can't post one. A browser whose cookie
- * names a live session keeps it: 409 already_signed_in, code unspent,
- * unless the body says replace: true, which /pair sends only after the
- * person chooses "Sign in with this link" (components/pair-screen.tsx). A
- * store that can't be read is never taken for signed out: every path (a
- * cookie, none, replace) answers 503 store_unreadable and spends nothing. */
 export async function browserSession(request: Request): Promise<Response> {
 	if (!cookieRuleAllows(request)) return json({ error: cookieRefusal(request) }, 403);
 	if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return json({ error: "Expected JSON." }, 415);
@@ -89,9 +75,6 @@ export async function browserSession(request: Request): Promise<Response> {
 		if (current.state === "unknown") return storeUnreadable();
 	}
 	let claimed: ReturnType<typeof claimPairingCode> | typeof BUSY;
-	// claimPairingCode reads everything it needs (pairing links, sessions,
-	// the signing key) before it spends the code, so a read that throws has
-	// spent nothing. A write that fails after that is answered the same way.
 	try { claimed = await unlocked((options) => claimPairingCode(authDataDir(), credential, clientInfo(request), options)); }
 	catch { return storeUnreadable(); }
 	if (claimed === BUSY) return busy();
@@ -156,11 +139,9 @@ export async function tokenExchange(request: Request): Promise<Response> {
 		default:
 			return oauthError("invalid_request", `subject_token_type must be ${PAIRING_CODE_TOKEN_TYPE}.`);
 	}
-	// No expires_in: these sessions never expire (RFC 6749 makes it optional).
 	return json({ access_token: issued.token, issued_token_type: ACCESS_TOKEN_TYPE, token_type: "Bearer" } satisfies TokenExchangeResponse);
 }
 
-/** The launcher's Tailscale HTTPS address, read from its config.json. */
 export function tailscaleOrigin(env: Record<string, string | undefined> = process.env): string | undefined {
 	if (env.LH_SELFHOST !== "1" || !env.LH_HOME) return undefined;
 	try {
@@ -174,7 +155,6 @@ export function tailscaleOrigin(env: Record<string, string | undefined> = proces
 	}
 }
 
-/** POST /api/auth/pairing-token: body { label? } -> a one-time code. */
 export async function createPairingToken(request: Request): Promise<Response> {
 	const result = authenticate(request);
 	if (!result.ok) return json({ error: result.error }, result.status);
@@ -185,7 +165,6 @@ export async function createPairingToken(request: Request): Promise<Response> {
 	return json({ id: link.id, credential: link.code, ...(link.label ? { label: link.label } : {}), expiresAt: link.expiresAt, ...(tailscale ? { tailscaleOrigin: tailscale } : {}) });
 }
 
-/** GET /api/auth/clients: the signed-in devices. */
 export function listClients(request: Request): Response {
 	const result = authenticate(request);
 	if (!result.ok) return json({ error: result.error }, result.status);
@@ -205,7 +184,6 @@ export function listClients(request: Request): Response {
 	return json({ clients });
 }
 
-/** POST /api/auth/clients/revoke: body { sessionId }. Not your own session. */
 export async function revokeClient(request: Request): Promise<Response> {
 	const result = authenticate(request);
 	if (!result.ok) return json({ error: result.error }, result.status);
@@ -216,7 +194,6 @@ export async function revokeClient(request: Request): Promise<Response> {
 	return revoked === BUSY ? busy() : json({ revoked });
 }
 
-/** POST /api/auth/clients/revoke-others. */
 export async function revokeOtherClients(request: Request): Promise<Response> {
 	const result = authenticate(request);
 	if (!result.ok) return json({ error: result.error }, result.status);

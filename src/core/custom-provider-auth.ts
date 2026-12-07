@@ -1,4 +1,3 @@
-/** Private custom credential authorization; no credential-derived public value. */
 import { normalizeBaseUrl, type CustomProviderSettings } from "./settings.ts";
 
 export const CUSTOM_AUTH_BINDING = "__learnharness_custom_provider_binding";
@@ -7,7 +6,6 @@ export interface CustomAuthBinding {
 	id: string;
 	baseUrl?: string;
 	authMode: "apiKey" | "keyless" | "disabled";
-	/** A shadowed file key keeps its own destination when an env key moves. */
 	fileKeyBaseUrl?: string;
 }
 export function parseCustomAuthBinding(value: unknown): CustomAuthBinding | undefined {

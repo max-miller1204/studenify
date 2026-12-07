@@ -27,28 +27,12 @@ import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMiss
  * replaced by hard noise exclusions).
  */
 
-/** 50KB — pi's DEFAULT_MAX_BYTES, the output ceiling for every fs tool. */
 export const MAX_OUTPUT_BYTES = 50 * 1024;
-/** pi's grep line-truncation length (GREP_MAX_LINE_LENGTH). */
 export const GREP_MAX_LINE_LENGTH = 500;
-/** Wall-clock budget for tree walks (find/grep over a whole home dir). */
 export const WALK_TIMEOUT_MS = 10_000;
 
-/**
- * Directory names never entered during walks. node_modules/.git mirror pi's
- * fd/rg defaults; Library/.Trash are the home-root noise the user approved
- * (2026-09-19) — caches, app support, and the trash live under them.
- * Explicit paths (ls/read of ~/Library/…) are NOT filtered — only walks.
- */
 const EXCLUDED_DIR_NAMES = new Set(["node_modules", ".git", "Library", ".Trash"]);
 
-/**
- * Home-relative locations the tools never read or walk into: credential
- * stores, keys, other agents' session transcripts and settings, browser
- * profiles. Unlike EXCLUDED_DIR_NAMES these are refused for explicit paths
- * too (resolveSourcePath), not only skipped by walks. Matched
- * case-insensitively, including on case-sensitive filesystems.
- */
 const SENSITIVE_HOME_PATHS = [
 	".claude",
 	".codex",
@@ -83,10 +67,8 @@ const SENSITIVE_HOME_PATHS = [
 	"AppData/Roaming/Mozilla",
 ];
 
-/** Templates are deliberately included: their names do not guarantee safe contents. */
 const ENV_FILE = /^\.env(\..*)?$/i;
 const SUBSCRIPTION_FILES = ["chatgpt-credentials.json", "github-copilot-credentials.json", "xai-credentials.json"];
-// Match the actual writers in store/auth.ts and electron/{chatgpt,subscription-store}.cjs.
 const CREDENTIAL_TEMP = /^(?:\.auth\.json\.tmp-\d+|(?:chatgpt|github-copilot|xai)-credentials\.json\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.tmp)$/i;
 const ATOMIC_TEMP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -103,9 +85,6 @@ function isCredentialTemp(absolute: string, directory: string, authBasename: str
 		(name.toLowerCase().startsWith(prefix.toLowerCase()) && ATOMIC_TEMP_UUID.test(name.slice(prefix.length)));
 }
 
-/** String-only check, also usable with synthetic home/credential locations.
- *  The runtime guard below additionally resolves both sources and protected roots.
- *  Only credentials are app-private denials: learning data remains readable. */
 export function isSensitivePath(absolute: string, home: string = os.homedir(), authFile: string = AUTH_FILE): boolean {
 	const file = comparisonPath(absolute);
 	return ENV_FILE.test(path.basename(file)) ||
@@ -114,19 +93,10 @@ export function isSensitivePath(absolute: string, home: string = os.homedir(), a
 		isCredentialTemp(file, path.dirname(authFile), path.basename(comparisonPath(authFile)));
 }
 
-/** An unrelated inaccessible/broken protected root must not break ordinary
- *  notes. Its named location remains denied; a source's OWN realpath errors
- *  still fail closed in checkedSourcePath, never opening its unchecked alias. */
 function protectedRealPath(absolute: string): string {
 	try { return realOrMissing(absolute); } catch { return absolute; }
 }
 
-/** Expand actual spellings of each protected home location, segment by
- *  segment. On a case-sensitive filesystem .ssh and .SSH can BOTH exist
- *  and lead to different targets; named and canonical denials must agree.
- *  Only list the fixed locations' parent directories, never file contents.
- *  The directory-reader argument lets tests model case-sensitive listings
- *  on any host, without mounting a volume or touching real private paths. */
 export function sensitiveHomeLocations(
 	home: string,
 	readDirectory: (directory: string) => readonly string[] = (directory) => fsSync.readdirSync(/* turbopackIgnore: true */ directory),
@@ -151,9 +121,6 @@ export function sensitiveHomeLocations(
 	});
 }
 
-/** One snapshot per resolution/walk, not per visited entry. Resolve protected
- *  roots too: a sensitive directory or AUTH_FILE can itself be a symlink to
- *  a location outside home. Never read credential contents or app records. */
 function sourcePathCheck(home = os.homedir(), allowClaim = false): (absolute: string) => boolean {
 	const homeRoots = sensitiveHomeLocations(home).map(protectedRealPath);
 	const files = credentialFiles(AUTH_FILE).map(protectedRealPath);
@@ -178,9 +145,6 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
 	return real;
 }
 
-/** Relative/absent → home; leading ~ expands, ~user stays literal. Return
- *  the CHECKED canonical location for IO, not an unchecked symlink alias.
- *  These path checks are not protection against a hostile concurrent OS user. */
 export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy): string {
 	const home = os.homedir();
 	const resolved = !p ? home : p === "~" || p.startsWith("~/") || p.startsWith(`~${path.sep}`)
@@ -189,10 +153,6 @@ export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy)
 	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home)), policy);
 }
 
-/** The caller already verified an opaque reference against the current
- * chat's record. Keep mandatory named/canonical checks, and also reject a
- * symlink out of the private copy store, or out of an uploaded folder's root
- * (`within`) for an entry inside it. A folder and its subfolders are directories. */
 export function resolveClaimedAttachment(file: string, name: string, source: string, within?: string): string {
 	const root = path.join(/* turbopackIgnore: true */ PATHS.attachments, "claimed");
 	const denied = sourcePathCheck(os.homedir(), true);
@@ -206,14 +166,10 @@ export function resolveClaimedAttachment(file: string, name: string, source: str
 		!(entry.isFile() || entry.isDirectory())) {
 		throw new Error("Access denied: invalid claimed attachment location.");
 	}
-	// Validate the live file-access configuration even though this individual
-	// copy is explicitly allowed by the current chat.
 	resolvePolicy();
 	return canonical;
 }
 
-/** Explicit paths retain their HOME meaning. Only an omitted directory in
- * restricted mode selects the union of available roots, never home. */
 export function sourceSearchRoots(p?: string, policy: ResolvedFileAccessPolicy = resolvePolicy()): { roots: string[]; notices: string[]; multiRoot: boolean } {
 	if (p || !policy.restricted) return { roots: [resolveSourcePath(p, policy)], notices: [], multiRoot: false };
 	const notices = policy.unavailable.length ? [`Skipped ${policy.unavailable.length} unavailable allowed folder(s). Check File access settings`] : [];
@@ -228,12 +184,10 @@ export function sourceSearchRoots(p?: string, policy: ResolvedFileAccessPolicy =
 	return { roots, notices, multiRoot: true };
 }
 
-/** pi's formatSize idiom (50KB prints as "50.0KB"). */
 export function formatSize(bytes: number): string {
 	return bytes >= 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${bytes}B`;
 }
 
-/** Cap output to MAX_OUTPUT_BYTES on whole lines, pi's truncateHead idiom. */
 export function capOutput(lines: string[]): { content: string; truncated: boolean } {
 	const out: string[] = [];
 	for (const line of lines) {
@@ -246,9 +200,6 @@ export function capOutput(lines: string[]): { content: string; truncated: boolea
 	return { content: out.join("\n"), truncated: false };
 }
 
-/** Expand top-level brace alternatives: '*.{ts,tsx}' → ['*.ts', '*.tsx'].
- *  Nested braces are out of scope (pi's fd handles them; models rarely
- *  emit them — a non-expanding literal match is the graceful fallback). */
 export function expandBraces(pattern: string): string[] {
 	const open = pattern.indexOf("{");
 	if (open === -1) return [pattern];
@@ -263,8 +214,6 @@ export function expandBraces(pattern: string): string[] {
 	return alts;
 }
 
-/** Glob → anchored RegExp. '*' stays within a segment, '**' crosses '/',
- *  '?' is one char, everything else literal. */
 export function globToRegex(glob: string): RegExp {
 	let re = "";
 	for (let i = 0; i < glob.length; i++) {
@@ -273,7 +222,7 @@ export function globToRegex(glob: string): RegExp {
 			if (glob[i + 1] === "*") {
 				re += "[\\s\\S]*";
 				i++;
-				if (glob[i + 1] === "/") i++; // '**/' also eats the slash
+				if (glob[i + 1] === "/") i++;
 			} else {
 				re += "[^/]*";
 			}
@@ -286,13 +235,6 @@ export function globToRegex(glob: string): RegExp {
 	return new RegExp(`^${re}$`);
 }
 
-/**
- * pi/fd's matching rule: a pattern with no slash matches against the
- * BASENAME at any depth; one with a slash matches the relative path, with
- * an implied leading "**-slash" prefix unless it is itself anchored (see
- * the code below — the literal sequence cannot appear in this comment
- * because it terminates block comments).
- */
 export function matchGlob(relativePath: string, pattern: string): boolean {
 	const posix = relativePath.split(path.sep).join("/");
 	const basename = posix.split("/").pop() ?? posix;
@@ -311,19 +253,10 @@ export function matchGlob(relativePath: string, pattern: string): boolean {
 	return false;
 }
 
-/**
- * Depth-first walk under `root`, never entering EXCLUDED_DIR_NAMES or
- * sensitive locations (isSensitivePath).
- * `visit` receives absolute file paths; returning true STOPS the walk
- * (find's result limit). The deadline bounds a home-dir walk to
- * WALK_TIMEOUT_MS — partial results are the graceful degradation.
- */
 export async function walkFiles(
 	root: string,
 	visit: (filePath: string) => boolean | Promise<boolean>,
 	signal?: AbortSignal,
-	/** `claimed`: the root is an already-resolved uploaded folder of the
-	 * current chat, readable in restricted mode with mandatory denials kept. */
 	options: { policy?: ResolvedFileAccessPolicy; deadline?: number; claimed?: boolean } = {},
 ): Promise<{ timedOut: boolean; aborted: boolean }> {
 	const deadline = options.deadline ?? Date.now() + WALK_TIMEOUT_MS;
@@ -331,25 +264,23 @@ export async function walkFiles(
 	let aborted = false;
 	if (signal?.aborted) return { timedOut: false, aborted: true };
 	const denied = sourcePathCheck(os.homedir(), options.claimed);
-	// A caller may supply an alias of home as its root. Start from the real
-	// root and compare descendants against the same canonical protected roots.
 	const checkedRoot = checkedSourcePath(path.resolve(root), denied);
 	const realRoot = options.claimed ? checkedRoot : guardSourcePath(checkedRoot, options.policy);
 
 	const walkDir = async (dir: string): Promise<boolean> => {
 		if (Date.now() > deadline) {
 			timedOut = true;
-			return true; // stop
+			return true;
 		}
 		if (signal?.aborted) {
 			aborted = true;
-			return true; // stop — abort yields partial results, not a throw
+			return true;
 		}
 		let entries: import("node:fs").Dirent[];
 		try {
 			entries = await fs.readdir(dir, { withFileTypes: true });
 		} catch {
-			return false; // unreadable dir (permissions): skip, keep walking
+			return false;
 		}
 		for (const entry of entries) {
 			if (Date.now() > deadline) {
@@ -368,7 +299,6 @@ export async function walkFiles(
 				if (denied(full)) continue;
 				if (await visit(full)) return true;
 			}
-			// symlinks/other: not followed (pi's fd doesn't follow either)
 		}
 		return false;
 	};
@@ -377,7 +307,6 @@ export async function walkFiles(
 	return { timedOut, aborted };
 }
 
-/** True if the first 8KB chunk contains a NUL byte — pi/rg's binary skip. */
 export async function isBinaryFile(filePath: string): Promise<boolean> {
 	const handle = await fs.open(filePath, "r");
 	try {
@@ -389,7 +318,6 @@ export async function isBinaryFile(filePath: string): Promise<boolean> {
 	}
 }
 
-/** pi's GREP_MAX_LINE_LENGTH line truncation (no mid-word care, hard cap). */
 export function truncateGrepLine(line: string): { text: string; wasTruncated: boolean } {
 	if (line.length <= GREP_MAX_LINE_LENGTH) return { text: line, wasTruncated: false };
 	return { text: `${line.slice(0, GREP_MAX_LINE_LENGTH)}… [truncated]`, wasTruncated: true };

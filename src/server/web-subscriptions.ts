@@ -1,6 +1,3 @@
-/** Persistent Node web/dev owner. Never imported by client code. Desktop keeps
- * its existing main-process owner; a broken desktop IPC channel cannot fall
- * back to these files. One server process must own each configured auth dir. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -36,7 +33,6 @@ async function loadSDK() {
 	return { ...sdk, ...copilot, ...xai };
 }
 
-/** Injectable factories/stores keep all test authentication offline. */
 export function createWebSubscriptionOwner(options: {
 	directory: string;
 	chatgptStore?: Parameters<typeof createChatGPT>[0]["store"];
@@ -81,7 +77,6 @@ export function createWebSubscriptionOwner(options: {
 				actions.set(id, { target, origin, scope, expires: Date.now() + 180000, current });
 				browserAction = `/api/subscriptions/browser?id=${id}`;
 			}
-			// The desktop relay's login also gets its attempt, so its own cancel can't end a newer one.
 			const attemptId = providerId === "chatgpt" && command.op === "login" && command.desktopRedirectPort !== undefined && browserAction ? chatgpt.pendingAttempt() : null;
 			return { value, ...(browserAction ? { browserAction } : {}), ...(attemptId ? { attemptId } : {}) };
 		},
@@ -104,7 +99,6 @@ export function webSubscriptionOwner() {
 	}
 	return state.owner;
 }
-/** Private runtime calls only: no HTTP lease/token operation exists. */
 export async function webSubscriptionRequest<T>(channel: Channel, op: string, fields: Record<string, unknown>): Promise<T> {
 	const owner = webSubscriptionOwner();
 	let value: unknown;

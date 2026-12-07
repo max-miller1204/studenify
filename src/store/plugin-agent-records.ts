@@ -22,14 +22,7 @@ function validate(value: unknown, id: string): PluginAgentRecord {
 	return r;
 }
 
-/** One JSON file per plugin-local session (normally <plugin data>/agents).
- * Atomic replacement and fsync before rename: observers are notified by the
- * service only after this synchronous write returns. No global learner paths,
- * chat store imports, silent read failures, or process-wide singleton state.
- * The host must share one service for this directory; this is not an interprocess
- * lock or a multi-process database. */
 export function createPluginAgentRecordStore(directory: string): PluginAgentRecordStore {
-	// Plugin data directories are runtime inputs, never deployment assets.
 	const root = path.resolve(/* turbopackIgnore: true */ directory);
 	fs.mkdirSync(root, { recursive: true });
 	const filename = (id: string) => { safeId(id); return path.join(/* turbopackIgnore: true */ root, `${id}.json`); };
@@ -56,8 +49,6 @@ export function createPluginAgentRecordStore(directory: string): PluginAgentReco
 		},
 		save(record) {
 			const file = filename(record.id);
-			// Round-trip and validate before touching disk. Circular/non-JSON values
-			// fail the acceptance barrier rather than corrupting an existing record.
 			const body = `${JSON.stringify(record, null, "\t")}\n`;
 			validate(JSON.parse(body), record.id);
 			const temporary = path.join(root, `.${record.id}.${randomUUID()}.tmp`);
