@@ -63,6 +63,13 @@ export function calculateContextTokens(usage: {
 	);
 }
 
+/** Pi 1.4.0's heuristic: text + thinking + toolCall name/args for
+ * assistants, content text plus a fixed image allowance for other roles. NEVER JSON.stringify of the
+ * whole message — record scaffolding (ids, usage, responseId, app-side
+ * details, escaped quotes/backslashes) inflates ~3x (measured on the
+ * 2026-10-05 relational-databases incident: 84k estimated vs ~30k real).
+ * Supplying a model opts into the same-model Responses output-usage floor;
+ * omitting it preserves the original heuristic. */
 export function estimateMessageTokens(message: LhMessage | AgentMessage, model?: Model<Api>): number {
 	const content: unknown = (message as { content?: unknown }).content;
 	let chars = 0;
@@ -101,6 +108,8 @@ export function estimateMessageTokens(message: LhMessage | AgentMessage, model?:
 	return Math.ceil(chars / 4);
 }
 
+// Pi coding-agent 1.4.0 estimateTokens: fixed image allowance, NOT a
+// measurement of encrypted reasoning or actual provider vision tokens.
 const ESTIMATED_IMAGE_CHARS = 4_800;
 function textCharsOfContent(content: unknown): number {
 	if (typeof content === "string") return content.length;
@@ -159,6 +168,9 @@ export function estimateTokens(messages: readonly (LhMessage | AgentMessage)[], 
 	return total;
 }
 
+/** Model-visible entry adapter for the local Pi 1.4.0 cutoff port.
+ * Compaction entries are boundaries, not ordinary cut candidates; UI-only
+ * markers have no context, just like native metadata entries. */
 function cutMessage(message: LhMessage): LhMessage | null {
 	if (message.role !== "custom") return message;
 	if (["compaction", "plan-block", "problem-dismissed"].includes(message.customType)) return null;
