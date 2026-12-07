@@ -268,6 +268,38 @@ describe("plaintext never leaves the store", () => {
 			const denied = await GET();
 			assert.equal(denied.status, 502);
 			assert.ok(!(await denied.text()).includes(deepgram));
+			const logged: unknown[][] = [];
+			const realError = console.error;
+			console.error = (...args: unknown[]) => { logged.push(args); };
+			try {
+				reply = () => new Response(`{"err":"bad key ${deepgram}","detail":"upstream internals"}`, { status: 403 });
+				const echoed = await GET();
+				const echoedText = await echoed.text();
+				assert.equal(echoed.status, 502);
+				assert.ok(!echoedText.includes(deepgram), "an echoed key never reaches the client");
+				assert.ok(!echoedText.includes("upstream internals"), "upstream detail stays out of the client message");
+				assert.match(JSON.parse(echoedText).message, /Member/, "a 403 keeps the role hint");
+				reply = () => new Response(`teapot ${deepgram}`, { status: 500 });
+				const failed = await GET();
+				const failedText = await failed.text();
+				assert.ok(!failedText.includes(deepgram) && !failedText.includes("teapot"));
+				assert.doesNotMatch(JSON.parse(failedText).message, /Member/);
+				const serverLog = logged.map((args) => args.map(String).join(" ")).join("\n");
+				assert.match(serverLog, /upstream internals/, "the detail goes to the server log");
+				assert.ok(!serverLog.includes(deepgram), "the server log never carries the key");
+				const stored = process.env.DEEPGRAM_API_KEY;
+				process.env.DEEPGRAM_API_KEY = `${deepgram}\n`;
+				try {
+					logged.length = 0;
+					reply = () => new Response(`bad key ${deepgram}`, { status: 401 });
+					assert.ok(!(await (await GET()).text()).includes(deepgram));
+					assert.ok(!logged.map((args) => args.map(String).join(" ")).join("\n").includes(deepgram), "a key stored with whitespace is still redacted");
+				} finally {
+					if (stored === undefined) delete process.env.DEEPGRAM_API_KEY; else process.env.DEEPGRAM_API_KEY = stored;
+				}
+			} finally {
+				console.error = realError;
+			}
 			reply = () => { throw new Error(`unreachable with ${deepgram}`); };
 			const down = await GET();
 			assert.equal(down.status, 502);
