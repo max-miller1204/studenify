@@ -28,10 +28,6 @@ export type UpdateNotice = {
 	at: number;
 };
 
-/** Observational snapshot from electron/main.cjs (desktop) or GET /api/updates
- * (self-hosted); never updater permission. `notice` exists only on the
- * self-hosted transport. Both offer a version ("available") and download it
- * on a click (docs/specs/t3-style-updates.md, revision PR 5). */
 export type UpdateState = {
 	status: "idle" | "checking" | "available" | "downloading" | "up-to-date" | "downloaded" | "error" | "disabled";
 	version: string | null;

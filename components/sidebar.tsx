@@ -839,8 +839,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 								Settings
 							</button>
 						</Hint>
-						{/* The update pill (docs/specs/t3-style-updates.md): only
-						    when an update or a rollback notice needs a click. */}
 						<SidebarUpdatePill />
 					</div>
 				</div>
@@ -981,8 +979,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{showRoute ? children : null}</FilePathDropZone>
 				<KeyboardShortcuts />
 				<PluginWidgets />
-				{/* The one-time "What's new in X" popup after an update
-				    (docs/specs/t3-style-updates.md, section 6). */}
 				<WhatsNewDialog />
 				<UpdateLaunchNotice />
 				<Toaster />
