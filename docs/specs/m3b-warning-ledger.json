@@ -6208,8 +6208,8 @@
 		{
 			"id": "src/agent/subagents/pdf-ops.ts:86",
 			"outcome": "test",
-			"ref": "tests/pdf-conversion-cancellation.test.ts:91",
-			"reason": "Destroying pdfjs mid-open causes unhandled rejections and exposing a doc after abort is unsafe; tests assert settle-then-destroy and late-open teardown."
+			"ref": "tests/pdf-conversion-cancellation.test.ts:91; tests/pdf-conversion-cancellation.test.ts:143",
+			"reason": "openPdfBytes awaits loadingTask.promise before destroy and rechecks abort; tests assert no destroy while opening and a late successful open is destroyed unread."
 		},
 		{
 			"id": "src/agent/subagents/pdf-ops.ts:231",
@@ -6256,8 +6256,8 @@
 		{
 			"id": "src/agent/subagents/runner.ts:76",
 			"outcome": "test",
-			"ref": "tests/jobs.test.ts:1350",
-			"reason": "The worker must not wait on delivery and pending obligations must persist; test asserts durable-marker acknowledgment independent of completion."
+			"ref": "tests/job-delivery-recovery.test.ts:93; tests/job-delivery-recovery.test.ts:107; tests/jobs.test.ts:1350",
+			"reason": "finishJob fires deliver without awaiting after saving a pending marker; the recovery test hangs if runJob waits on delivery and asserts the pending obligation."
 		},
 		{
 			"id": "src/agent/subagents/runner.ts:95",
@@ -6388,8 +6388,8 @@
 		{
 			"id": "src/agent/teacher-agent.ts:163",
 			"outcome": "test",
-			"ref": "tests/chat-flow.test.ts:654",
-			"reason": "A failed question call must not end the turn; the test asserts the model is re-prompted and retries in the same turn."
+			"ref": "tests/chat-flow.test.ts:654; tests/plugin-contributions.test.ts:222",
+			"reason": "makeQuestionStopper ends the turn only when every pose resolved cleanly; tests assert a failed quiz retries and a mixed practice batch stops after the clean pose."
 		},
 		{
 			"id": "src/agent/teacher-agent.ts:209",
@@ -6448,14 +6448,14 @@
 		{
 			"id": "src/agent/tools.ts:61",
 			"outcome": "test",
-			"ref": "tests/question-core.test.ts:206",
-			"reason": "Raw persisted string options must still coerce client-side; the test asserts normalizeOptions parses a JSON-encoded options string."
+			"ref": "tests/malformed-question-recovery.test.ts:103; tests/question-tools.test.ts:343; tests/question-core.test.ts:206",
+			"reason": "prepareQuestionArguments heals string options before pi validation; a real turn with stringified options must pose, every question tool must carry the hook, and normalizeOptions recoerces."
 		},
 		{
 			"id": "src/agent/tools.ts:197",
 			"outcome": "test",
-			"ref": "tests/question-tools.test.ts:200",
-			"reason": "Renaming the prober quiz back to quiz would reintroduce phase confusion; the registry test pins the key as probe."
+			"ref": "tests/e2e/teaching-session.e2e.ts:33; tests/e2e/teaching-session.e2e.ts:46",
+			"reason": "probeQuizTool's name is the hazard; the registry test keys a literal 'probe', but the e2e fake model only answers when a tool named probe exists."
 		},
 		{
 			"id": "src/agent/tools.ts:282",
@@ -6472,14 +6472,14 @@
 		{
 			"id": "src/agent/tools.ts:413",
 			"outcome": "test",
-			"ref": "tests/question-tools.test.ts:288; tests/question-tools.test.ts:292",
-			"reason": "quiz:false must not drop the quizzing tool and explain:true swaps in recall; assertions check both registries."
+			"ref": "tests/question-tools.test.ts:292; tests/question-tools.test.ts:320",
+			"reason": "quizMechanics arms free-recall only on explain===true; prober and teacher registry assertions check explain:true swaps the quizzing tool (the prober quiz:false check is vacuous)."
 		},
 		{
 			"id": "src/agent/tools.ts:423",
-			"outcome": "test",
-			"ref": "tests/question-tools.test.ts:288",
-			"reason": "Mechanics keys reaching filterEnabledTools would drop quizzing; the assertion checks quiz:false still leaves the probe tool in the registry."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/94",
+			"reason": "withoutMechanics matters only for the teacher's quiz key; the cited prober quiz:false check passes regardless (key is probe), and no test passes quiz:false to createTeacherTools."
 		},
 		{
 			"id": "src/agent/tools/file-access.ts:4",
@@ -6490,8 +6490,8 @@
 		{
 			"id": "src/agent/tools/file-access.ts:35",
 			"outcome": "lint",
-			"ref": "new: forbid passing comparisonPath(...) results to fs.* open/read calls (no-restricted-syntax)",
-			"reason": "Opening a file via the normalized comparison spelling could bypass Windows namespace semantics; nothing prevents misuse."
+			"ref": "new: no-restricted-syntax over src/**/*.{ts,tsx} and electron/**/*.ts (today's callers: src/agent/tools/file-access.ts, fs-shared.ts) banning comparisonPath(...) anywhere inside the arguments of fs.*, fs.promises.*, fsp.* or createReadStream calls",
+			"reason": "comparisonPath's spelling must only be compared; callers live in file-access.ts and fs-shared.ts, so the rule must cover every src file that could import it."
 		},
 		{
 			"id": "src/agent/tools/file-access.ts:59",
@@ -6538,8 +6538,8 @@
 		{
 			"id": "src/agent/tools/fs-shared.ts:215",
 			"outcome": "test",
-			"ref": "tests/file-access.test.ts:95; tests/file-access.test.ts:178",
-			"reason": "Explicit paths must stay home-relative in restricted mode and an omitted path never falls back to home; tests assert both."
+			"ref": "tests/file-access.test.ts:137; tests/file-access.test.ts:144; tests/file-access.test.ts:178",
+			"reason": "sourceSearchRoots keeps explicit paths home-relative and unions roots only when omitted; find with path StudyA, default multi-root search, and the no-usable-roots refusal exercise it."
 		},
 		{
 			"id": "src/agent/tools/fs-shared.ts:314",
@@ -6556,14 +6556,14 @@
 		{
 			"id": "src/agent/tools/heal.ts:1",
 			"outcome": "test",
-			"ref": "tests/tool-heal.test.ts:92",
-			"reason": "A registry missing the standard heal re-opens the retry death loop; the wiring test asserts the bare quiz carries and applies it."
+			"ref": "tests/tool-heal.test.ts:92; tests/agent-image-paths.test.ts:197; tests/agent-image-paths.test.ts:227",
+			"reason": "healToolRecord must wrap every registry; tests drive the bare question registry and the real prober/practice registries, asserting string-encoded arguments heal before validation."
 		},
 		{
 			"id": "src/agent/tools/jobs.ts:10",
 			"outcome": "lint",
-			"ref": "eslint.config.mjs import/no-restricted-paths zone target ./src/agent from ./src/server, ./src/store",
-			"reason": "Job tools importing the server spawn seam directly would violate layering; the existing agent zone forbids it."
+			"ref": "new: import/no-restricted-paths zone target ./src/agent from ./src/agent/subagents/runner.ts (only src/server/chat-handler.ts imports the runner), alongside the existing ./src/agent from ./src/server, ./src/store zone",
+			"reason": "jobs.ts must fire the injected spawn; the existing zone misses an in-layer import of src/agent/subagents/runner.ts, so the widened zone bans it across src/agent."
 		},
 		{
 			"id": "src/agent/tools/jobs.ts:152",
@@ -6633,9 +6633,9 @@
 		},
 		{
 			"id": "src/agent/tools/practice.ts:93",
-			"outcome": "test",
-			"ref": "tests/practice-agents.test.ts:180; tests/practice-agents.test.ts:149",
-			"reason": "Targets must be canonical ids or absent; tests assert names normalize to ids and an explicit [] heals away to absent."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/96",
+			"reason": "Name-to-id normalization is pinned (practice-agents:149), but the [] heal-away in problemTool's prepareArguments is unguarded: the untagged test's assertion also accepts target []."
 		},
 		{
 			"id": "src/agent/tools/probe.ts:13",
@@ -6939,9 +6939,9 @@
 		},
 		{
 			"id": "src/core/contracts/chat.ts:67",
-			"outcome": "test",
-			"ref": "tests/model-catalog.test.ts:272",
-			"reason": "Unsupported thinking level reaching the model; the settings route clamps on write and clampChatLevel is asserted against the model's levels."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/98",
+			"reason": "The clamp lives in the chat-settings routes (chats/[id]/settings and settings/chat call clampChatLevel); tests call clampChatLevel alone, and no test PUTs a chat thinkingLevel."
 		},
 		{
 			"id": "src/core/contracts/chat.ts:110",
@@ -6970,14 +6970,14 @@
 		{
 			"id": "src/core/contracts/chat.ts:244",
 			"outcome": "lint",
-			"ref": "new: forbid model-facing marker string literals in the toLlmMessages flattening seam (src/core/native-messages.ts); require contract imports",
-			"reason": "Duplicating marker text in the flattening seam would let model-facing wording drift from the single source."
+			"ref": "new: no-restricted-syntax over src/**/*.ts except src/core/contracts/** (covers toLlmMessages in src/core/native-messages.ts plus side-chat.ts, compaction.ts, input-events.ts and src/agent/tool-execute.ts) banning Literal/TemplateElement text matching a contract marker text (Problem concluded, [NEXT PROBLEM], Your thinking); require contract imports",
+			"reason": "Marker text can drift wherever markers are flattened or synthesized, not only in native-messages.ts; side-chat.ts, compaction.ts, input-events.ts and tool-execute.ts need the same ban."
 		},
 		{
 			"id": "src/core/contracts/chat.ts:256",
 			"outcome": "test",
-			"ref": "tests/practice-flow.test.ts:225",
-			"reason": "Executed and dismissal-synthesized conclude acks must match; the assertion checks the synthesized pair carries CONCLUDE_ACK_TEXT."
+			"ref": "tests/practice-flow.test.ts:225; tests/practice-agents.test.ts:309; tests/practice-record.test.ts:278",
+			"reason": "CONCLUDE_ACK_TEXT must be what both concludeResult and the input-events dismissal pair emit; tests assert the executed ack and the synthesized pair equal it."
 		},
 		{
 			"id": "src/core/contracts/chat.ts:273",
