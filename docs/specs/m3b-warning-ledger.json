@@ -82,13 +82,13 @@
 		{
 			"id": "app/api/graph/nodes/[id]/route.ts:3",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1060",
+			"ref": "tests/graph.test.ts:1078",
 			"reason": "Deleting a node mid-extraction could be re-referenced; the test registers a running extraction and asserts deleteGraphNode returns 409."
 		},
 		{
 			"id": "app/api/graph/render-settings/route.ts:1",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:46",
+			"ref": "tests/render-settings.test.ts:49",
 			"reason": "Garbage bodies must clamp to defaults rather than throw; the test feeds garbage to sanitizeRenderSettings and expects full defaults."
 		},
 		{
@@ -2956,7 +2956,7 @@
 		{
 			"id": "components/settings/agent-section.tsx:273",
 			"outcome": "test",
-			"ref": "tests/settings-pure.test.ts:431",
+			"ref": "tests/settings-pure.test.ts:441",
 			"reason": "A duplicated shared-fragment allowlist would drift; the test uses synthetic membership to prove labels derive from actual membership."
 		},
 		{
@@ -5170,43 +5170,43 @@
 		{
 			"id": "scripts/verify-release.ts:1",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:144; tests/verify-release.test.ts:186; tests/verify-release.test.ts:305",
+			"ref": "tests/verify-release.test.ts:146; tests/verify-release.test.ts:188; tests/verify-release.test.ts:307",
 			"reason": "Fail-closed gate: tests assert ambiguous draft selection, asset inventory deviations, and every bad-feed mutation each fail verification."
 		},
 		{
 			"id": "scripts/verify-release.ts:101",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:198",
+			"ref": "tests/verify-release.test.ts:200",
 			"reason": "The draft must hold exactly the expected assets; test asserts missing and unexpected assets are reported."
 		},
 		{
 			"id": "scripts/verify-release.ts:262",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:179",
+			"ref": "tests/verify-release.test.ts:181",
 			"reason": "Packaging-config drift must fail the gate rather than leave stale expectations; drift tests assert failure."
 		},
 		{
 			"id": "scripts/verify-release.ts:348",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:305",
+			"ref": "tests/verify-release.test.ts:307",
 			"reason": "Feeds must reference exactly the expected files; the mutation loop asserts missing deb and extra latest.yml entries fail verification."
 		},
 		{
 			"id": "scripts/verify-release.ts:350",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:305",
+			"ref": "tests/verify-release.test.ts:307",
 			"reason": "Mac feed files[0] must be the updater ZIP; the mutation loop asserts a DMG-first feed fails with files[0] must be."
 		},
 		{
 			"id": "scripts/verify-release.ts:362",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:211",
+			"ref": "tests/verify-release.test.ts:213",
 			"reason": "Non-bare updater references could steer the updater; test asserts traversal, schemes, queries and fragments are all rejected."
 		},
 		{
 			"id": "scripts/verify-release.ts:503",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:381",
+			"ref": "tests/verify-release.test.ts:383",
 			"reason": "Verifying from the wrong revision would check the wrong version; test asserts verify fails when tag disagrees with package.json."
 		},
 		{
@@ -5218,7 +5218,7 @@
 		{
 			"id": "selfhost/lh.ts:610",
 			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:449",
+			"ref": "selfhost/tests/supervisor.test.ts:476",
 			"reason": "Rollback onto unverified code must be refused without --allow-unverified; test asserts the refusal."
 		},
 		{
@@ -5260,7 +5260,7 @@
 		{
 			"id": "selfhost/src/auth-store.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:139",
+			"ref": "selfhost/tests/auth-store.test.ts:188",
 			"reason": "Paired/desktop sessions must not expire while cli ones do; test asserts NEVER_EXPIRES and the cli 5-minute expiry."
 		},
 		{
@@ -5272,19 +5272,19 @@
 		{
 			"id": "selfhost/src/auth-store.ts:137",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:161",
+			"ref": "selfhost/tests/auth-store.test.ts:229",
 			"reason": "30-day sessions from older builds must read as never-expiring and be persisted so; test asserts both."
 		},
 		{
 			"id": "selfhost/src/auth-store.ts:283",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:139",
+			"ref": "selfhost/tests/auth-store.test.ts:188",
 			"reason": "Sessions without ttlMs must never expire; test asserts a desktop session gets NEVER_EXPIRES and verifies after 400 days."
 		},
 		{
 			"id": "selfhost/src/auth-store.ts:307",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:225",
+			"ref": "selfhost/tests/auth-store.test.ts:304",
 			"reason": "A damaged sessions file must not consume a pairing code; test asserts the code still works after repair."
 		},
 		{
@@ -5296,13 +5296,13 @@
 		{
 			"id": "selfhost/src/auth-store.ts:414",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:214",
+			"ref": "selfhost/tests/auth-store.test.ts:293",
 			"reason": "Last-seen on the request path must never wait for the lock; test asserts immediate return with a held lock."
 		},
 		{
 			"id": "selfhost/src/backup.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:240; selfhost/tests/auth-store.test.ts:230",
+			"ref": "selfhost/tests/modules.test.ts:249; selfhost/tests/auth-store.test.ts:309",
 			"reason": "Hard-linked snapshots would change with appended data (append-after-snapshot assertion); the auth test asserts data/auth is excluded and restore keeps live logins."
 		},
 		{
@@ -5314,13 +5314,13 @@
 		{
 			"id": "selfhost/src/backup.ts:96",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:230",
+			"ref": "selfhost/tests/auth-store.test.ts:309",
 			"reason": "Restore must keep the live login store; test asserts snapshots skip data/auth and restore keeps current sessions."
 		},
 		{
 			"id": "selfhost/src/config.ts:117",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:304",
+			"ref": "selfhost/tests/modules.test.ts:401",
 			"reason": "Desktop-shell secrets must not reach a self-hosted server; test asserts LH_DESKTOP_API_SECRET is stripped."
 		},
 		{
@@ -5368,7 +5368,7 @@
 		{
 			"id": "selfhost/src/paths.ts:40",
 			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:403",
+			"ref": "selfhost/tests/supervisor.test.ts:430",
 			"reason": "Switch-target checks and folder replacement must not interleave; test asserts both happen under the versions lock."
 		},
 		{
@@ -5386,13 +5386,13 @@
 		{
 			"id": "selfhost/src/protocol.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:414",
+			"ref": "selfhost/tests/modules.test.ts:511",
 			"reason": "The launcher-server handshake is frozen; test asserts exactly the protocol-1 message shapes are accepted."
 		},
 		{
 			"id": "selfhost/src/protocol.ts:28",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:288",
+			"ref": "selfhost/tests/modules.test.ts:385",
 			"reason": "service.env must not override managed env names; test asserts they are ignored."
 		},
 		{
@@ -5404,7 +5404,7 @@
 		{
 			"id": "selfhost/src/release.ts:141",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:65",
+			"ref": "selfhost/tests/modules.test.ts:74",
 			"reason": "Malformed release notes must be dropped, not break updates; test asserts dropping malformed entries."
 		},
 		{
@@ -5446,7 +5446,7 @@
 		{
 			"id": "selfhost/src/release.ts:625",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:179",
+			"ref": "selfhost/tests/modules.test.ts:188",
 			"reason": "Bad versions must never be staged; test asserts stageVersion rejects a marked-bad version."
 		},
 		{
@@ -5470,19 +5470,19 @@
 		{
 			"id": "selfhost/src/service.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:202; selfhost/tests/modules.test.ts:373",
+			"ref": "selfhost/tests/supervisor.test.ts:202; selfhost/tests/modules.test.ts:470",
 			"reason": "Unit must not be repointed while an update is pending, and the macOS plist must name the shim, never a version folder; both asserted."
 		},
 		{
 			"id": "selfhost/src/supervisor.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:195; selfhost/tests/supervisor.test.ts:442; selfhost/tests/supervisor.test.ts:308",
+			"ref": "selfhost/tests/supervisor.test.ts:195; selfhost/tests/supervisor.test.ts:469; selfhost/tests/supervisor.test.ts:335",
 			"reason": "Tests assert check-then-trial-then-commit with repoint only after commit, refusal of unverified targets, and crash restarts with backoff never rolling back."
 		},
 		{
 			"id": "selfhost/src/supervisor.ts:71",
 			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:442",
+			"ref": "selfhost/tests/supervisor.test.ts:469",
 			"reason": "The launcher must not switch to preview/unverified versions; test asserts refusal without --allow-unverified."
 		},
 		{
@@ -5506,19 +5506,19 @@
 		{
 			"id": "selfhost/src/versions.ts:1",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:184",
+			"ref": "selfhost/tests/modules.test.ts:193",
 			"reason": "Pruning must never remove versions in use; test asserts protected versions survive."
 		},
 		{
 			"id": "selfhost/src/versions.ts:9",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:197",
+			"ref": "selfhost/tests/modules.test.ts:206",
 			"reason": "Pruning must spare protected versions and only clear leftovers of exited processes; tests assert both."
 		},
 		{
 			"id": "selfhost/tests/auth-store.test.ts:153",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:161",
+			"ref": "selfhost/tests/auth-store.test.ts:229",
 			"reason": "Test comment describing its fixture for the assertion that 30-day sessions still verify after day 30."
 		},
 		{
@@ -5536,7 +5536,7 @@
 		{
 			"id": "selfhost/tests/modules.test.ts:412",
 			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:416",
+			"ref": "selfhost/tests/modules.test.ts:513",
 			"reason": "Test comment describing its assertion that exactly the frozen protocol-1 message shapes parse."
 		},
 		{
@@ -6844,13 +6844,13 @@
 		{
 			"id": "src/core/compaction.ts:82",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:124",
+			"ref": "tests/compaction.test.ts:125",
 			"reason": "Estimating via JSON.stringify inflates tokens ~3x; test asserts scaffolding is never counted."
 		},
 		{
 			"id": "src/core/compaction.ts:180",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:79",
+			"ref": "tests/compaction.test.ts:80",
 			"reason": "Re-estimating provider-counted history fires compaction early; test asserts anchor on last usage and chars/4 only for the tail."
 		},
 		{
@@ -6874,7 +6874,7 @@
 		{
 			"id": "src/core/compaction.ts:314",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:284",
+			"ref": "tests/compaction.test.ts:285",
 			"reason": "A missing kept id must degrade to rendering everything, not throw; test asserts the corrupt-cut fallback."
 		},
 		{
@@ -7606,13 +7606,13 @@
 		{
 			"id": "src/core/native-messages.ts:655",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:306; tests/compaction.test.ts:260; tests/compaction.test.ts:284",
+			"ref": "tests/compaction.test.ts:307; tests/compaction.test.ts:261; tests/compaction.test.ts:285",
 			"reason": "Newest cut wins, older tail summaries are skipped, missing ids render everything; the three tests assert each."
 		},
 		{
 			"id": "src/core/native-messages.ts:677",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:441",
+			"ref": "tests/compaction.test.ts:442",
 			"reason": "The leading system chrome must survive ahead of the compaction head; the test asserts system first, then summary, then kept tail."
 		},
 		{
@@ -8164,19 +8164,19 @@
 		{
 			"id": "src/core/render-settings.ts:1",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:46; tests/render-settings.test.ts:83; tests/render-settings.test.ts:151",
+			"ref": "tests/render-settings.test.ts:49; tests/render-settings.test.ts:86; tests/render-settings.test.ts:154",
 			"reason": "Input must be sanitized, snapped to ladders, and sizes kept in world units; tests assert garbage defaults, ladder snapping, and the legacy-unit reset."
 		},
 		{
 			"id": "src/core/render-settings.ts:74",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:46",
+			"ref": "tests/render-settings.test.ts:49",
 			"reason": "Sanitizer turns arbitrary garbage into full defaults without throwing."
 		},
 		{
 			"id": "src/core/render-settings.ts:115",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:200",
+			"ref": "tests/render-settings.test.ts:203",
 			"reason": "Physics values clamp to the sweep-validated range (linkStrength capped at 4)."
 		},
 		{
@@ -8194,7 +8194,7 @@
 		{
 			"id": "src/core/render-settings.ts:275",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:83",
+			"ref": "tests/render-settings.test.ts:86",
 			"reason": "Any finite value snaps to the nearest ladder stop, so float artifacts cannot be stored."
 		},
 		{
@@ -8242,7 +8242,7 @@
 		{
 			"id": "src/core/settings.ts:1",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:105; tests/settings.test.ts:113; tests/file-access-settings.test.ts:65",
+			"ref": "tests/settings.test.ts:106; tests/settings.test.ts:114; tests/file-access-settings.test.ts:65",
 			"reason": "Unknown keys survive, bad fields drop without throwing, malformed file policy fails closed; the three tests assert each."
 		},
 		{
@@ -8266,7 +8266,7 @@
 		{
 			"id": "src/core/settings.ts:148",
 			"outcome": "test",
-			"ref": "tests/remote-attachments.test.ts:132",
+			"ref": "tests/remote-attachments.test.ts:133",
 			"reason": "A pinned model with a missing provider key is refused up front with 422 provider_key_missing."
 		},
 		{
@@ -8362,7 +8362,7 @@
 		{
 			"id": "src/core/settings.ts:937",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:105; tests/settings.test.ts:99",
+			"ref": "tests/settings.test.ts:106; tests/settings.test.ts:100",
 			"reason": "Unknown keys must survive and the sanitizer never throws; tests assert verbatim unknown keys and null for non-objects."
 		},
 		{
@@ -8536,7 +8536,7 @@
 		{
 			"id": "src/core/view.ts:213",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:386",
+			"ref": "tests/compaction.test.ts:387",
 			"reason": "Asserts the cut divider is emitted immediately before the first kept message."
 		},
 		{
@@ -8770,7 +8770,7 @@
 		{
 			"id": "src/server/chats.ts:52",
 			"outcome": "test",
-			"ref": "tests/job-delivery-recovery.test.ts:309; tests/graph.test.ts:904",
+			"ref": "tests/job-delivery-recovery.test.ts:309; tests/graph.test.ts:922",
 			"reason": "Deletion must refuse during live work and run its gates and sync block in order; tests assert 409 codes and the orchestration."
 		},
 		{
@@ -8812,7 +8812,7 @@
 		{
 			"id": "src/server/compaction.ts:163",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:79; tests/compaction.test.ts:104",
+			"ref": "tests/compaction.test.ts:80; tests/compaction.test.ts:105",
 			"reason": "Estimates anchor on the last usage plus tail and refuse pre-cut anchors; tests assert tail-only estimation and marker invalidation."
 		},
 		{
@@ -8896,7 +8896,7 @@
 		{
 			"id": "src/server/data-lock.ts:1",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:1093",
+			"ref": "tests/self-update.test.ts:1104",
 			"reason": "A second server on the same data folder must fail to take the lock."
 		},
 		{
@@ -9448,13 +9448,13 @@
 		{
 			"id": "src/server/self-update.ts:103",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:964",
+			"ref": "tests/self-update.test.ts:975",
 			"reason": "A week-old signed feed must warn but never refuse; the test asserts status stays available with the warning."
 		},
 		{
 			"id": "src/server/self-update.ts:181",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:510",
+			"ref": "tests/self-update.test.ts:521",
 			"reason": "errorContext must clear outside 'available' or a dead Download shows; three 'no dead Download' tests pin it."
 		},
 		{
@@ -9466,19 +9466,19 @@
 		{
 			"id": "src/server/self-update.ts:234",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:380",
+			"ref": "tests/self-update.test.ts:391",
 			"reason": "A staged version above the feed must be withdrawn as fallback unless renamed; the test pins exactly this."
 		},
 		{
 			"id": "src/server/self-update.ts:242",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:445",
+			"ref": "tests/self-update.test.ts:456",
 			"reason": "A pulled release clears offers and must never cause Install fallback; tests at 260 and 445 pin both halves."
 		},
 		{
 			"id": "src/server/self-update.ts:259",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:418",
+			"ref": "tests/self-update.test.ts:429",
 			"reason": "A feed below a ready version must offer the feed's version and never fall back to the withdrawn one."
 		},
 		{
@@ -9490,31 +9490,31 @@
 		{
 			"id": "src/server/self-update.ts:353",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:705",
+			"ref": "tests/self-update.test.ts:716",
 			"reason": "A plain Install's refusal must not be recorded as the pinned attempt's error; test 705 pins it."
 		},
 		{
 			"id": "src/server/self-update.ts:389",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:445",
+			"ref": "tests/self-update.test.ts:456",
 			"reason": "Install must not fall back when its own check finds nothing newer or fails; test 445 pins it."
 		},
 		{
 			"id": "src/server/self-update.ts:404",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:919",
+			"ref": "tests/self-update.test.ts:930",
 			"reason": "Install must not advance on a kept offer after its own check fails or is refused; test 919 pins it."
 		},
 		{
 			"id": "src/server/self-update.ts:425",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:617",
+			"ref": "tests/self-update.test.ts:628",
 			"reason": "install-version must stage exactly the pinned target, never the newest; test 617 pins it."
 		},
 		{
 			"id": "src/server/self-update.ts:478",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:754",
+			"ref": "tests/self-update.test.ts:765",
 			"reason": "An unreachable launcher must clear pinnedRequest so a later refusal isn't attributed; test 754 pins it."
 		},
 		{
@@ -9658,7 +9658,7 @@
 		{
 			"id": "src/server/update-records.ts:84",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:149",
+			"ref": "tests/self-update.test.ts:160",
 			"reason": "Offered notes must fall back to the feed pointer's date when unreadable; test 149 pins it."
 		},
 		{
@@ -10318,19 +10318,19 @@
 		{
 			"id": "tests/compaction.test.ts:25",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:160; tests/compaction.test.ts:178; tests/compaction.test.ts:251",
+			"ref": "tests/compaction.test.ts:161; tests/compaction.test.ts:179; tests/compaction.test.ts:252",
 			"reason": "Cut must keep call/result together, keep pending questions, render the marker once; 160, 178 and 251 assert each (206/284 pin the rest)."
 		},
 		{
 			"id": "tests/compaction.test.ts:165",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:172",
+			"ref": "tests/compaction.test.ts:173",
 			"reason": "Describes the case where the cut assertion checks call and result drop together."
 		},
 		{
 			"id": "tests/compaction.test.ts:410",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:441",
+			"ref": "tests/compaction.test.ts:442",
 			"reason": "The leading system message must survive the cut; test 441 asserts chrome first and never dropped."
 		},
 		{
@@ -10942,31 +10942,31 @@
 		{
 			"id": "tests/graph.test.ts:769",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:831",
+			"ref": "tests/graph.test.ts:849",
 			"reason": "Describes the two-session deletion scenario whose outcomes test 831 asserts."
 		},
 		{
 			"id": "tests/graph.test.ts:874",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:879",
+			"ref": "tests/graph.test.ts:897",
 			"reason": "Foreign-provenance data must survive deletions; the idempotent rerun asserts nothing more is removed."
 		},
 		{
 			"id": "tests/graph.test.ts:983",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1006",
+			"ref": "tests/graph.test.ts:1024",
 			"reason": "Node deletion must not touch foreign chains; the assertion checks the foreign chain remains."
 		},
 		{
 			"id": "tests/graph.test.ts:1045",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1060",
+			"ref": "tests/graph.test.ts:1078",
 			"reason": "Node deletion must 409 while any extraction runs; the assertion checks the 409."
 		},
 		{
 			"id": "tests/graph.test.ts:1116",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1121",
+			"ref": "tests/graph.test.ts:1139",
 			"reason": "Another session's coverage must not leak; the coveredCount assertion would catch it."
 		},
 		{
@@ -11578,7 +11578,7 @@
 		{
 			"id": "tests/release-date-cases.ts:1",
 			"outcome": "test",
-			"ref": "tests/self-update.test.ts:149; tests/nightly-updater.test.ts:158",
+			"ref": "tests/self-update.test.ts:160; tests/nightly-updater.test.ts:158",
 			"reason": "Server feed read and desktop provider must date offered and older notes identically; both tests assert every shared case's dates."
 		},
 		{
@@ -11854,25 +11854,25 @@
 		{
 			"id": "tests/render-settings.test.ts:1",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:46",
+			"ref": "tests/render-settings.test.ts:49",
 			"reason": "sanitizeRenderSettings must return valid defaults for garbage, never throw; asserted."
 		},
 		{
 			"id": "tests/render-settings.test.ts:139",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:144",
+			"ref": "tests/render-settings.test.ts:147",
 			"reason": "Legacy flat settings must load with defaults without crashing; asserted."
 		},
 		{
 			"id": "tests/render-settings.test.ts:219",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:221",
+			"ref": "tests/render-settings.test.ts:224",
 			"reason": "Records lacking labelSize must load without shifting other fields; asserted."
 		},
 		{
 			"id": "tests/render-settings.test.ts:277",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:279",
+			"ref": "tests/render-settings.test.ts:282",
 			"reason": "Off-ladder positions must snap to a ladder member; asserted."
 		},
 		{
@@ -12184,13 +12184,13 @@
 		{
 			"id": "tests/settings.test.ts:1",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:105",
+			"ref": "tests/settings.test.ts:106",
 			"reason": "Unknown keys must be preserved so newer records survive older apps; asserted."
 		},
 		{
 			"id": "tests/settings.test.ts:126",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:135",
+			"ref": "tests/settings.test.ts:136",
 			"reason": "Chunk-token budget must clamp up, floor fractions and drop junk, never reject; asserted."
 		},
 		{
@@ -12418,7 +12418,7 @@
 		{
 			"id": "tests/verify-release.test.ts:227",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:243",
+			"ref": "tests/verify-release.test.ts:245",
 			"reason": "The release gate must accept either AppImage/deb order; asserted."
 		},
 		{
