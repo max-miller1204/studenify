@@ -1,10 +1,3 @@
-/**
- * One-time backfill: wipe the legacy ledgers and re-extract every chat with
- * the redesigned pipeline (commit b07c907). Run from the master
- * tree only — data never crosses trees:
- *
- *   npx tsx --env-file=.env.local scripts/backfill-graph.ts
- */
 import { chatStore } from "../src/store/chats.ts";
 import { graphStore } from "../src/store/graph.ts";
 import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
@@ -12,13 +5,12 @@ import { getGraph } from "../src/core/graph.ts";
 import { effectiveSettings } from "../src/server/stores.ts";
 
 async function main() {
-	const only = process.argv[2]; // optional: extract just one chat id
+	const only = process.argv[2];
 	const chats = only ? chatStore.listChats().filter((c) => c.id === only) : chatStore.listChats();
 	console.log(`[backfill] ${chats.length} chats to extract`);
 	const pipeline = createExtractionPipeline({
 		chatStore,
 		graphStore,
-		// Live budget: the graph section's setting, same as the app's trigger
 		getChunkTokens: () => effectiveSettings().graph.extractionChunkTokens,
 	});
 	for (const chat of chats) {

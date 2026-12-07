@@ -1,11 +1,3 @@
-/**
- * Import the demo dependency graph from ONLY a standalone payload. With --browser,
- * also drive the packaged app's own --browser-service (never system Chrome).
- * No server, model, keys, installed app UI, or production diagnostic route needed.
- *
- * node scripts/smoke-demo-runtime.mjs --standalone <dir> --runtime <electron binary> [--browser]
- * --runtime defaults to host Node for the import-only gate.
- */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -31,8 +23,6 @@ export function probeEnv(env, home) {
 	};
 }
 
-// Keep fetch's nested cause (including AggregateError socket failures), but
-// never dump arbitrary error properties such as request headers or environment.
 export function formatProbeError(error, depth = 0) {
 	if (depth > 5) return "[cause chain truncated]";
 	if (!error || typeof error !== "object") return String(error);
@@ -74,7 +64,7 @@ async function importPayload(standalone) {
 	};
 	const require = createRequire(path.join(root, "server.js"));
 	const entry = require.resolve("puppeteer-core");
-	inside(entry); // require.resolve must not silently fall back to checkout node_modules.
+	inside(entry);
 	const loaded = new Set();
 	const hooks = registerHooks({
 		resolve(specifier, context, nextResolve) {
@@ -99,9 +89,6 @@ async function importPayload(standalone) {
 	}
 }
 
-// Explicit IPC disconnect can omit ChildProcess 'close' even after Electron
-// exits. Wait for actual exit, boundedly; never infer shutdown intent from
-// Node's automatic stdin cleanup after an unexpected child exit.
 /** @returns {Promise<{code: number | null, signal: NodeJS.Signals | null, requested: boolean}>} */
 export async function stopBrowserService(helper) {
 	if (!helper.pid || helper.exitCode !== null || helper.signalCode !== null) {
@@ -148,7 +135,6 @@ async function browserProbe(puppeteer) {
 	const helper = spawn(process.execPath, [
 		"--browser-service", `--user-data-dir=${path.join(home, "browser-profile")}`,
 		"--disable-background-networking", "--disable-component-update", "--no-proxy-server",
-		// Hosted Linux runners disallow Chromium's unprivileged sandbox.
 		...(process.platform === "linux" ? ["--no-sandbox"] : []),
 	], { cwd: home, env, stdio: ["ignore", "pipe", "pipe", "ipc"] });
 	let output = "";
@@ -169,7 +155,6 @@ async function browserProbe(puppeteer) {
 		});
 		const info = await (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) })).json();
 		browser = await puppeteer.connect({ browserWSEndpoint: info.webSocketDebuggerUrl, defaultViewport: null, protocolTimeout: 10_000 });
-		// Electron CDP has no Target.createTarget: use the helper's existing page.
 		const pages = await browser.pages();
 		const page = pages.find((candidate) => candidate.target().type() === "page");
 		assert.ok(page, "browser-service has no page target");
@@ -177,8 +162,6 @@ async function browserProbe(puppeteer) {
 		page.on("console", (msg) => { if (msg.type() === "error") failures.push(msg.text()); });
 		page.on("pageerror", (err) => failures.push(String(err)));
 		page.on("requestfailed", (req) => failures.push(`failed request: ${req.url()}`));
-		// Import the actual production functions, not an independently implemented
-		// isolation recipe. Payload-only import tracing was checked separately.
 		const { tsImport } = await import("tsx/esm/api");
 		const { loadIsolatedPage, runDemoOnPage } = await tsImport("../src/agent/subagents/headless.ts", import.meta.url);
 		const cleanup = await loadIsolatedPage(page, '<!doctype html><meta charset="utf-8"><button id="increment">Increment</button><output id="count">0</output><script>document.querySelector("#increment").onclick = () => { document.querySelector("#count").textContent = "1"; };</script>');
@@ -186,7 +169,6 @@ async function browserProbe(puppeteer) {
 		await page.click("#increment");
 		assert.equal(await page.$eval("#count", (element) => element.textContent), "1");
 		assert.deepEqual(failures, [], "demo console/page/network errors");
-		// A demo must not be able to read local files.
 		const canary = path.join(home, "canary.txt");
 		fs.writeFileSync(canary, "lh-demo-canary\n");
 		const leaked = await page.evaluate(async (url) => {
@@ -197,7 +179,7 @@ async function browserProbe(puppeteer) {
 			return { origin: location.origin, fetchAttempted, xhrAttempted, fetch: fetchRead, xhr: xhrRead };
 		}, pathToFileURL(canary).href);
 		assert.deepEqual(leaked, { origin: "null", fetchAttempted: true, xhrAttempted: true, fetch: false, xhr: false }, "active demo file-read attempts must be refused");
-		failures.length = 0; // the blocked reads above log expected errors
+		failures.length = 0;
 		await cleanup();
 		assert.equal(page.url(), "about:blank");
 		assert.equal(await page.$("#increment"), null, "page state was not cleared");

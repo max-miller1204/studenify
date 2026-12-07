@@ -1,10 +1,3 @@
-/**
- * OFFLINE image runtime gate: exercise the shipped Photon/WASM resize core and
- * actual worker, with file modules confined to the standalone payload. No app,
- * provider, canvas, or network needed; a tiny synthetic PNG is generated here.
- *
- * node scripts/smoke-image-runtime.mjs [--standalone <dir>] [--runtime <Node/Electron>]
- */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -33,9 +26,6 @@ export function verifyImageRuntime(standalone, runtime = process.execPath) {
 	} finally { fs.rmSync(home, { recursive: true, force: true }); }
 }
 
-// Self-contained so the eval worker can install the SAME guards using only
-// builtins, before importing any payload module. Module hooks do not otherwise
-// propagate from the dedicated probe process into Worker threads.
 function installGuards(require, standalone) {
 	const assert = require("node:assert/strict");
 	const fs = require("node:fs");
@@ -105,7 +95,6 @@ function installGuards(require, standalone) {
 	};
 }
 
-/** Pure Node 2×2 RGBA PNG, with valid PNG CRCs and zlib image data. */
 function fixturePng() {
 	const chunk = (type, data) => {
 		const buffer = Buffer.alloc(data.length + 12);
@@ -123,8 +112,8 @@ function fixturePng() {
 	const header = Buffer.alloc(13);
 	header.writeUInt32BE(2, 0);
 	header.writeUInt32BE(2, 4);
-	header[8] = 8; // bit depth
-	header[9] = 6; // RGBA
+	header[8] = 8;
+	header[9] = 6;
 	const pixels = Buffer.from([
 		0, 255, 0, 0, 255, 0, 255, 0, 255,
 		0, 0, 0, 255, 255, 255, 255, 255, 255,

@@ -1,5 +1,3 @@
-/** Emit a portable, type-only API tree. Nothing is published and there is no
- * plugin runtime dependency on application internals. Use imports as types. */
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";

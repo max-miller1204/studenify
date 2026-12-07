@@ -1,8 +1,3 @@
-/**
- * Smoke scripts sign in the way `lh` does (docs/specs/login-pairing.md):
- * write a session straight into the server's login store, then send it as a
- * bearer token. Node-side fetch to the smoke origin gets the header added.
- */
 import { issueSession } from "../../selfhost/src/auth-store.ts";
 
 export function smokeToken(dataDir) {
@@ -10,7 +5,6 @@ export function smokeToken(dataDir) {
 }
 
 let target;
-/** Add `Authorization: Bearer <token>` to node-side fetch calls to `origin`. Call again to retarget. */
 export function signFetch(origin, token) {
 	target = { origin, token };
 	if (globalThis.fetch.__smokeSigned) return;
