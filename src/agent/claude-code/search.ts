@@ -13,28 +13,19 @@ import { getClaudeBinary } from "./binary.ts";
 import { createClaudeLauncher } from "./launch.ts";
 import type { RunClaude } from "./stream.ts";
 
-/** The signed-in CLI account as `claude auth status --json` reports it.
- * Only non-secret identity fields; the CLI never returns credentials here. */
 export interface ClaudeAccount {
 	label: string;
-	/** Non-secret binding for the search selection: changes with the account. */
 	selection: string;
-	/** A claude.ai subscription sign-in (plan usage), not an API account. */
 	plan: boolean;
 	method: string;
 }
 
 export type ReadClaudeAuthStatus = (binary: string) => Promise<string>;
 
-/** The CLI environment for search and its account check: native auth only,
- * never keys LearnHarness's key store injected. */
 export function claudeSearchEnv(): NodeJS.ProcessEnv {
 	return { ...externalCliEnv(), CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" };
 }
 
-/** No shell. Runs from an empty private directory, like the search, so no
- * project settings change the reported sign-in. The command exits non-zero
- * when signed out, still printing JSON. */
 export const readClaudeAuthStatus: ReadClaudeAuthStatus = async (binary) => {
 	const cwd = await mkdtemp(join(tmpdir(), "claude-code-auth-"));
 	try {
@@ -49,9 +40,6 @@ export const readClaudeAuthStatus: ReadClaudeAuthStatus = async (binary) => {
 	}
 };
 
-// Credentials and identities the CLI may sign in with when it reports no
-// account. Owner decision: hash whatever is visible here, never run the
-// apiKeyHelper or call a cloud provider.
 const FINGERPRINT_ENV = [
 	"ANTHROPIC_API_KEY",
 	"ANTHROPIC_AUTH_TOKEN",
@@ -63,7 +51,6 @@ const FINGERPRINT_ENV = [
 	"GOOGLE_APPLICATION_CREDENTIALS",
 ];
 
-/** The CLI's user settings (the search's only setting source), or null. */
 export function readClaudeUserSettings(configDirectory: string): unknown {
 	try {
 		return JSON.parse(readFileSync(join(configDirectory, "settings.json"), "utf8"));
@@ -72,8 +59,6 @@ export function readClaudeUserSettings(configDirectory: string): unknown {
 	}
 }
 
-/** One-way and in memory only: never stored, logged or shown. User settings
- * `env` values override the launch environment, as they do in the CLI. */
 export function credentialFingerprint(env: Record<string, string | undefined>, userSettings: unknown): string {
 	const settings = userSettings && typeof userSettings === "object" ? userSettings as { env?: unknown; apiKeyHelper?: unknown } : {};
 	const settingsEnv = settings.env && typeof settings.env === "object" ? settings.env as Record<string, unknown> : {};
@@ -89,9 +74,6 @@ export function credentialFingerprint(env: Record<string, string | undefined>, u
 const text = (value: unknown, max = 200) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const capitalized = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-/** Null when signed out or unreadable. A sign-in without account identity
- * (API key, token, apiKeyHelper, Bedrock, Vertex) binds to a credential
- * fingerprint, so switching keys or cloud accounts requires reselection. */
 export function parseClaudeAccount(
 	stdout: string,
 	env: Record<string, string | undefined> = claudeSearchEnv(),
@@ -132,7 +114,6 @@ export async function inspectClaudeAccount(
 }
 
 const SYSTEM_PROMPT = "Search the web for the user's query with the WebSearch tool, then reply with one short line. Do not answer from memory.";
-/** The documented headless exception to the --tools restriction. */
 const PERMITTED_TOOLS = new Set(["WebSearch", "EndConversation"]);
 const TIMEOUT_MS = 60_000;
 
@@ -184,8 +165,6 @@ const resultText = (content: unknown): string => typeof content === "string"
 	? content.trim()
 	: Array.isArray(content) ? content.map((part: { text?: unknown }) => text(part?.text, Infinity)).join("\n") : "";
 
-/** Native WebSearch links: the structured tool result, else the CLI's
- * `Links: [...]` line that the model itself received. */
 function resultLinks(line: Line): Link[] {
 	const results = line.tool_use_result?.results;
 	if (Array.isArray(results)) {
@@ -202,12 +181,11 @@ function resultLinks(line: Line): Link[] {
 		try {
 			const parsed: unknown = JSON.parse(match[1]!);
 			if (Array.isArray(parsed)) links.push(...(parsed as Link[]));
-		} catch { /* not native links */ }
+		} catch { }
 	}
 	return links;
 }
 
-/** Folds the CLI's stream-json lines into hits; throws the actionable failure. */
 export class ClaudeSearchCollector {
 	private readonly hits = new Map<string, SearchHit>();
 	private searched = false;
@@ -217,7 +195,6 @@ export class ClaudeSearchCollector {
 
 	constructor(private readonly count: number) {}
 
-	/** Returns a failure that must stop the process at once. */
 	add(raw: string): string | undefined {
 		let line: Line;
 		try {
@@ -265,7 +242,6 @@ export class ClaudeSearchCollector {
 	}
 }
 
-/** One headless `claude -p` with only WebSearch. Never retries. */
 export async function searchClaudeCode(
 	query: string,
 	count: number,
@@ -276,23 +252,20 @@ export async function searchClaudeCode(
 	const limit = signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS);
 	const cwd = await mkdtemp(join(tmpdir(), "claude-code-search-"));
 	try {
-		// Its own process group on POSIX, so a kill reaches CLI subprocesses too.
 		const group = process.platform !== "win32";
 		const child = await runClaude(claudeSearchArgs(), { cwd, env: claudeSearchEnv(), signal: limit, detached: group });
 		if (!child) throw new Error("Claude Code CLI was not found on the LearnHarness server.");
 		const collector = new ClaudeSearchCollector(count);
-		// Resolve on exit, not stdio close: a grandchild holding the pipe
-		// must not outlive the kill, the timeout or the temp directory.
 		const exited = new Promise<void>((resolve, reject) => {
 			child.once("error", reject);
 			child.once("exit", () => resolve());
 		});
-		exited.catch(() => { /* awaited below */ });
+		exited.catch(() => { });
 		const lines = createInterface({ input: child.stdout });
 		const kill = () => {
 			try {
 				if (group && child.pid) process.kill(-child.pid, "SIGKILL");
-			} catch { /* the group is already gone */ }
+			} catch { }
 			if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
 			lines.close();
 			child.stdout.destroy();
@@ -300,19 +273,17 @@ export async function searchClaudeCode(
 		limit.addEventListener("abort", kill, { once: true });
 		if (limit.aborted) kill();
 		child.stderr.resume();
-		child.stdin.on("error", () => { /* reported by exit */ });
+		child.stdin.on("error", () => { });
 		child.stdin.end(query);
 		try {
 			for await (const raw of lines) {
 				if (collector.add(raw)) { kill(); break; }
 			}
-			// A hung exit is ended by the timeout or abort kill.
 			await exited;
 		} finally {
 			limit.removeEventListener("abort", kill);
 			kill();
-			// Never remove the directory under a child that is still exiting.
-			await exited.catch(() => { /* a spawn error has no exit */ });
+			await exited.catch(() => { });
 		}
 		if (limit.aborted) {
 			signal?.throwIfAborted();

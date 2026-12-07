@@ -1,6 +1,3 @@
-/** Source-preserving boundaries for tool-authored Markdown. Recovery never
- * mutates input or reserializes Markdown. Native literals are protected;
- * standalone extra-encoded fences have one explicit display-only recovery. */
 import katex from "katex";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { mathFromMarkdown } from "mdast-util-math";
@@ -19,8 +16,6 @@ const runLength = (text: string, i: number, char: string) => { let n = 0; while 
 type MarkdownNode = { type: string; position?: { start: { offset?: number }; end: { offset?: number } }; children?: MarkdownNode[] };
 type LiteralRange = { start: number; end: number; escapedFence?: true };
 
-/** Read virtual lines without decoding their contents. Only odd final slashes
- * denote layout; even runs before n remain literal source. */
 function escapedFenceRanges(text: string, native: LiteralRange[]): { fences: LiteralRange[]; native: LiteralRange[] } {
 	if (!text.includes("\\n") || !/`{3,}|~{3,}/.test(text)) return { fences: [], native };
 	const lines: Array<{ start: number; end: number }> = [];
@@ -35,16 +30,10 @@ function escapedFenceRanges(text: string, native: LiteralRange[]): { fences: Lit
 	const ranges: LiteralRange[] = [];
 	const protect = (start: number, end: number, complete: boolean) => {
 		const fenceStart = start + /^ {0,3}/.exec(text.slice(start, start + 3))![0].length;
-		// Preserve enclosing native literals, including a native opener at
-		// this same offset. Backticks INSIDE the virtual fence are code, not
-		// independent inline ranges that can expose its body to layout repair.
 		if (!native.some(literal => literal.start <= fenceStart && literal.end > start &&
 			(literal.start < start || literal.end > end))) {
 			ranges.push({ start, end, ...(complete ? { escapedFence: true as const } : {}) });
 			if (native.some(literal => literal.start >= start && literal.start < end && literal.end > end)) {
-				// An internal backtick may have paired with a suffix backtick.
-				// Re-read that independent suffix with the SAME grammar and map
-				// its source offsets back, before scanning any later fences.
 				native = [...native.filter(literal => literal.start < start), ...nativeLiteralRanges(text.slice(end), end)];
 			}
 		}
@@ -55,8 +44,6 @@ function escapedFenceRanges(text: string, native: LiteralRange[]): { fences: Lit
 		if (!opening) {
 			const match = /^[ ]{0,3}(`{3,}|~{3,})(.*)$/.exec(value);
 			if (!match || (match[1]![0] === "`" && match[2]!.includes("`"))) continue;
-			// Never enter an outer native fence or inline literal example. An
-			// inline-code range beginning HERE may be the escaped fence itself.
 			if (native.some(range => range.start < line.start && range.end > line.start)) continue;
 			opening = { start: line.start, fence: match[1]! };
 			continue;
@@ -66,16 +53,10 @@ function escapedFenceRanges(text: string, native: LiteralRange[]): { fences: Lit
 		protect(opening.start, line.end, true);
 		opening = undefined;
 	}
-	// Rejected profiles must be opaque to the generic layout decoder too:
-	// physical openers may have encoded bodies, and an unfinished fence
-	// protects the remainder just like an unfinished native Markdown fence.
 	if (opening) protect(opening.start, text.length, false);
 	return { fences: ranges, native };
 }
 
-/** Use the rendering stack's actual CommonMark+math grammar for literal
- * ranges, including nested quotes/lists and implicit container endings.
- * Keep source offsets: never serialize the AST back into Markdown. */
 function nativeLiteralRanges(text: string, offset = 0): LiteralRange[] {
 	const pending: MarkdownNode[] = [fromMarkdown(text, { extensions: [math({ singleDollarTextMath: true })], mdastExtensions: [mathFromMarkdown()] })];
 	const ranges: LiteralRange[] = [];
@@ -91,14 +72,10 @@ function nativeLiteralRanges(text: string, offset = 0): LiteralRange[] {
 
 function literalRanges(text: string): LiteralRange[] {
 	const { fences, native } = escapedFenceRanges(text, nativeLiteralRanges(text));
-	// Native inline ranges/openers starting INSIDE a virtual code section
-	// cannot extend beyond its close and swallow following prose either.
 	return [...native.filter(range => !fences.some(fence => fence.start <= range.start && range.start < fence.end)), ...fences]
 		.sort((a, b) => a.start - b.start);
 }
 
-/** Mirrors the app's native dollar-run and legacy-delimiter conventions,
- * with code and blank paragraphs as inline boundaries. */
 export function readContentSpans(text: string): ContentSpan[] {
 	const spans: ContentSpan[] = [];
 	const literals = literalRanges(text);
@@ -158,8 +135,6 @@ export function mapMathContent(text: string, transform: (body: string, display: 
 }
 
 const knownCommands = new Map<string, boolean>();
-/** Probe only a command name, never arbitrary content. Missing-argument errors
- * still identify a known command. No trust, macros, IO, or persistent TeX state. */
 export function knownTexCommand(name: string): boolean {
 	if (!/^[A-Za-z]+$/.test(name)) return false;
 	const cached = knownCommands.get(name); if (cached !== undefined) return cached;
@@ -180,15 +155,10 @@ export function numericPercentEscape(inner: string, percent: number): boolean {
 	let start = percent; while (start > 0 && inner[start - 1] === "\\") start--;
 	if (percent - start < 2 || (percent - start) % 2 !== 0 || !/\d[ \t]*$/.test(inner.slice(0, start))) return false;
 	const tail = inner.slice(percent + 1);
-	// A final source-formatting LF before the closing fence is not a next
-	// equation row. A meaningful following line or comment text remains literal.
 	if (/^[\s.)\]}]*$/.test(tail)) return true;
 	return !/[\r\n]/.test(tail) && !/^[ \t]*[A-Za-z]/.test(tail);
 }
 
-/** TeX boundaries shared by document decoding and command recovery. Native
- * rows are literal; consistently extra-escaped environment pairs supply an
- * explicit escaping factor for both commands AND row separators. */
 export function texRanges(inner: string): TexRange[] {
 	const ranges: TexRange[] = [];
 	const stack: Array<{ name: string; start: number; factor: number }> = [];
@@ -217,8 +187,6 @@ export function texRanges(inner: string): TexRange[] {
 			}
 			i = end + marker[0].length; continue;
 		}
-		// KaTeX's substack macro expands its braced argument into subarray:
-		// these are row separators even without literal begin/end markers.
 		const substack = /^substack\s*\{/.exec(inner.slice(end));
 		if (substack) {
 			let depth = 1, j = end + substack[0].length;
@@ -241,12 +209,8 @@ export function outsideTexComments(body: string, transform: (part: string) => st
 	out.push(transform(body.slice(from))); return out.join("");
 }
 
-/** One extra JSON-string layer, local to a complete standalone fence. The
- * layer-aware idea is from joneskim's PR #67; unlike its historical parser
- * placement this is display-only. Never replace individual code escapes.
- * A valid profile is structural evidence, NOT proof of the author's intent. */
 function decodeEscapedCodeFence(raw: string): string | null {
-	if (/[\r\n]/.test(raw)) return null; // mixed physical/encoded layout
+	if (/[\r\n]/.test(raw)) return null;
 	let decoded: string;
 	try { decoded = JSON.parse(`"${raw}"`) as string; } catch { return null; }
 	const lines = decoded.split(/\r?\n/);
@@ -254,14 +218,10 @@ function decodeEscapedCodeFence(raw: string): string | null {
 	const open = /^[ ]{0,3}(`{3,}|~{3,})/.exec(lines[0]!)?.[1];
 	const close = /^[ ]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(lines.at(-1)!)?.[1];
 	if (!open || !close || close[0] !== open[0] || close.length < open.length) return null;
-	// Use the actual CommonMark grammar to reject early closes, extra blocks
-	// and invalid info strings. Keep decoded source, never AST serialization.
 	const tree = fromMarkdown(decoded);
 	return tree.children.length === 1 && tree.children[0]?.type === "code" ? decoded : null;
 }
 
-/** Document escapes are not arbitrary string decoding. Complete known TeX
- * words win over the prefix `\\n`; native code is never rewritten. */
 export function recoverDocumentLayout(text: string): string {
 	const spans = readContentSpans(text);
 	const candidates = spans.filter(span => span.kind !== "code").map(span => span.raw).join("\u0000");
@@ -306,9 +266,6 @@ export function recoverDocumentLayout(text: string): string {
 			continue;
 		}
 		if (span.kind !== "math") { out += body; continue; }
-		// Decoding document layout can expose a flow opener whose close was
-		// written on the formula line. Frame BOTH ends; otherwise Markdown
-		// consumes the closing dollars as TeX and introduces a rendering error.
 		if (/^\${2,}$/.test(span.open) && body !== span.body && body.includes("\n")) {
 			if (!/^[ \t]{0,3}$/.test(out.slice(out.lastIndexOf("\n") + 1))) out += "\n\n";
 			out += span.open + (body.startsWith("\n") ? "" : "\n") + body + (body.endsWith("\n") ? "" : "\n") + span.close;

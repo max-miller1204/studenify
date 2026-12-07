@@ -22,8 +22,6 @@ function getWindowsSearchSpec(env: BinaryLookup["env"], homeDir: string): Search
 
 	return {
 		paths,
-		// Direct spawn deliberately uses no shell. A .cmd-only npm install
-		// is not runnable and must not count as an available provider.
 		names: ["claude.exe"],
 		knownDirs: [
 			paths.join(homeDir, ".local", "bin"),
@@ -48,9 +46,6 @@ function getPosixSearchSpec(env: BinaryLookup["env"], homeDir: string): SearchSp
 			npmBin,
 			"/opt/homebrew/bin",
 			"/usr/local/bin",
-			// Nix (home-manager with useUserPackages, standalone home-manager /
-			// nix profile, NixOS/nix-darwin system packages). These are only on
-			// PATH after shell init, so desktop launches never see them.
 			...(env.USER ? [paths.join("/etc/profiles/per-user", env.USER, "bin")] : []),
 			paths.join(homeDir, ".nix-profile", "bin"),
 			"/run/current-system/sw/bin",
@@ -67,8 +62,6 @@ export function resolveClaudeBinary({ env, platform, homeDir, cwd = process.cwd(
 
 	for (const name of names) {
 		for (const dir of [...pathDirs, ...knownDirs]) {
-			// Discovery is relative to the server cwd; probes/model work use
-			// different directories and must receive the same absolute identity.
 			const candidate = paths.resolve(cwd, dir, name);
 			if (isExecutable(candidate)) return candidate;
 		}

@@ -24,8 +24,6 @@ interface ResponsesOutput {
 	content?: OutputText[];
 }
 
-/** Canonical sources come from the provider annotations on a completed native
- * search. Free-form model links and an interrupted stream cannot supply hits. */
 function citedSearchHits(parts: OutputText[], count: number, provider: string): SearchHit[] {
 	const hits = new Map<string, SearchHit>();
 	for (const part of parts) {
@@ -51,8 +49,6 @@ function citedSearchHits(parts: OutputText[], count: number, provider: string): 
 	return [...hits.values()].slice(0, count);
 }
 
-/** Collects a Responses web search from raw stream events: completion and
- * url_citation annotations, whether sent whole or as individual events. */
 export function responsesSearchCollector(provider: string) {
 	let searched = false;
 	const parts: OutputText[] = [];
@@ -67,8 +63,6 @@ export function responsesSearchCollector(provider: string) {
 				type?: string; response?: { output?: ResponsesOutput[] }; item?: ResponsesOutput;
 				part?: OutputText; item_id?: string; content_index?: number; annotation?: Citation | null; text?: string;
 			};
-			// The terminal envelope may omit output even when completed items,
-			// text and annotations were sent as individual stream events.
 			if (event.type === "response.web_search_call.completed") searched = true;
 			if (event.type === "response.output_item.done" && event.item) collectItem(event.item);
 			if (event.type === "response.content_part.done" && event.part?.type === "output_text") parts.push(event.part);

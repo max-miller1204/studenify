@@ -1,7 +1,3 @@
-/**
- * Storage ports implemented by adapters in `src/store/` and wired in `src/server/stores.ts`.
- */
-
 import type { LhMessage } from "./native-messages.ts";
 import type { PluginAgentRecord } from "./plugin-agents.ts";
 import type { PluginTaskRecord } from "./plugin-workers.ts";
@@ -27,14 +23,12 @@ import type {
 import type { UserSettings } from "./settings.ts";
 import type { Theme, ThemeFile } from "./themes.ts";
 
-/** One writer per plugin directory. Failed atomic replacements must throw. */
 export interface PluginAgentRecordStore {
 	list(): PluginAgentRecord[];
 	get(id: string): PluginAgentRecord | null;
 	save(record: PluginAgentRecord): void;
 }
 
-/** One writer per plugin task directory; accepted results require an atomic save. */
 export interface PluginTaskRecordStore {
 	list(): PluginTaskRecord[];
 	get(id: string): PluginTaskRecord | null;
@@ -46,18 +40,13 @@ export interface ChatStore {
 	getChat(id: string): ChatRecord | null;
 	listChats(): ChatSummary[];
 	saveMessages(id: string, messages: LhMessage[], options?: { atomic: boolean }): void;
-	/** Save a processed image once without advancing `updatedAt`. */
 	saveImageSnapshot(id: string, snapshotId: string, image: ImageSnapshot): void;
 	saveTree(id: string, tree: PlanTree): void;
-	/** Idempotent per turn id. */
 	appendTurnUsage(id: string, entry: TurnUsage): void;
-	/** Idempotent per `startedAt`. */
 	appendExtractionUsage(id: string, entry: ExtractionRunUsage): void;
 	saveSettings(id: string, settings: ChatSettings): void;
-	/** Rename without advancing `updatedAt`. */
 	renameChat(id: string, title: string): ChatRecord;
 	deleteChat(id: string): boolean;
-	/** Synchronous per-field read-modify-write so concurrent turns are not clobbered; does not advance `updatedAt`. */
 	updateSideChats(id: string, update: (threads: SideChatThread[]) => SideChatThread[]): SideChatThread[] | null;
 }
 
@@ -70,15 +59,12 @@ export interface GraphStore {
 	readCheckpoints(): SessionCheckpoint[];
 	appendCoverage(entry: CoverageEntry): void;
 	readCoverage(): CoverageEntry[];
-	/** Upsert preserves any existing usage log on the record. */
 	upsertSource(source: NotesSource): void;
 	readSources(): NotesSource[];
 	deleteSources(ids: ReadonlySet<string>): number;
-	/** Idempotent per `startedAt`. */
 	appendSourceUsage(id: string, entry: ExtractionRunUsage): void;
 	readPositions(): Record<string, Position>;
 	writePositions(positions: Record<string, Position>): void;
-	/** Atomically replace each provided ledger file; omitted keys stay untouched. */
 	rewriteLedgers(next: {
 		nodes?: GraphNode[];
 		chains?: GraphChain[];
@@ -133,7 +119,6 @@ export interface PromptOverrideStore {
 
 export interface AuthStore {
 	authVars(): Record<string, string>;
-	/** Atomic write with mode 0600, preserving other vars. */
 	setAuthVar(name: string, value: string): void;
 	deleteAuthVar(name: string): void;
 }

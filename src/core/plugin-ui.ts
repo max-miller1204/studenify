@@ -1,4 +1,3 @@
-/** Framework-neutral, controlled host UI. No widget reads or writes plugin storage. */
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { PluginTreeProps } from "./plugin-tree.ts";
 

@@ -35,7 +35,6 @@ export class DocumentConversionError extends Error {
 	}
 }
 
-/** The message a caller shows for a failed conversion of `name`. */
 export function conversionFailureMessage(name: string, format: DocumentFormat, reason: DocumentConversionReason): string {
 	switch (reason) {
 		case "too-large":
@@ -53,16 +52,12 @@ export function conversionFailureMessage(name: string, format: DocumentFormat, r
 	}
 }
 
-// ─── Signatures ─────────────────────────────────────────────────────────────
-
 const startsWith = (bytes: Uint8Array, signature: readonly number[]) => signature.every((byte, i) => bytes[i] === byte);
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
 
 export const isPdf = (bytes: Uint8Array): boolean => startsWith(bytes, ascii("%PDF-"));
 export const isZip = (bytes: Uint8Array): boolean => startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]);
-/** OLE compound file: old .doc/.xls/.ppt, and also password-protected OOXML. */
 export const isOleCompound = (bytes: Uint8Array): boolean => startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
-/** The Extract files check: a NUL byte in the first 8 KB. */
 export const looksBinary = (bytes: Uint8Array): boolean => bytes.subarray(0, 8192).includes(0);
 
 const MIMETYPES: Record<string, DocumentFormat> = {
@@ -94,10 +89,8 @@ function zipFormat(bytes: Uint8Array): DocumentFormat | undefined {
 	return undefined;
 }
 
-/** Entry names from the zip's central directory (empty when it can't be found). */
 function zipEntryNames(buffer: Buffer): Set<string> {
 	const names = new Set<string>();
-	// The end-of-central-directory record sits in the last 22 bytes plus up to a 64 KiB comment.
 	let end = -1;
 	for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 22 - 0xffff); i--) {
 		if (buffer.readUInt32LE(i) === 0x06054b50) {
@@ -116,7 +109,6 @@ function zipEntryNames(buffer: Buffer): Set<string> {
 	return names;
 }
 
-/** Format by extension first, then by signature; undefined when it is not a convertible document. */
 export function detectDocumentFormat(fileName: string, bytes: Uint8Array): DocumentFormat | undefined {
 	const extension = path.extname(fileName).slice(1).toLowerCase();
 	if ((DOCUMENT_FORMATS as readonly string[]).includes(extension)) return extension as DocumentFormat;
@@ -125,15 +117,11 @@ export function detectDocumentFormat(fileName: string, bytes: Uint8Array): Docum
 	return undefined;
 }
 
-/** The format detected by extension alone (lets callers refuse oversized files before reading them). */
 export function documentFormatFromName(fileName: string): DocumentFormat | undefined {
 	const extension = path.extname(fileName).slice(1).toLowerCase();
 	return (DOCUMENT_FORMATS as readonly string[]).includes(extension) ? (extension as DocumentFormat) : undefined;
 }
 
-// ─── Conversion ─────────────────────────────────────────────────────────────
-
-/** Test seams (tool-execute.ts's toolTimeoutMs idiom). */
 export const documentLimits = { timeoutMs: 15_000, heapMb: 192 };
 export const documentStats = { workerRuns: 0, liveWorkers: 0, peakWorkers: 0 };
 
@@ -180,10 +168,8 @@ function release() {
 
 type WorkerReply = { text: string } | { reason: DocumentConversionReason; error: string };
 
-/** How much of a converter child's stderr is kept for the log. */
 const STDERR_TAIL = 4096;
 
-/** Most a reply can be: 1,000,000 characters as JSON-escaped UTF-8, plus room. */
 const MAX_REPLY_BYTES = 8 * 1024 * 1024;
 
 async function runWorker(bytes: Uint8Array, format: DocumentFormat, signal?: AbortSignal): Promise<WorkerReply> {
@@ -203,7 +189,6 @@ async function runWorker(bytes: Uint8Array, format: DocumentFormat, signal?: Abo
 		},
 	});
 	documentStats.peakWorkers = Math.max(documentStats.peakWorkers, ++documentStats.liveWorkers);
-	// The last few KB of the child's stderr, logged for failed and timeout results (item 26).
 	let stderr = "";
 	child.stderr.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString("utf8")).slice(-STDERR_TAIL); });
 	const exited = new Promise<void>((resolve) => {
@@ -252,13 +237,11 @@ async function runWorker(bytes: Uint8Array, format: DocumentFormat, signal?: Abo
 					resolve({ reason: "failed", error: "unreadable converter reply" });
 				}
 			});
-			// A child that dies early closes stdin; its exit code reports it.
 			child.stdin.on("error", () => undefined);
 			child.stdin.end(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 		});
 		return reply;
 	} finally {
-		// Hold the slot until the process is gone, so at most two ever exist.
 		if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
 		await exited;
 		documentStats.liveWorkers--;
@@ -268,16 +251,13 @@ async function runWorker(bytes: Uint8Array, format: DocumentFormat, signal?: Abo
 	}
 }
 
-/** OOXML files that arrive as OLE containers are password-protected (Office's encryption format). */
 const OOXML_FORMATS: ReadonlySet<DocumentFormat> = new Set(["docx", "xlsx", "pptx"]);
 
-/** Converts with the hash cache and the two-slot queue. Throws DocumentConversionError. */
 export async function convertDocument(
 	bytes: Uint8Array,
 	format: DocumentFormat,
 	options: { signal?: AbortSignal } = {},
 ): Promise<{ text: string; truncated: boolean }> {
-	// The OLE check comes first: a password-protected file says so even when it is also too large (item 26).
 	if (OOXML_FORMATS.has(format) && isOleCompound(bytes)) throw new DocumentConversionError("encrypted");
 	if (bytes.byteLength > MAX_DOCUMENT_BYTES) throw new DocumentConversionError("too-large");
 	const key = `${format}:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -292,7 +272,6 @@ export async function convertDocument(
 			release();
 		}
 		entry = "text" in reply ? { text: reply.text } : { reason: reply.reason };
-		// Rejections are properties of the bytes; timeouts and crashes retry next time.
 		if ("text" in entry || entry.reason === "invalid" || entry.reason === "encrypted" || entry.reason === "empty") remember(key, entry);
 		if (!("text" in reply)) throw new DocumentConversionError(reply.reason, reply.error);
 	}

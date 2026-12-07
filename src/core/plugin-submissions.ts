@@ -1,4 +1,3 @@
-/** Browser-safe learner submission contracts and immutable preparation boundaries. */
 import type { ImageContent } from "@earendil-works/pi-ai";
 import type { LhMessage } from "./native-messages.ts";
 import type { PluginQuestionOccurrence, PluginQuestionSnapshot } from "./plugin-questions.ts";
@@ -94,13 +93,10 @@ function content(value: unknown): PluginSubmissionContent {
 	if (typeof item.text !== "string") throw new Error("Submission text must be a string");
 	return { text: item.text, images: imageList(item.images) };
 }
-/** Structural browser validation only. Byte sniffing/normalization belongs to server admission. */
 export function preparePluginSubmissionImage(value: unknown): Readonly<ImageContent> {
 	const item = object(clonePluginQuestionJson(value));
 	keys(item, ["type", "data", "mimeType"]);
 	if (item.type !== "image" || typeof item.mimeType !== "string" || !imageMimeTypes.has(item.mimeType) || typeof item.data !== "string" || !item.data.length || !base64.test(item.data)) throw new Error("Submission images require PNG, JPEG, WebP or GIF native base64 image blocks");
-	// Padding bits must be zero; accepting a permissive decoder's truncated input
-	// would hide malformed plugin output rather than validate native base64.
 	if ((item.data.endsWith("==") && (alphabet.indexOf(item.data.at(-3)!) & 15) !== 0) || (item.data.endsWith("=") && !item.data.endsWith("==") && (alphabet.indexOf(item.data.at(-2)!) & 3) !== 0)) throw new Error("Submission image data must be canonical base64");
 	return Object.freeze({ type: "image", data: item.data, mimeType: item.mimeType });
 }
@@ -108,14 +104,12 @@ function imageList(value: unknown): readonly Readonly<ImageContent>[] {
 	if (!Array.isArray(value)) throw new Error("Submission images must be an array");
 	return value.map(preparePluginSubmissionImage);
 }
-/** Detached transport array; structural validation only, with server byte processing still required. */
 export function validatePluginSubmissionImageArray(value: unknown): ImageContent[] {
 	return imageList(clonePluginQuestionJson(value)).map(image => ({ ...image }));
 }
 export function validatePluginSubmissionImages(value: unknown): PluginSubmissionImages {
 	return preparePluginSubmissionImages(value);
 }
-/** Validate optional transport channels and omit empty image arrays on write. */
 export function preparePluginSubmissionImages(value: unknown): PluginSubmissionImages {
 	const item = object(clonePluginQuestionJson(value));
 	keys(item, ["answer", "thinking", "readingThinking"], []);
@@ -147,7 +141,6 @@ function builtinAnswer(value: unknown): PluginBuiltinSubmissionAnswer {
 	return { ...item, images: imageList(item.images) } as unknown as PluginBuiltinSubmissionAnswer;
 }
 function nonempty(value: PluginSubmissionContent): boolean { return !!value.text.trim() || value.images.length > 0; }
-/** Strictly detach and freeze each hook's output; identity can never be returned as input. */
 export function preparePluginSubmission(input: unknown, target: PluginSubmissionTarget): PluginSubmission {
 	const item = object(clonePluginQuestionJson(input));
 	if (item.type !== target.type) throw new Error("Submission type cannot change");
@@ -167,7 +160,6 @@ export function preparePluginSubmission(input: unknown, target: PluginSubmission
 	return freeze({ type: "plugin-question-answer", answer: item.answer as ImmutableJson, answerImages: imageList(item.answerImages), thinking, readingThinking });
 }
 
-/** Validate raw fields against the private rendered question; buildAnswer remains the only grader. */
 export function validatePluginBuiltinSubmissionAnswer(question: QuestionData, answer: PluginBuiltinSubmissionAnswer): AnswerRequest {
 	const raw = builtinAnswer(object(clonePluginQuestionJson(answer)));
 	const values = raw.values ?? [], other = raw.other?.trim() ?? "", text = raw.text?.trim() ?? "";
@@ -182,8 +174,6 @@ export function validatePluginBuiltinSubmissionAnswer(question: QuestionData, an
 		if (question.mode === "single-select" && values.length + (other ? 1 : 0) > 1) throw new Error("A single-select answer requires one selection");
 		if (!raw.dontKnow && !values.length && !other) throw new Error("An answer selection is required");
 	}
-	// Preserve finite confidence even on dontKnow: existing buildAnswer deliberately
-	// drops it there, and owns rounding/clamping for real quiz selections.
 	return {
 		...(raw.dontKnow !== undefined ? { dontKnow: raw.dontKnow } : {}),
 		...(raw.values !== undefined ? { values: [...raw.values] } : {}),
@@ -193,7 +183,6 @@ export function validatePluginBuiltinSubmissionAnswer(question: QuestionData, an
 	};
 }
 
-/** Capture validated callbacks and priority without freezing a plugin-owned definition. */
 export function preparePluginSubmissionInterceptor(definition: PluginSubmissionInterceptor): Readonly<PluginSubmissionInterceptor> {
 	const item = object(definition);
 	if (typeof item.id !== "string" || !identifier.test(item.id)) throw new Error("Invalid submission interceptor id");
@@ -207,13 +196,11 @@ export function comparePluginSubmissionInterceptors(left: { pluginId: string; de
 	const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 	return compare(left.pluginId, right.pluginId) || compare(left.definition.id, right.definition.id);
 }
-/** Preserve the opaque host reference, never clone/freeze the target token itself. */
 export function copyPluginSubmissionTarget(target: PluginSubmissionTarget): PluginSubmissionTarget {
 	const { surfaceTarget, ...data } = target;
 	const copy = freeze(structuredClone(data));
 	return Object.freeze({ ...copy, surfaceTarget }) as PluginSubmissionTarget;
 }
-/** Current native history is host-owned and may contain explicit undefined fields. */
 export function copyPluginSubmissionHistory(messages: readonly LhMessage[]): PluginSubmissionContext["messages"] {
 	return freeze(structuredClone(messages)) as unknown as PluginSubmissionContext["messages"];
 }

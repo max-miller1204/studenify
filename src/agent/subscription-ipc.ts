@@ -7,8 +7,6 @@ interface PendingCall {
 	timer: ReturnType<typeof setTimeout>;
 }
 
-/** Next dev also uses parent/child IPC. Require the desktop launch markers
- * set by Electron startServer before trusting IPC as the desktop transport. */
 export function desktopIPCConnected(): boolean {
 	return process.env.LH_DESKTOP_SERVER === "1"
 		&& (process.env.LH_DESKTOP_API_SECRET?.length ?? 0) >= 64

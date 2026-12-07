@@ -1,62 +1,3 @@
-/**
- * THE WAKE PIPELINE (contracts.ts "THE ASYNC PROTOCOL" §4) — server-side
- * steer delivery for finished sub-agent jobs. Wave C (2026-09-26):
- * delivery rides pi's OWN steering queue when a run is live, and the
- * idle wake otherwise. One registry, two vehicles.
- *
- *   deliverJobResult(steer) — the runner calls this on job completion.
- *     The steer joins a per-chat serialized registry and the pump drives
- *     it along ONE of two paths:
- *
- *       1. LIVE RUN → pi steering: the marker is handed to the LIVE
- *          agent's steering queue (agent.steer). pi polls that queue at
- *          TURN BOUNDARIES — after a completed assistant message AND its
- *          tool results (never between a toolCall and its result), and
- *          again at the run's start (a continuation drains the queue
- *          BEFORE its first LLM call) — and CONTINUES THE SAME RUN: the
- *          marker joins the context mid-lesson, rides the live event
- *          stream (message_start/message_end), and lands in the record
- *          at that run's persist. This is the owner's 2026-09-26
- *          correction: a real lesson is one continuous teach→quiz→teach
- *          loop, so delivery must happen BETWEEN messages inside the
- *          run — waiting for the run to stop (follow-ups) only ever
- *          fires at a stopper exit, which is exactly when it must not.
- *          The question stopper runs BEFORE the post-turn poll and
- *          exits the loop, so a quiz-terminated run never injects: the
- *          handed marker strands (see settleSteers) and waits — the
- *          ANSWER run then picks it up at its start poll. probe-handoff
- *          markers NEVER take this path (owner ruling: the handoff must
- *          start the TEACHER's run — a record-level branch only a fresh
- *          wake can make).
- *       2. IDLE WAKE: no live turn. WAIT FOR IDLE (turn-liveness OR a
- *          dangling question — an unanswered client-side tool call breaks
- *          provider conversion), then fire ONE server-side wake turn
- *          carrying EVERY queued marker as its input appends (write-ahead
- *          persist, liveness, extraction — one code path, the same
- *          composition as a client request). A 409 means a client turn
- *          raced in — re-queue and retry with backoff. Idempotent per
- *          jobId (steerDelivered): a crashed wake or a duplicate deliver
- *          is skipped, not duplicated.
- *
- *   settleSteers(chatId, persisted) — the handler calls this at turn
- *     settlement (after unregisterLiveAgent): entries the run DELIVERED
- *     resolve + acknowledge delivery; entries handed to the dying
- *     run but never injected (stopper exit, abort, a missed final poll)
- *     return to pending and the pump restarts — no stranding, no loss.
- *
- *   Worker status ends at computation completion; JobRecord.delivery owns
- *     pending notices independently. Registry entries survive in-flight
- *     wakes, so duplicates share one promise. Failed starts remain pending
- *     without worker errors. Recovery restores known pending deliveries and
- *     re-spawns unfinished BUILTIN workers only. Plugin recovery reads
- *     canonical task records through an injected seam, never replaying
- *     plugin code. Legacy terminal jobs without delivery metadata are not replayed.
- *
- * All mutable state lives on globalThis (the turn-liveness lesson: Next dev
- * gives each route entry its own module instances — a module-level Map would
- * be a different object in each).
- */
-
 import {
 	buildAbortSteer,
 	buildJobFailureSteer,
@@ -76,13 +17,8 @@ import { connectionBackgroundAllowed, isSubscriptionProvider, onSubscriptionChan
 import { isTurnRunning } from "./turn-liveness.ts";
 import type { Agent } from "@earendil-works/pi-agent-core";
 
-/** Fires one server-side teacher turn: (chatId, input) → HTTP-ish status.
- *  Wave C: the input is the IDLE WAKE — every queued marker as the turn's
- *  input appends (the handler appends them natively under the wake's own
- *  turn claim; one composition for every turn). */
 export type TurnRunner = (chatId: string, input: TurnInput) => Promise<number>;
 
-/** Re-runs a job's sub-agent loop (crash recovery for orphaned jobs). */
 export type JobRespawn = (jobId: string) => void;
 export type PluginJobRecovery = (job: JobRecord) => Promise<void>;
 export function setPluginJobRecovery(recover: PluginJobRecovery): void {
@@ -92,19 +28,11 @@ export function setPluginJobRecovery(recover: PluginJobRecovery): void {
 interface QueuedSteer {
 	steer: SteerMessage;
 	promise: Promise<void>;
-	/** Wake cargo remains owned here, but must not steer into its own run. */
 	waking?: boolean;
-	/** The constructed vehicle, once startup claims a turn. Until then only
-	 * the pump owns waking: an unrelated foreground settlement cannot free it. */
 	wakeAgent?: Agent;
-	/** A failed start waits for a learner run or process restart, not a timer. */
 	deferred?: boolean;
 	resolve: () => void;
 	reject: (reason: Error) => void;
-	/** The live agent this marker was steered into (agent.steer) — set by
-	 *  the hand-off helper. Guards double-handoff (a re-pumped loop or a
-	 *  re-registered run must not re-queue what a run already holds) and is
-	 *  CLEARED at settlement for markers the dying run never injected. */
 	handedTo?: Agent;
 }
 
@@ -112,23 +40,10 @@ interface WakeState {
 	turnRunner?: TurnRunner;
 	respawn?: JobRespawn;
 	recoverPlugin?: PluginJobRecovery;
-	/** chatId → steers awaiting delivery, in arrival order. The single
-	 *  delivery registry (Wave C: the agent's own follow-up queue is a
-	 *  per-run VEHICLE, not the registry — settlement reconciles here). */
 	queues: Map<string, QueuedSteer[]>;
-	/** chatId → user-steered messages awaiting drain (composer steering,
-	 *  2026-10-03). Same deliver-or-requeue lifecycle as job markers: the
-	 *  live agent's steering queue is the VEHICLE, this is the registry —
-	 *  a steer stranded behind a question or an abort stays parked here
-	 *  and rides the chat's NEXT run (handOffEligible). */
 	userSteers: Map<string, UserSteerEntry[]>;
-	/** chatId → the agent of the CURRENTLY streaming turn (cleared at
-	 *  settlement, before settleSteers). The pump's live path hands
-	 *  markers to this agent's follow-up queue. */
 	liveAgents: Map<string, Agent>;
-	/** Chats whose pump loop is currently active (serialization per chat). */
 	pumping: Set<string>;
-	/** Throttle bookkeeping for the stale-job sweep. */
 	lastSweepAt: number;
 	stopConnectionWatch?: () => void;
 	automaticDeferred: WeakSet<Agent>;
@@ -143,49 +58,27 @@ function state(): WakeState {
 	return (g.__lhWakePipeline ??= { queues: new Map(), liveAgents: new Map(), userSteers: new Map(), pumping: new Set(), lastSweepAt: 0, automaticDeferred: new WeakSet() });
 }
 
-/** chat-handler wires this at module init: its adapter around handleChatRequest. */
 export function setTurnRunner(run: TurnRunner): void {
 	state().turnRunner = run;
 }
 
-/** chat-handler wires this at module init: its job runner's runJob. */
 export function setJobRespawn(respawn: JobRespawn): void {
 	state().respawn = respawn;
 }
 
 const POLL_MS = 400;
-/** After the gates open, wait a beat before firing — a client that just
- *  answered a question is about to send its continuation; don't 409 it.
- *
- *  Evidence for 750: the race window is exactly the learner's answer→POST
- *  flight — sendAutomaticallyWhen dispatches synchronously on addToolOutput,
- *  the answer hits the record only at the write-ahead persist, and beginTurn
- *  flips the turn registry immediately after, all before the grace can fire
- *  (measured localhost RTT ~10ms; typical LAN/production RTT <300ms). 750ms
- *  is 2.5× the worst realistic flight. A miss self-heals: the pump rechecks
- *  the gates after the grace AND the wake pipeline retries 409s with a
- *  backoff ramp — and since the transport's merge-retry (chat-transport.ts)
- *  made client 409s non-fatal, even a pathological RTT degrades gracefully.
- *  (Was 1500 — pure guess; 750 claws back 750ms of post-answer delivery
- *  latency without weakening the guard.) */
 const GRACE_MS = 750;
-/** 409 backoff: capped ramp so a busy client can't spin the pump. */
 const RETRY_BACKOFF_MS = [500, 1000, 2000, 5000] as const;
 
 function delay(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** The job a steer belongs to, if it is a job steer (result/abort);
- *  probe-handoff steers have no job — null. */
 function jobIdOf(steer: SteerMessage): string | null {
 	const details = steer.details as { jobId?: string } | undefined;
 	return typeof details?.jobId === "string" ? details.jobId : null;
 }
 
-/** Call only after canonical conversation persistence. Streaming visibility
- * is not durable acceptance. The saved marker wins over delivery-bookkeeping
- * failures; acknowledging delivery never changes the worker's outcome. */
 export function noteSteersDurable(chatId: string, persisted: readonly LhMessage[]): void {
 	for (const message of persisted) {
 		if (message.role === "custom") finalizeSteer(message);
@@ -207,7 +100,6 @@ function completeEntry(chatId: string, entry: QueuedSteer): void {
 	entry.resolve();
 }
 
-/** Deletion discards the session's obligations, never wakes a deleted chat. */
 export function discardChatDeliveries(chatId: string): void {
 	const s = state();
 	const queue = s.queues.get(chatId) ?? [];
@@ -216,16 +108,11 @@ export function discardChatDeliveries(chatId: string): void {
 	for (const entry of queue) entry.resolve();
 }
 
-/** Finalize a delivered steer's job bookkeeping — job steers only. */
 function finalizeSteer(steer: SteerMessage): void {
 	const jobId = jobIdOf(steer);
 	if (jobId) finalizeJob(jobId);
 }
 
-/** Queue one logical delivery per ID, including in-flight wake cargo.
- * Job promises resolve on durable marker acceptance (or session deletion);
- * failed starts stay pending. Non-job probe handoffs keep their existing
- * wake-acceptance/error semantics. Workers never await this promise. */
 export function deliverJobResult(steer: SteerMessage): Promise<void> {
 	const chatId = chatIdOf(steer);
 	const entry = queueSteer(chatId, steer);
@@ -240,7 +127,6 @@ function queueSteer(chatId: string, steer: SteerMessage): QueuedSteer {
 	let resolve!: () => void;
 	let reject!: (error: Error) => void;
 	const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
-	// Recovery/registration may own an entry with no waiting caller.
 	void promise.catch(() => undefined);
 	const entry: QueuedSteer = { steer, promise, resolve, reject };
 	queue.push(entry);
@@ -248,14 +134,6 @@ function queueSteer(chatId: string, steer: SteerMessage): QueuedSteer {
 	return entry;
 }
 
-/** Hand every eligible pending marker to a live agent's steering queue
- *  (idempotent per agent via handedTo). Called from BOTH the pump's live
- *  path and registerLiveAgent — a parked marker (stranded behind a quiz)
- *  must not wait for the pump loop to notice the new run: the handler
- *  registers the answer run's agent BEFORE runPiTurn, so this hand-off
- *  beats the loop's synchronous start-poll drain and the marker rides the
- *  run's FIRST LLM call (the native equivalent of the old continuation
- *  coalescing). */
 export function automaticFollowUpAllowed(chatId: string, agent?: Agent): boolean {
 	if (agent && state().automaticDeferred.has(agent)) return false;
 	const provider = agent?.state?.model?.provider ?? resolveConversationSpec(stores.chatStore.getChat(chatId)?.settings, effectiveSettings().models.strong)?.provider;
@@ -264,9 +142,6 @@ export function automaticFollowUpAllowed(chatId: string, agent?: Agent): boolean
 
 function handOffEligible(chatId: string, agent: Agent): void {
 	const queue = state().queues.get(chatId);
-	// Keep automatic results in their owning registry. Never mix them into a
-	// foreground batch without express account consent. Learner steers below
-	// remain deliverable, including the first poll of an answer run.
 	if (automaticFollowUpAllowed(chatId, agent) && queue && queue.length > 0) {
 		for (const entry of queue) {
 			if (!entry.waking && !entry.deferred && entry.handedTo !== agent && entry.steer.customType !== "probe-handoff") {
@@ -275,10 +150,6 @@ function handOffEligible(chatId: string, agent: Agent): void {
 			}
 		}
 	}
-	// User steers (2026-10-03): same hand-off, any live run — a steer
-	// stranded behind a question or abort rides the chat's next run's
-	// first boundary. No probe-handoff exclusion: these are learner
-	// words, owed to whatever run is live.
 	const userQueue = state().userSteers.get(chatId);
 	if (userQueue && userQueue.length > 0) {
 		for (const entry of userQueue) {
@@ -290,12 +161,6 @@ function handOffEligible(chatId: string, agent: Agent): void {
 	}
 }
 
-/** The chat-handler registers the CURRENTLY STREAMING turn's agent BEFORE
- *  runPiTurn (the loop's start steering-poll drains synchronously inside
- *  that call — a later registration would miss it). Pending registry
- *  markers are steered into the run right here. The settle seam cannot
- *  beat the registration: settlement needs a streamed response, which
- *  never happens inside the constructor call. */
 export function registerLiveAgent(chatId: string, agent: Agent, allowDeferred = true, wakeSteerIds?: ReadonlySet<string>): void {
 	state().liveAgents.set(chatId, agent);
 	restorePendingDeliveries(chatId);
@@ -306,17 +171,11 @@ export function registerLiveAgent(chatId: string, agent: Agent, allowDeferred = 
 	handOffEligible(chatId, agent);
 }
 
-/** A parked user steer: the message plus the agent it was last handed to
- *  (the double-handoff guard — a reconcile keeps it only when its id
- *  never landed in the persisted record). */
 export interface UserSteerEntry {
 	message: LhMessage;
 	handedTo?: Agent;
 }
 
-/** Async composer admission keeps the live agent private. Future chat settings
- * are deliberately irrelevant: this steer belongs to the captured live run.
- * Settling keeps the existing send fallback; replacements must never retarget. */
 export async function prepareAndSteerChat(chatId: string, input: UserSteerInput): Promise<"accepted" | "settled" | "stale"> {
 	const agent = state().liveAgents.get(chatId);
 	if (!agent) return "settled";
@@ -331,13 +190,9 @@ export async function prepareAndSteerChat(chatId: string, input: UserSteerInput)
 	const current = state().liveAgents.get(chatId);
 	if (!current) return "settled";
 	if (current !== agent || current.state.model !== model || submissionImagePolicyKey({ model }) !== policy) return "stale";
-	// No await may separate the identity/policy check from this registry handoff.
 	return steerLiveChat(chatId, newUserSteer(text, id, images)) ? "accepted" : "settled";
 }
 
-/** Synchronous live handoff. The registry copy preserves the existing
- * memory-only stranding safety net: undelivered steers ride the next run.
- * No live agent means the caller may fall back to an ordinary send. */
 export function steerLiveChat(chatId: string, message: LhMessage): boolean {
 	const agent = state().liveAgents.get(chatId);
 	if (!agent) return false;
@@ -350,10 +205,6 @@ export function steerLiveChat(chatId: string, message: LhMessage): boolean {
 	return true;
 }
 
-/** TURN SETTLEMENT RECONCILIATION for user steers: delivered ids drop
- *  (the record holds them); undelivered stay parked for the next run.
- *  Memory-only by design (same tradeoff as job markers): a server
- *  restart drops parked steers — and the whole turn dies with it anyway. */
 export function reconcileUserSteers(chatId: string, persisted: readonly LhMessage[]): void {
 	const q = state().userSteers.get(chatId);
 	if (!q || q.length === 0) return;
@@ -363,16 +214,12 @@ export function reconcileUserSteers(chatId: string, persisted: readonly LhMessag
 	else state().userSteers.set(chatId, kept);
 }
 
-/** Clear the live agent at settlement — MUST run before settleSteers so the
- *  reconciliation's re-pump can never hand a marker to the dying agent. */
 export function unregisterLiveAgent(chatId: string): void {
 	const agent = state().liveAgents.get(chatId);
 	if (agent) state().automaticDeferred.delete(agent);
 	state().liveAgents.delete(chatId);
 }
 
-/** Restore exact registry objects after native drain but before dispatch.
- * The vehicle is disposable; result ownership/promises are not. */
 export function restoreUncommittedAutomatic(chatId: string, agent: Agent, automaticIds: ReadonlySet<string>, retainedIds: ReadonlySet<string>): void {
 	const s = state();
 	s.automaticDeferred.add(agent);
@@ -385,19 +232,6 @@ export function restoreUncommittedAutomatic(chatId: string, agent: Agent, automa
 	}
 }
 
-/** TURN SETTLEMENT RECONCILIATION (Wave C): the handler calls this AFTER
- * unregisterLiveAgent, with the run's persisted messages. Two jobs:
- *
- *   - entries whose marker the run DELIVERED (in-run follow-up injection —
- *     their ids are in the persisted slice) resolve and acknowledge delivery;
- *   - entries handed to the dying run but never injected (the question
- *     stopper exited before the follow-up poll; an abort; a delivery that
- *     raced the final poll) return to PENDING (handedTo cleared) and the
- *     pump restarts — the idle wake delivers them once the gates open.
- *
- * This is what makes the live hand-off safe: pi owns no retry for a marker
- * stranded in a settled agent's queue, so the registry stays the truth and
- * the dead agent's copy is simply abandoned (GC'd with the agent). */
 export function settleSteers(chatId: string, persisted: { id?: string }[], failed = false, settledAgent?: Agent): void {
 	const queue = state().queues.get(chatId);
 	if (!queue || queue.length === 0) return;
@@ -423,26 +257,11 @@ export function settleSteers(chatId: string, persisted: { id?: string }[], faile
 	}
 }
 
-/** Result of an abort attempt — the endpoint maps these to HTTP. */
 export interface AbortOutcome {
 	ok: boolean;
 	reason?: "not_found" | "not_running";
 }
 
-/**
- * ABORT (2026-09 dock semantics, user-decided): real kill, error with
- * reason, the teacher still learns. The dock's END button reaches this
- * through POST /api/activity/abort (body {kind: "job", id: jobId}); the
- * route is master's thin composition — this is the job-side mechanism.
- * Completed computation cannot be aborted: its pending result belongs to
- * the session. For unfinished computation, save error "Aborted by learner"
- * and its pending abort notice BEFORE firing synchronous worker callbacks.
- * Then kill the registered worker and queue the deterministic abort marker.
- * Delivery acknowledgement never overwrites the computation outcome.
- *
- * The runner writes the usage folded so far in its finally (merge patch),
- * so an aborted job's money record survives the kill.
- */
 export function abortJob(jobId: string): AbortOutcome {
 	const job = stores.jobStore.getJob(jobId);
 	if (!job) return { ok: false, reason: "not_found" };
@@ -458,34 +277,19 @@ export function abortJob(jobId: string): AbortOutcome {
 	});
 	fireJobAbort(jobId);
 	void deliverJobResult(buildAbortSteer(job)).catch(() => {
-		/* The saved pending abort notice remains owned by the session. */
 	});
 	return { ok: true };
 }
 
 function chatIdOf(steer: SteerMessage): string {
-	// The probe handoff carries its chat directly in the marker details (the
-	// job record would say it too, but the details are the cheap path).
 	if (steer.customType === "probe-handoff") {
 		return (steer.details as { chatId: string }).chatId;
 	}
-	// The chat is resolvable from the job record; the steer's details
-	// carry jobId, which indexes the store.
 	const jobId = jobIdOf(steer);
 	const job = jobId ? stores.jobStore.getJob(jobId) : undefined;
 	return job?.chatId ?? "";
 }
 
-/**
- * The per-chat pump: delivers the registry along pi's two native paths.
- * Only one loop per chat at a time; later arrivals ride the registry.
- *
- * Each iteration first clears dead weight (gone chat, already-delivered
- * markers), then picks the vehicle: a LIVE turn takes every eligible
- * marker via agent.followUp (the run continues at its own stop — nothing
- * more to do here until settlement re-pumps); otherwise the IDLE WAKE
- * fires ONE turn carrying every pending marker as its input appends.
- */
 async function pump(chatId: string): Promise<void> {
 	if (!chatId) return;
 	const s = state();
@@ -500,7 +304,6 @@ async function pump(chatId: string): Promise<void> {
 				return;
 			}
 
-			// Gone chat: nothing to deliver into.
 			const record = stores.chatStore.getChat(chatId);
 			if (!record) {
 				s.queues.delete(chatId);
@@ -510,32 +313,20 @@ async function pump(chatId: string): Promise<void> {
 				continue;
 			}
 
-			// Idempotent delivery: the transcript already carries these steers
-			// (an in-run injection persisted, a wake completed, or a duplicate
-			// deliver raced in). Resolve and flip without re-firing anything.
 			noteSteersDurable(chatId, record.messages);
 			const stillPending = (s.queues.get(chatId) ?? []).filter((entry) => !entry.waking && !entry.deferred);
 			if (stillPending.length === 0) { parked = true; return; }
 			if (!automaticFollowUpAllowed(chatId, s.liveAgents.get(chatId))) { parked = true; return; }
 
-			// VEHICLE 1 — THE LIVE RUN: pi's steering queue. The agent of the
-			// streaming turn takes every eligible marker; pi injects at the
-			// next turn boundary (message_start/message_end on the live wire,
-			// between completed assistant+toolResult units) and continues the
-			// run. Delivery resolves at settlement (settleSteers). Nothing else
-			// to do in this loop iteration — the turn owns the delivery.
 			const live = s.liveAgents.get(chatId);
 			if (live && isTurnRunning(chatId)) {
 				handOffEligible(chatId, live);
 				const handable = stillPending.filter((e) => e.handedTo === live);
-				// probe-handoffs never ride a live run (owner ruling: the
-				// handoff must START the teacher's run) — if any remain
-				// pending, wait the run out and loop to the wake below.
 				const handoffWaits = stillPending.some(
 					(e) => e.steer.customType === "probe-handoff",
 				);
 				if (handable.length > 0 && !handoffWaits) {
-					return; // the run delivers; settleSteers re-pumps the rest
+					return;
 				}
 				if (handable.length > 0) {
 					await delay(POLL_MS);
@@ -544,21 +335,13 @@ async function pump(chatId: string): Promise<void> {
 				}
 			}
 
-			// VEHICLE 2 — THE IDLE WAKE: one server-side turn carrying EVERY
-			// pending marker as its input appends (the handler write-ahead
-			// persists them under the wake's own turn claim).
 			await waitForIdle(chatId);
 
-			// Re-fetch AFTER the gates open — waitForIdle can wait out a quiz
-			// answer (minutes), and sending the pre-wait snapshot would clobber
-			// the client's answer + continuation in the write-ahead persist.
 			const fresh = stores.chatStore.getChat(chatId);
 			if (!fresh) {
-				continue; // the gone-chat branch rejects next iteration
+				continue;
 			}
 
-			// The runner is required — chat-handler sets it at init. If some
-			// module instance missed the wiring, fail loudly rather than hang.
 			if (!s.turnRunner) {
 				const err = new Error("wake pipeline: no turn runner wired (setTurnRunner)");
 				for (const entry of stillPending) deferOrReject(chatId, entry, err);
@@ -566,34 +349,18 @@ async function pump(chatId: string): Promise<void> {
 				return;
 			}
 
-			// A live run may have delivered some markers while the gates were
-			// closed — re-check: only still-missing markers ride the wake.
 			noteSteersDurable(chatId, fresh.messages);
 			const fire = (s.queues.get(chatId) ?? []).filter((entry) => !entry.waking && !entry.deferred && !entry.handedTo);
 			if (fire.length === 0) return;
 
-			// THE DISMISSAL PAUSE (owner design 2026-10-03, "A2"): the record
-			// ends in a user dismissal — the session waits for the USER. Hold
-			// every marker in the queue (no wake fires) and return; the user's
-			// next send is the wake that carries them (the in-run vehicle below
-			// hands them to that turn once the text-claim lands — until then,
-			// settlement re-pumps and lands them right after it). The pause is
-			// derived from the tail, so any user message un-holds by construction.
-			// An interrupted question-recovery request also waits for explicit
-			// input; a queued job must not restart its replacement turn.
 			if (endsInDismissal(fresh.messages) || endsInQuestionRecovery(fresh.messages) || !automaticFollowUpAllowed(chatId)) {
 				parked = true;
 				return;
 			}
 
-			// Keep ownership through the wake. The flag excludes cargo from
-			// its own live-agent handoff while duplicate callers share it.
 			for (const entry of fire) entry.waking = true;
 			const steers = fire.map((e) => e.steer);
 
-			// Fire the wake with cargo still registered. A 409 releases its
-			// vehicle flag and retries after the existing backoff, without
-			// appending another registry entry.
 			const status = await s.turnRunner(chatId, { type: "steers", steers }).catch((err: unknown) => {
 				console.error(`[steer ${steers.map((x) => x.id).join(",")}] wake turn crashed:`, err);
 				return -1;
@@ -610,28 +377,19 @@ async function pump(chatId: string): Promise<void> {
 			attempt = 0;
 			for (const entry of owned) {
 				if (status === 200 && !jobIdOf(entry.steer)) {
-					// Preserve the non-job probe handoff's acceptance semantics.
 					completeEntry(chatId, entry);
 				} else if (status !== 200 || !isTurnRunning(chatId)) {
 					deferOrReject(chatId, entry, new Error(`wake turn did not persist steer (status ${status})`));
 				}
-				// An accepted live turn still owns its cargo until canonical save
-				// or settlement. HTTP 200 alone is not a durable marker receipt.
 			}
 		}
 	} finally {
 		s.pumping.delete(chatId);
-		// A steer may have arrived between the last check and the finally —
-		// restart the pump rather than strand it. Entries already handed to
-		// a live run are NOT stragglers (settleSteers owns their resurrection)
-		// — restarting for them would just park in waitForIdle forever.
 		const q = state().queues.get(chatId) ?? [];
 		if (!parked && automaticFollowUpAllowed(chatId, state().liveAgents.get(chatId)) && q.some((e) => e.handedTo === undefined && !e.waking && !e.deferred)) void pump(chatId);
 	}
 }
 
-// Connection changes are the only wake for consent-deferred automatic work.
-// No retry timer, inference, or API-key fallback is started while consent is off.
 state().stopConnectionWatch?.();
 state().stopConnectionWatch = onSubscriptionChange(() => {
 	const s = state();
@@ -643,7 +401,7 @@ state().stopConnectionWatch = onSubscriptionChange(() => {
 		agent.clearSteeringQueue();
 		for (const entry of pending) entry.handedTo = undefined;
 		for (const entry of s.userSteers.get(chatId) ?? []) if (!consumed.has(entry.message.id)) entry.handedTo = undefined;
-		handOffEligible(chatId, agent); // only unconsumed learner input; never replay consumed steers
+		handOffEligible(chatId, agent);
 	}
 	for (const chatId of s.queues.keys()) {
 		if (automaticFollowUpAllowed(chatId, s.liveAgents.get(chatId))) void pump(chatId);
@@ -662,7 +420,6 @@ function deferOrReject(chatId: string, entry: QueuedSteer, error: Error): void {
 	}
 }
 
-/** Acknowledge session delivery without changing the worker outcome. */
 function finalizeJob(jobId: string): void {
 	try {
 		let job = stores.jobStore.getJob(jobId);
@@ -671,8 +428,6 @@ function finalizeJob(jobId: string): void {
 		if (job.delivery?.status !== "pending") return;
 		stores.jobStore.updateJob(jobId, { delivery: { ...job.delivery, status: "delivered" } });
 	} catch (error) {
-		// The conversation is already durable. A bookkeeping failure must
-		// never replay that marker or turn a successful worker into a failure.
 		console.error(`[job ${jobId}] delivery acknowledgement failed:`, error);
 	}
 }
@@ -686,17 +441,12 @@ function normalizeLegacyResult(job: JobRecord): JobRecord {
 	}) ?? job;
 }
 
-/** Restore known obligations only; old terminal records are never replayed. */
 function restorePendingDeliveries(chatId: string): void {
 	const record = stores.chatStore.getChat(chatId);
 	if (!record) return;
 	noteSteersDurable(chatId, record.messages);
 	for (const stored of stores.jobStore.listJobs(chatId)) {
 		const live = isJobLive(stored.id);
-		// Plugin result preparation persists an honest generic fallback before
-		// awaiting the author formatter. Do not deliver that fallback early
-		// while the live formatter still owns preparation; a restart has no
-		// registration and can restore it without replaying author code.
 		if (stored.kind === "plugin" && live && !(state().queues.get(chatId) ?? []).some((entry) => jobIdOf(entry.steer) === stored.id)) continue;
 		const job = live ? stored : normalizeLegacyResult(stored);
 		if (job.delivery?.status !== "pending") continue;
@@ -709,13 +459,6 @@ function restorePendingDeliveries(chatId: string): void {
 	}
 }
 
-/**
- * Wait until the chat can take a wake turn: no turn in flight AND no
- * unanswered question call (the record's dangling question — the answer
- * arrives as its tool result, and no turn may run in the window). Poll;
- * the learner may take arbitrarily long to answer, and that is correct —
- * the steer fires right after their answer turn completes.
- */
 async function waitForIdle(chatId: string): Promise<void> {
 	for (;;) {
 		const record = stores.chatStore.getChat(chatId);
@@ -736,27 +479,8 @@ async function waitForIdle(chatId: string): Promise<void> {
 	}
 }
 
-// ─── crash recovery ──────────────────────────────────────────────────────────
-
 const SWEEP_THROTTLE_MS = 30_000;
 
-/**
- * The stale-job recovery sweep: at most once per SWEEP_THROTTLE_MS, it walks
- * every chat's jobs and recovers the ones a process death left behind. Its
- * production callers are the /api/jobs and /api/activity reads, through
- * listJobs, which skips it under NODE_ENV=test; tests call it directly.
- *
- * LIVENESS-GATED (accuracy wave, 2026-09-19): a "running" record without a
- * live loop registration (subagents/aborts.ts) is an orphan of a process
- * death. The sweep re-delivers its stored result (idempotently) or re-spawns
- * the loop, at once. (The old 15-minute age heuristic waited on ghosts AND
- * re-ran hung-but-alive loops beside themselves: the figure-maker incident,
- * 2026-09-18.) A record WITH a live registration is provably executing in
- * THIS process and is never touched, however old: a hung first model call
- * stays honestly running until END kills it. Terminal workers with known
- * pending delivery are restored independently; old terminal records without
- * delivery metadata are never inferred to owe a delivery.
- */
 export function recoverStaleJobs(): void {
 	const s = state();
 	const now = Date.now();
@@ -765,7 +489,7 @@ export function recoverStaleJobs(): void {
 	try {
 		for (const chat of stores.chatStore.listChats()) {
 			for (const job of stores.jobStore.listJobs(chat.id)) {
-				if (isJobLive(job.id)) continue; // never re-run beside live computation
+				if (isJobLive(job.id)) continue;
 				if (!stores.chatStore.getChat(job.chatId)) continue;
 				if (isTurnRunning(job.chatId)) continue;
 				const recovered = normalizeLegacyResult(job);
@@ -774,7 +498,6 @@ export function recoverStaleJobs(): void {
 					void pump(job.chatId);
 				} else if (job.status === "running" && !job.result) {
 					if (job.kind === "plugin") {
-						// Canonical task reads only; never respawn plugin tools/code.
 						if (s.recoverPlugin) void s.recoverPlugin(job).catch((error: unknown) => {
 							if (stores.jobStore.getJob(job.id)?.status !== "running") return;
 							const failure = `Plugin job recovery failed: ${String(error)}`;
@@ -783,7 +506,6 @@ export function recoverStaleJobs(): void {
 						});
 						continue;
 					}
-					// The sub-agent loop itself died with the process: re-spawn.
 					if (!s.respawn) continue;
 					stores.jobStore.updateJob(job.id, { activity: "recovering: re-running" });
 					s.respawn(job.id);
@@ -795,20 +517,11 @@ export function recoverStaleJobs(): void {
 	}
 }
 
-/** Full job records for one chat (+ lazy recovery). The /api/jobs route
- *  trims them with jobStatusOnly; the activity feed, its only other caller,
- *  keeps the full records. */
 export function listJobs(chatId: string): JobRecord[] {
 	if (process.env.NODE_ENV !== "test") recoverStaleJobs();
 	return stores.jobStore.listJobs(chatId);
 }
 
-/** The /api/jobs wire projection (docs/specs/jobs-payload.md): status only.
- *  It never carries `result`, `input`, `usage`, `delivery` or `plugin.input`;
- *  finished results reach clients through the saved transcript's steer
- *  marker. Only optional fields are left out, so it is still a JobRecord and
- *  the protocol format is unchanged. `error` stays whole: the refusal cards
- *  read its start. */
 export function jobStatusOnly(job: JobRecord): JobRecord {
 	const { id, kind, chatId, toolCallId, status, activity, createdAt, updatedAt, error, plugin } = job;
 	const view: JobRecord = { id, kind, chatId, toolCallId, status, activity, createdAt, updatedAt };

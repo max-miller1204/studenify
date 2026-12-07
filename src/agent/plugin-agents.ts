@@ -29,10 +29,6 @@ function callIdentifier(id: string): void {
 	if (typeof id !== "string" || !id.length || id.length > 512 || /[\x00-\x1f]/.test(id)) throw new Error("Invalid tool call id");
 }
 
-/** Find incomplete batches without fabricating tool answers. A later explicit user
- * input is a recovery boundary: the incomplete batch is omitted from model context,
- * but its native messages remain intact on disk. Genuine pending inputs cannot use
- * this escape hatch (send is rejected until they have all been answered). */
 function modelHistory(messages: AgentMessage[]): AgentMessage[] {
 	const result: AgentMessage[] = [];
 	for (let i = 0; i < messages.length; i++) {
@@ -68,11 +64,6 @@ interface Session {
 	notifyQueued?: boolean;
 }
 
-/** Native pi 1.4 Agent orchestration, independent of any transport or view.
- * run() only retries an existing runnable input; starting a task requires send().
- * No tools are replayed after restart, and no input-tool placeholders persist.
- * dispose requests cooperative cancellation; it does not wait for uncooperative
- * plugin code, and such code is prevented from making late managed writes. */
 export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAgentService {
 	const definitions = new Map<string, PluginAgentDefinition>();
 	const sessions = new Map<string, Session>();
@@ -88,9 +79,9 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 			s.notifyQueued = false;
 			if (disposed) return;
 			for (const listener of [...s.listeners]) {
-				try { listener(snapshot(s)); } catch { /* Views cannot fail a managed run. */ }
+				try { listener(snapshot(s)); } catch { }
 			}
-			try { deps.onChange?.(); } catch { /* Notification is not persistence. */ }
+			try { deps.onChange?.(); } catch { }
 		});
 	};
 	const commit = (s: Session, next: PluginAgentRecord) => {
@@ -102,7 +93,6 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 			s.poisoned = new Error(`Plugin agent persistence failed: ${errorText(error)}`);
 			s.run?.controller.abort();
 			s.run?.agent?.abort();
-			// Never install uncommitted accepted IDs, inputs, or successful results.
 			s.record = { ...s.record, status: "error", error: s.poisoned.message };
 			notify(s);
 			throw s.poisoned;
@@ -140,7 +130,7 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 	};
 	const launch = (s: Session, d: PluginAgentDefinition, purpose: PluginCallPurpose) => {
 		const run: Run = { controller: new AbortController(), cancelled: false };
-		s.run = run; // Reserve the writer before engine resolution or any other await.
+		s.run = run;
 		const active = () => {
 			if (disposed || run.cancelled || run.controller.signal.aborted || s.poisoned || definitions.get(d.id) !== d) {
 				throw new Error("Plugin agent run cancelled or unavailable");
@@ -161,7 +151,6 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 						active();
 						if (tool.kind === "input") {
 							inputs.set(id, clone(args));
-							// Runtime-only sentinel: never emitted as a persisted tool result.
 							return { content: [], details: null, terminate: true };
 						}
 						return tool.execute!(id, args, signal, onUpdate);
@@ -201,7 +190,6 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 				agent.subscribe((event) => {
 					active();
 					if (event.type === "message_update") {
-						// Keep ONE SDK-owned latest partial; copy only on observation/flush.
 						if (event.message.role !== "assistant") return;
 						s.partial = event.message;
 						if (!s.timer) {
@@ -218,13 +206,10 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 							commit(s, { ...s.record, messages: [...s.record.messages, m],
 								...(m.stopReason === "error" ? { error: m.errorMessage ?? "Provider error" } : {}) });
 							if (new Set(ids).size !== ids.length) throw new Error("Duplicate tool call IDs in assistant response");
-							// This awaited native subscription is the side-effect write barrier.
 							if (m.stopReason !== "aborted" && usageWasAdmitted(m.usage)) {
 								const reported = clone(m.usage);
 								recordDispatchedModel(reported, dispatchedModelOf(m.usage) ?? engine.model);
 								try { deps.onUsage?.(clone(d.model), reported); } catch {
-									// Accounting cannot rewrite an already committed response, but
-									// failures must be visible. Never log callback errors/request data.
 									console.error("[plugin-agents] Plugin accounting failure", { definitionId: d.id, sessionId: s.record.id });
 								}
 							}
@@ -237,7 +222,6 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 							}] });
 						} else {
 							inputs.delete(event.toolCallId);
-							// Checkpoint immediately, even while sibling tools are still running.
 							saveResult({ role: "toolResult", toolCallId: event.toolCallId, toolName: event.toolName,
 								content: event.result.content ?? [], details: event.result.details, usage: event.result.usage,
 								isError: event.isError, ...(event.durationMs === undefined ? {} : { durationMs: event.durationMs }), timestamp: Date.now() });
@@ -253,7 +237,7 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 					: s.record.pending.length ? "waiting" : "idle" });
 			} catch (error) {
 				if (!disposed && !run.cancelled && !s.poisoned) {
-					try { commit(s, { ...s.record, status: "error", error: errorText(error) }); } catch { /* commit already failed closed */ }
+					try { commit(s, { ...s.record, status: "error", error: errorText(error) }); } catch { }
 				}
 			} finally {
 				if (s.run === run) s.run = undefined;
@@ -337,7 +321,6 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 			const result = tool.formatResult ? tool.formatResult(clone(json)) : { content: [{ type: "text" as const, text: serialized }], details: json };
 			if (result.isError || !Array.isArray(result.content)) throw new Error("Answer formatter must return a successful tool result");
 			const remaining = s.record.pending.filter((p) => p !== pending);
-			// Source-order tool results, regardless of the order external answers arrive.
 			const messages = [...s.record.messages];
 			let start = messages.length - 1;
 			while (start >= 0 && messages[start]!.role !== "assistant") start--;
@@ -354,7 +337,7 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 			const s = session(id);
 			if (!accept(s, options)) return snapshot(s);
 			if (s.record.pending.length) throw new Error("External inputs are pending; answer all pending calls before resuming");
-			modelHistory(s.record.messages); // Reject unsafe side-effect replay before acceptance.
+			modelHistory(s.record.messages);
 			if (!s.record.messages.length || s.record.messages.at(-1)?.role === "assistant") throw new Error("No runnable persisted input; use .send(id, explicitPrompt, {requestId, purpose:'background'}) to start a task");
 			accepted(s, options, { status: "running" });
 			launch(s, definition(s), options.purpose ?? "background");
@@ -381,7 +364,7 @@ export function createPluginAgentService(deps: PluginAgentServiceDeps): PluginAg
 			if (failure) throw failure;
 		},
 	};
-	const disabled = () => { void service.dispose().catch(() => { /* Writes failed closed; no further work is allowed. */ }); };
+	const disabled = () => { void service.dispose().catch(() => { }); };
 	deps.signal?.addEventListener("abort", disabled, { once: true });
 	if (deps.signal?.aborted) disabled();
 	return service;

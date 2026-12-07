@@ -15,7 +15,6 @@ function isResizeImageWorkerResponse(value: unknown): value is ResizeImageWorker
 async function resizeImageInWorker(workerPath: string, inputBytes: Uint8Array, mimeType: string, options?: ModelImageResizeOptions): Promise<ResizedImage | null> {
 	const worker = new Worker(workerPath);
 	try {
-		// Transfer a worker-owned copy so the caller's bytes remain intact.
 		const inputBytesForWorker = new Uint8Array(inputBytes);
 		return await new Promise((resolve, reject) => {
 			let settled = false;
@@ -30,7 +29,6 @@ async function resizeImageInWorker(workerPath: string, inputBytes: Uint8Array, m
 				reject(error);
 			};
 			worker.on("message", (message: unknown) => {
-				// Ignore Node's own worker-channel messages (e.g. node --watch).
 				if (!isResizeImageWorkerResponse(message)) return;
 				if ("error" in message) fail(new Error(message.error));
 				else settle(message.result);
@@ -47,9 +45,6 @@ async function resizeImageInWorker(workerPath: string, inputBytes: Uint8Array, m
 }
 
 export async function resizeImage(inputBytes: Uint8Array, mimeType: string, options?: ModelImageResizeOptions): Promise<ResizedImage | null> {
-	// Source-vs-runtime adaptation: Next bundles the TS orchestration, but traces
-	// unbundled .mjs worker/core/EXIF/Photon resources at this cwd-relative path.
-	// The packaged server's cwd is the standalone root. No Bun path is needed.
 	const workerPath = path.join(process.cwd(), "src/agent/image-processing/resize-worker.mjs");
 	try {
 		return await resizeImageInWorker(workerPath, inputBytes, mimeType, options);

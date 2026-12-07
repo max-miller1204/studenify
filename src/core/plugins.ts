@@ -1,6 +1,3 @@
-/** Plugin API v1. Browser-safe contracts; runtime code is trusted local code.
- * The portable SDK is type-only: use supplied context objects at runtime, not
- * runtime imports of these source helpers/constants or private host modules. */
 import type { AssistantMessage, AssistantMessageEvent, Context, SimpleStreamOptions, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { TSchema } from "typebox";
@@ -372,7 +369,6 @@ export interface PluginFrontendModule {
 	activate(context: PluginFrontendContext): void | PluginCleanup | Promise<void | PluginCleanup>;
 }
 
-/** No loosely coercing malformed manifests or executing incompatible packages. */
 export function parsePluginManifest(value: unknown, folder: string, appVersion: string): PluginManifest {
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("manifest.json must be an object");
 	const m = value as Record<string, unknown>;

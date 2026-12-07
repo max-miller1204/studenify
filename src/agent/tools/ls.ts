@@ -26,8 +26,6 @@ const lsInput = Type.Object({
 	),
 });
 
-/** `resolveAttachment` lets `path` name an uploaded folder of the current
- * chat (`attachment:<id>` or a subfolder of it), in restricted mode too. */
 export function createLsTool(resolveAttachment?: ResolveAttachment): AgentTool<typeof lsInput> {
 	return {
 		name: "ls",
@@ -63,7 +61,6 @@ export function createLsTool(resolveAttachment?: ResolveAttachment): AgentTool<t
 				throw new Error(`Cannot read directory: ${upload ? learnerFileErrorMessage(e, upload) : (e as Error).message}`);
 			}
 
-			// pi: alphabetical, case-insensitive.
 			entries.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 
 			const effectiveLimit = input.limit ?? DEFAULT_LIMIT;
@@ -79,7 +76,6 @@ export function createLsTool(resolveAttachment?: ResolveAttachment): AgentTool<t
 					const entryStat = await (upload ? fs.lstat(fullPath) : fs.stat(fullPath));
 					lines.push(entryStat.isDirectory() ? `${entry}/` : entry);
 				} catch {
-					// pi: skip entries it cannot stat
 				}
 			}
 

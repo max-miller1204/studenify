@@ -22,25 +22,15 @@ import {
 
 export { MAX_RELEASED_AT_LENGTH };
 
-/** One version's notes. Items are plain sentences; `**Label.** detail` renders the label bold. */
 export interface ReleaseNoteGroup {
 	version: string;
-	/** ISO time from the feed, or YYYY-MM-DD from a nightly's build day, when known. */
 	releasedAt?: string;
 	items: string[];
-	/** How many changes the release has, items cut by the limits included ("N more changes on GitHub"). Defaults to the items, plus the intro. */
 	totalItems?: number;
 	/** A generated summary's paragraph, shown instead of the items (T3: "**3 bug fixes.**" with no highlights). */
 	intro?: string;
-	/** A generated summary's counts, for example "12 changes from 2 contributors": the release link's label. */
 	stats?: string;
-	/** A generated summary's last line, for example "Plus 3 more bug fixes.". */
 	footer?: string;
-	/**
-	 * Whether the last of `items` is the old-client copy of the intro or footer (true), or a real item
-	 * (false). Decided where the whole list is known, before the item limits cut it, and carried
-	 * through every later copy of the group. Absent in groups stored before it existed: see withoutSummaryEcho.
-	 */
 	summaryCopy?: boolean;
 }
 
@@ -57,7 +47,6 @@ export const withoutSummaryEcho: (items: readonly string[], summary: { intro?: s
 export const totalReleaseItems: (group: ReleaseNoteGroup) => number = sharedTotalReleaseItems;
 export const truncateReleaseNoteItem: (item: string) => string = sharedTruncateItem;
 
-/** The update feed's pointer: the version it offers and when that release was published. */
 export interface OfferedRelease {
 	version: string;
 	releasedAt?: unknown;
@@ -71,12 +60,10 @@ export interface OfferedRelease {
  */
 export const noteReleasedAt: (own: unknown, version: string, offered?: OfferedRelease) => string | undefined = sharedNoteReleasedAt;
 
-/** Cap a newest-first list to what the UI shows; the rest is counted. */
 export function capReleaseNoteGroups(groups: readonly ReleaseNoteGroup[]): { releaseNotes: ReleaseNoteGroup[]; omittedReleaseCount: number } {
 	const shown = groups.slice(0, MAX_RELEASE_NOTE_GROUPS).map((group) => ({
 		...group,
 		totalItems: totalReleaseItems(group),
-		// A cut takes the copy off the end first: nothing left of it.
 		...(group.items.length > MAX_RELEASE_NOTE_ITEMS && group.summaryCopy !== undefined ? { summaryCopy: false } : {}),
 		items: group.items.slice(0, MAX_RELEASE_NOTE_ITEMS).map(truncateReleaseNoteItem),
 	}));

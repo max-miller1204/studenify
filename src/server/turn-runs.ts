@@ -1,9 +1,3 @@
-/**
- * Ephemeral running-turn registry and transient settlement failure notices.
- * Stored on globalThis because Next.js dev compiles each route as its own
- * module instance.
- */
-
 import type { PiTurnHandle } from "./pi/ui-stream.ts";
 
 interface LhTurnRunsGlobal {

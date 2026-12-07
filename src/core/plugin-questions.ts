@@ -1,4 +1,3 @@
-/** Bounded plugin-question contracts and browser-safe saved-authority helpers. */
 import type { Static, TSchema } from "typebox";
 import type { PluginCleanup } from "./plugins.ts";
 import { checkPluginSchema, preparePluginSchema } from "./plugin-validation.ts";
@@ -155,8 +154,6 @@ export function readPluginQuestionAnnotation(value: unknown, expectedOccurrence?
 	try {
 		const cache = expectedOccurrence ? boundAnnotations : annotations;
 		const result = cache.read(value, expectedOccurrence ? pluginQuestionOccurrenceKey(expectedOccurrence) : undefined, () => readAnnotation(value, expectedOccurrence));
-		// A successfully hydrated, immutable snapshot is already canonical. Keep
-		// bound reads separate so a mismatched occurrence cannot poison this entry.
 		if (result.status === "posed") annotations.seed(result.snapshot, undefined, result);
 		return result;
 	} catch { return { status: "unreadable" }; }
@@ -204,7 +201,6 @@ const builtinFormats: Record<string, (value: string) => boolean> = {
 	time: Format.IsTime, "uri-reference": Format.IsUriReference, "uri-template": Format.IsUriTemplate,
 	uri: Format.IsUri, url: Format.IsUrl, uuid: Format.IsUuid,
 };
-/** Walk schema positions only; annotation/const/enum data is not a schema. */
 function walkSchema(value: unknown, visit: (node: Record<string, unknown>) => void, seen = new Set<object>()): void {
 	if (typeof value === "boolean") return;
 	if (!record(value)) throw new Error("Plugin question schema must be a JSON schema");
@@ -240,7 +236,6 @@ function pointerTarget(root: unknown, ref: unknown): unknown {
 	if (typeof current !== "boolean" && !record(current)) throw new Error("Plugin question schema reference must target a schema");
 	return current;
 }
-/** Compile the exact persistable representation, not the original runtime object. */
 const schemas = new ImmutableReadCache<TSchema>();
 export function preparePluginQuestionSchema(schema: unknown): TSchema {
 	const prepared = schemas.read(schema, undefined, () => prepareSchema(schema));
@@ -334,7 +329,6 @@ function refinement(callback: ((context: never) => unknown) | undefined, context
 	try {
 		const result = callback(freezePluginQuestionValue(context) as never);
 		if (result === undefined) return [];
-		// A thenable list is still asynchronous and cannot grant acceptance.
 		if (result !== null && (typeof result === "object" || typeof result === "function") && typeof (result as { then?: unknown }).then === "function") {
 			if (result instanceof Promise) void result.catch(() => {});
 			return ["Plugin question validation must be synchronous."];
@@ -397,7 +391,6 @@ function readAnnotation(value: unknown, expected?: PluginQuestionOccurrence): Pl
 		if (!identity || typeof saved.showThinking !== "boolean" || typeof saved.requiresAnswerRefinement !== "boolean") return unreadable();
 		const questionSchema = preparePluginQuestionSchema(saved.questionSchema);
 		const answerSchema = preparePluginQuestionSchema(saved.answerSchema);
-		// Read historical schemas only; no current callbacks or tool-name lookup.
 		const historicalDefinition: PluginQuestionTypeDefinition = {
 			id: attempt.typeId, label: attempt.label, contractVersion: identity.contractVersion,
 			questionSchema, answerSchema, showThinking: saved.showThinking,
@@ -427,7 +420,6 @@ function readAnswer(value: unknown, snapshot?: PluginQuestionSnapshot): PluginQu
 		const images = own(saved, "images") ? validatePluginSubmissionImages(saved.images) : undefined;
 		const canonical = snapshot ? readPluginQuestionSnapshot(snapshot) : undefined;
 		if (snapshot && !canonical) return null;
-		// Historical answers stay ungraded in projections, without mutating saved data.
 		if (canonical?.protocolVersion === 1) delete saved.grading;
 		else {
 			if (canonical?.requiresGrading && !own(saved, "grading")) return null;

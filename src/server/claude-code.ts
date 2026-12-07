@@ -3,14 +3,11 @@ import { initAuthEnv } from "./keys.ts";
 import { subscriptionRequestOrigin } from "./desktop-access.ts";
 import { claudeCodeEnabled } from "./claude-code-config.ts";
 
-/** The Settings status seam: initialize provenance before any child env is copied. */
 export async function claudeCodeInstallationStatus() {
 	initAuthEnv();
 	return inspectClaudeInstallation();
 }
 
-/** Same-origin browser intent, not user authentication. No CORS grants.
- * A public/shared server still requires its own access-control boundary. */
 export async function claudeCodeInstallationResponse(
 	request: Request,
 	inspect = claudeCodeInstallationStatus,

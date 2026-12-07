@@ -5,7 +5,6 @@ import type { RunClaude } from "./stream.ts";
 
 export class ClaudeLaunchError extends Error {}
 
-/** Injectable seams keep all verification offline; production uses the installed CLI. */
 export function createClaudeLauncher({
 	findBinary = getClaudeBinary,
 	readVersion = readClaudeVersion,

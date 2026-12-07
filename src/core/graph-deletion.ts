@@ -1,14 +1,3 @@
-/**
- * Graph ledger deletion (pure synchronous operations over GraphStore so no
- * extraction append can interleave on the event loop).
- *
- * Modes:
- * - preserve-graph: drop coverage and checkpoint bookkeeping; nodes and chains stay untouched.
- * - delete-nodes: strip the source's provenance and aliases, drop orphaned nodes
- *   (any node with no surviving source reference), drop chains whose provenance
- *   empties or whose member died, and prune dead positions.
- */
-
 import type {
 	GraphChain,
 	GraphNode,
@@ -59,7 +48,6 @@ export function deleteSourcesTraces(graphStore: GraphStore, sourceIds: ReadonlyS
 	const nodeLines = graphStore.readNodes();
 	const chainLines = graphStore.readChains();
 
-	// Skip rewriting node/chain ledgers when untouched so graph revision mtimes stay stable.
 	const touched =
 		nodeLines.some((line) => line.provenance.some((pt) => sourceIds.has(pt.chatId))) ||
 		chainLines.some((line) => line.provenance.some((pt) => sourceIds.has(pt.chatId)));
@@ -75,7 +63,6 @@ export function deleteSourcesTraces(graphStore: GraphStore, sourceIds: ReadonlyS
 	const touchedNodes = new Set(nodeLines.filter((line) => line.provenance.some((pt) => sourceIds.has(pt.chatId))).map((line) => line.id));
 	const live = new Set<string>();
 	for (const line of nodeLines) {
-		// Leave unrelated provenance-free legacy nodes outside this deletion's blast radius.
 		if (!touchedNodes.has(line.id) || survives(line.provenance)) live.add(line.id);
 	}
 
@@ -95,7 +82,6 @@ export function deleteSourcesTraces(graphStore: GraphStore, sourceIds: ReadonlyS
 			continue;
 		}
 		if (first) {
-			// Preserve a surviving node's identity (name/statement/createdAt) while stripping deleted-source aliases and provenance.
 			outNodes.push({ ...line, provenance: [], aliases: [] });
 		}
 	}
@@ -105,7 +91,6 @@ export function deleteSourcesTraces(graphStore: GraphStore, sourceIds: ReadonlyS
 	for (const line of chainLines) {
 		if (deadNodes.has(line.conclusion) || line.premises.some((premise) => deadNodes.has(premise))) continue;
 		const points = line.provenance.filter((pt) => !sourceIds.has(pt.chatId));
-		// Leave pre-existing provenance-free legacy chains untouched.
 		if (line.provenance.length > 0 && points.length === 0) continue;
 		outChains.push(points.length === line.provenance.length ? line : { ...line, provenance: points });
 	}
@@ -147,10 +132,6 @@ function nodeLinesOf(graphStore: GraphStore, nodeId: string): GraphNode[] {
 	return graphStore.readNodes().filter((line) => line.id === nodeId);
 }
 
-/**
- * Unconditionally delete one proposition node (and every chain referencing it)
- * or one argument chain (when `nodeId` starts with `arg_`). Returns null if not found.
- */
 export function deleteNodeTraces(graphStore: GraphStore, nodeId: string): NodeDeletionStats | null {
 	const chainLines = graphStore.readChains();
 

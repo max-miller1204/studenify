@@ -47,7 +47,6 @@ export function pluginProblemTools(contributions: readonly NativePluginProblemCo
     };
   });
 }
-/** Practice ACKs persist; a successful host snapshot also stops mixed tool batches. */
 export function isPluginProblemPoseAcknowledgment(value: unknown): boolean {
   const result = value as { isError?: boolean; details?: { pluginProblem?: unknown } } | undefined;
   return !!result && !result.isError && !!readPluginProblemSnapshot(result.details?.pluginProblem);

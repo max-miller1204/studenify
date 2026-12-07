@@ -7,9 +7,6 @@ import { capOutput, formatSize, MAX_OUTPUT_BYTES, matchGlob, sourceSearchRoots, 
 import { resolvePolicy } from "./file-access.ts";
 import { isAttachmentSource, resolveLearnerFile, type ResolveAttachment } from "./learner-file.ts";
 
-/** Pure-Node pi/fd-style search: no shell, no symlink following, mandatory
- * source denials. Restricted default searches share ONE budget/limit across
- * all allowed roots; explicit paths keep their HOME-relative meaning. */
 const DEFAULT_LIMIT = 1000;
 const findInput = Type.Object({
 	pattern: Type.String({ minLength: 1, description: "Glob pattern, e.g. '*.ts', '**/*.json', or 'src/**/*.spec.ts'; matched relative to each search root" }),
@@ -17,8 +14,6 @@ const findInput = Type.Object({
 	limit: Type.Optional(Type.Integer({ description: "Maximum total results across all roots (default: 1000)" })),
 });
 
-/** `resolveAttachment` lets `path` name an uploaded folder of the current
- * chat; results stay relative to it. */
 export function createFindTool(resolveAttachment?: ResolveAttachment): AgentTool<typeof findInput> {
 	return {
 		name: "find",

@@ -1,12 +1,3 @@
-/**
- * Server-side in-flight turn registry.
- *
- * Stored on globalThis because Next.js dev compiles route entries separately;
- * module-level Maps would split state between page renders, GET /api/chats/[id],
- * and POST /api/chat. Preparation owners are pinned until handoff so an
- * executing grader cannot expire and admit a second writer.
- */
-
 import { emit } from "../core/events.ts";
 import { clearTurnFailure } from "./turn-runs.ts";
 
@@ -60,7 +51,6 @@ export function handoffTurn(chatId: string, owner: object): boolean {
 	return true;
 }
 
-/** Lazy TTL eviction stays event-free so reads do not emit lifecycle events. */
 export function isTurnRunning(chatId: string): boolean {
 	const since = inFlight.get(chatId);
 	if (since === undefined) return false;

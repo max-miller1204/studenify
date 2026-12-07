@@ -16,14 +16,12 @@ import type { PluginWorkerService } from "../core/plugin-workers.ts";
 import type { ServerEvent } from "../core/events.ts";
 import { safePluginDataDirectory } from "../store/plugin-data-paths.ts";
 
-/** Expected host/transport failure. Exceptions thrown by plugin handlers stay ordinary 500 errors. */
 export class PluginHostError extends Error {
 	constructor(public readonly status: number, message: string) {
 		super(message); this.name = "PluginHostError";
 		Object.defineProperty(this, Symbol.for("learnharness.plugin-host-error"), { value: true });
 	}
 }
-/** Works across Next module instances holding the same process-global host. */
 export function isPluginHostError(error: unknown): error is { status: number; message: string } {
 	if (!error || typeof error !== "object") return false;
 	try {
@@ -36,25 +34,21 @@ export function isPluginHostError(error: unknown): error is { status: number; me
 
 export interface PluginHostDependencies {
 	directory: string;
-	/** App-owned flat built packages and a separate writable data root. */
 	core?: { directory: string; dataDirectory: string; ids: readonly string[] };
 	appVersion: string;
 	createServices(info: { manifest: PluginManifest; directory: string; dataDirectory: string; signal: AbortSignal; cleanup: (fn: PluginCleanup) => void }): {
 		learning: PluginLearningData; inference: PluginInference; agents: PluginAgentService; workers: PluginWorkerService;
 		createBackgroundTool: PluginBackendContext["createBackgroundTool"];
 	};
-	/** One process-wide pure converter; no backend services are needed for uploads. */
 	convertDocument?: (request: Request, signal: AbortSignal) => ReturnType<PluginFrontendContext["documents"]["toMarkdown"]>;
 	onChange?: () => void;
 	onNotification?: (notification: PluginNotification) => void;
 	subscribeEvents?: (listener: (event: ServerEvent) => void) => () => void;
-	/** Startup installation/recovery failures, including failures before a package directory exists. */
 	installationErrors?: Record<string, string>;
 }
 interface Instructions { agents: Set<PluginAgentKind>; text: string }
 interface Tools { agents: Set<PluginAgentKind>; create: PluginTools["create"] }
 type QuestionDefinition = NativePluginQuestionDefinition;
-/** Frozen per-turn provenance, admitted atomically with ordinary package contributions. */
 export interface PluginQuestionContribution {
 	pluginId: string;
 	definition: QuestionDefinition;
@@ -96,7 +90,6 @@ const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
 const exists = (p: string) => { try { fs.lstatSync(p); return true; } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return false; throw e; } };
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const operationId = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
-// Common native provider subset: no punctuation, leading digit, or >64-char names.
 const nativeToolName = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 const agentKinds: readonly PluginAgentKind[] = ["prober", "teacher", "practice"];
 function targets(agents: PluginAgentKind[]): Set<PluginAgentKind> {
@@ -176,9 +169,7 @@ const mimeTypes: Record<string, string> = {
 	".woff": "font/woff", ".woff2": "font/woff2", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
 };
 
-/** Injectable, trusted-local-code host. Importing this module does no IO. */
 export function createPluginHost(deps: PluginHostDependencies) {
-	// Installed packages/state are runtime inputs, not build-time dependencies.
 	const directory = path.resolve(/* turbopackIgnore: true */ deps.directory);
 	const stateFile = path.resolve(/* turbopackIgnore: true */ directory, "..", "plugins-state.json");
 	const core = deps.core ? { ...deps.core, ids: Object.freeze([...deps.core.ids]) } : undefined;
@@ -199,7 +190,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 	let serial: Promise<unknown> = Promise.resolve();
 	let disposing: Promise<void> | undefined;
 	const assertOpen = () => { if (disposed) throw new PluginHostError(503, "Plugin host is disposed"); };
-	const change = () => { if (disposed) return; try { deps.onChange?.(); } catch { /* Observers do not own host lifecycle. */ } };
+	const change = () => { if (disposed) return; try { deps.onChange?.(); } catch { } };
 	const enqueue = <T>(fn: () => Promise<T>): Promise<T> => {
 		const result = serial.then(fn); serial = result.catch(() => {}); return result;
 	};
@@ -209,7 +200,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 	async function deactivate(pkg: Package): Promise<string[]> {
 		const activation = pkg.activation;
 		if (!activation) return [];
-		pkg.activation = undefined; // Invalidate callbacks BEFORE abort listeners and cleanup run.
+		pkg.activation = undefined;
 		activation.ready = false;
 		activation.handlers.clear();
 		activation.instructions.clear();
@@ -236,7 +227,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 		const cleanup = (fn: PluginCleanup) => {
 			if (typeof fn !== "function") throw new Error("Plugin cleanup must be a function");
 			if (live(pkg, activation)) activation.cleanups.push(fn);
-			else { try { Promise.resolve(fn()).catch(() => {}); } catch { /* Late cleanup still gets a chance to release resources. */ } }
+			else { try { Promise.resolve(fn()).catch(() => {}); } catch { } }
 		};
 		try {
 			if (manifest.backend) {
@@ -298,7 +289,6 @@ export function createPluginHost(deps: PluginHostDependencies) {
 						requireLive();
 						if (!operationId.test(name) || typeof handler !== "function") throw new Error("Invalid plugin operation id or handler");
 						if (activation.handlers.has(name)) throw new Error(`Duplicate plugin operation: ${name}`);
-						// Unique token prevents a stale unregister from deleting a replacement.
 						const registered = (input: unknown) => handler(input);
 						activation.handlers.set(name, registered);
 						return () => { if (activation.handlers.get(name) === registered) activation.handlers.delete(name); };
@@ -310,7 +300,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 							let subscribed = true;
 							const unsubscribe = deps.subscribeEvents?.(event => {
 								if (!subscribed || !live(pkg, activation)) return;
-								try { Promise.resolve(listener(event)).catch(() => {}); } catch { /* Isolate plugin listeners. */ }
+								try { Promise.resolve(listener(event)).catch(() => {}); } catch { }
 							});
 							const off = () => { if (subscribed) { subscribed = false; unsubscribe?.(); } };
 							cleanup(off); return off;
@@ -318,14 +308,12 @@ export function createPluginHost(deps: PluginHostDependencies) {
 						emit(topic, data) {
 							if (!live(pkg, activation)) return;
 							if (!operationId.test(topic)) throw new Error("Invalid plugin notification topic");
-							try { deps.onNotification?.({ pluginId: manifest.id, topic, data }); } catch { /* Isolate observers. */ }
+							try { deps.onNotification?.({ pluginId: manifest.id, topic, data }); } catch { }
 						},
 					},
 				};
 				if (!pkg.backend) {
 					const entry = regularFile(pkg.directory, manifest.backend);
-					// This absolute runtime path is deliberately NOT an import/require in
-					// Next's module graph. Ship scripts/plugin-loader.cjs alongside app.
 					const sidecar = path.join(process.cwd(), "scripts", "plugin-loader.cjs");
 					const nativeRequire = createRequire(sidecar);
 					const loader = nativeRequire(sidecar) as { load(filename: string): PluginBackendModule };
@@ -368,8 +356,6 @@ export function createPluginHost(deps: PluginHostDependencies) {
 				candidate = { rootDirectory: root, directory: origin === "core" ? root : path.join(/* turbopackIgnore: true */ root, "dist"), files: new Map(), info: { id, origin, enabled: false, status: "error", error: errorText(e), revision: "" }, blocked: true };
 			}
 			const current = packages.get(id);
-			// An unbuilt/invalid package has never admitted executable code. Its
-			// first valid build is ordinary discovery, not a code reload.
 			if (current && !(current.blocked && !current.info.manifest)) {
 				if (failed(id)) {
 					await deactivate(current); current.blocked = true; current.info.status = "error";
@@ -392,14 +378,13 @@ export function createPluginHost(deps: PluginHostDependencies) {
 	async function initializeInternal(): Promise<void> {
 		assertOpen();
 		if (initialized) return;
-		const state = readState(stateFile); // Never hide corrupt/future state or execute code first.
+		const state = readState(stateFile);
 		fs.mkdirSync(directory, { recursive: true });
 		if (!fs.lstatSync(directory).isDirectory() || fs.lstatSync(directory).isSymbolicLink()) throw new Error("Unsafe plugins directory");
 		await discover(state);
 		initialized = true; change();
 	}
 
-	/** One synchronous per-turn snapshot. Failed packages contribute nothing, not even instructions. */
 	function agentContributions(context: PluginToolContext, reservedToolNames: readonly string[]): PluginAgentContributions {
 		assertOpen();
 		if (!initialized) throw new PluginHostError(503, "Plugin host is not initialized");
@@ -407,7 +392,6 @@ export function createPluginHost(deps: PluginHostDependencies) {
 		const turn = Object.freeze({ chatId: context.chatId, agent: context.agent });
 		const names = new Set(reservedToolNames);
 		const result: PluginAgentContributions = { instructions: [], tools: [] };
-		// Capture ALL registration lists before any factory can change registrations.
 		const contributions = [...packages.keys()].sort().flatMap(id => {
 			const pkg = packages.get(id)!, activation = pkg.activation;
 			return pkg.info.enabled && activation?.ready && live(pkg, activation)
@@ -423,7 +407,6 @@ export function createPluginHost(deps: PluginHostDependencies) {
 					if (!live(pkg, activation)) break;
 					const created: unknown = factory.create(turn);
 					if (!Array.isArray(created)) {
-						// A contract-violating async factory must not leak an unhandled rejection.
 						if (created && typeof (created as { then?: unknown }).then === "function") void Promise.resolve(created).catch(() => {});
 						throw new Error("Plugin tool factory must synchronously return a native tool array");
 					}
@@ -492,7 +475,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 					delete pkg.contributionWarning;
 					if (pkg.restart) pkg.info.error = pkg.restart;
 					else delete pkg.info.error;
-					change(); // The current loadout recovered; independent package diagnostics remain.
+					change();
 				}
 			} catch (e) {
 				if (!live(pkg, activation)) continue;
@@ -500,7 +483,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 				if (pkg.contributionWarning !== warning) {
 					pkg.contributionWarning = warning;
 					pkg.info.error = [pkg.restart, warning].filter(Boolean).join("; ");
-					change(); // Activation stays active: views, assets and operations remain usable.
+					change();
 				}
 			}
 		}
@@ -544,7 +527,6 @@ export function createPluginHost(deps: PluginHostDependencies) {
 			return [...packages.values()].map(({ info }) => ({ ...info, ...(info.manifest ? { manifest: { ...info.manifest } } : {}) })).sort((a, b) => a.id.localeCompare(b.id));
 		},
 		setEnabled(id: string, enabled: boolean): Promise<void> {
-			// Let a cooperative in-flight activation finish so queued teardown cannot deadlock.
 			if (!enabled) {
 				const activation = packages.get(id)?.activation;
 				if (activation && !activation.ready) activation.controller.abort();
@@ -553,7 +535,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 				assertOpen(); await initializeInternal();
 				if (!PLUGIN_ID_PATTERN.test(id) || typeof enabled !== "boolean") throw new PluginHostError(400, "Invalid plugin enable request");
 				const pkg = get(id);
-				const state = readState(stateFile); // Recheck before overwriting externally changed state.
+				const state = readState(stateFile);
 				state.enabled[id] = enabled; writeState(stateFile, state);
 				if (enabled && pkg.activation?.ready) return;
 				pkg.info.enabled = enabled;
@@ -563,7 +545,6 @@ export function createPluginHost(deps: PluginHostDependencies) {
 					pkg.info.status = failures.length || pkg.blocked ? "error" : "disabled";
 					pkg.info.error = failures.length ? `Cleanup: ${failures.join("; ")}` : pkg.restart ?? (pkg.blocked ? pkg.info.error : undefined);
 				} else {
-					// Discover edits BEFORE first native evaluation or reactivation.
 					await discover(state);
 					await activate(pkg);
 				}
@@ -616,7 +597,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 		},
 		dispose(): Promise<void> {
 			if (disposing) return disposing;
-			disposed = true; // Immediately fence callers, including queued work.
+			disposed = true;
 			for (const pkg of packages.values()) pkg.activation?.controller.abort();
 			disposing = enqueue(async () => {
 				for (const pkg of packages.values()) { await deactivate(pkg); pkg.info.status = "disabled"; }

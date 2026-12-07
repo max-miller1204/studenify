@@ -40,9 +40,6 @@ const CELL_START = Symbol("cell-start");
 const CELL_END = Symbol("cell-end");
 
 export const TRUNCATED = "\n\n[Extracted text truncated at document extraction limits.]";
-// Parts the document never displays: the XHTML head, tracked deletions and moves, field codes,
-// phonetic guides, paragraph properties such as tab-stop definitions, drawing anchor layout
-// values and encoded field data.
 const HIDDEN = new Set([
 	"head",
 	"script",
@@ -62,15 +59,11 @@ const HIDDEN = new Set([
 	"fldData",
 ]);
 
-/** A local throw sentinel: a limit was hit, keep the text so far. */
 class Truncation extends Error {}
 
-/** Messages the caller classifies (see document-text-worker.mjs). */
 export const ENCRYPTED = "Encrypted archive";
 export const EMPTY = "No text extracted";
 
-// ODF 1.3 Part 3 §6.1.2: paragraph character data turns TAB, CR and LF into spaces, collapses
-// space runs and trims the ends; only <text:s>, <text:tab> and <text:line-break> keep literal ones.
 function collapseOdfWhitespace(paragraph) {
 	let afterSpace = true;
 	let tail;
@@ -129,8 +122,6 @@ function xml(source, extension) {
 			parent.children.pop();
 			return;
 		}
-		// Markup-compatibility fallbacks repeat their mc:Choice content, e.g. Word text boxes.
-		// Keep one when no Choice carries text, such as a chart with a VML caption.
 		if (node.name === "Fallback" && parent.hasTextChoice) {
 			parent.children.pop();
 			return;
@@ -171,8 +162,6 @@ function* text(node) {
 			else yield* text(child);
 		}
 }
-// SpreadsheetML `t` and `v` values are ST_Xstring: `_xHHHH_` is one UTF-16 code unit, and an
-// escaped lead underscore (`_x005F_xHHHH_`) keeps the literal `_xHHHH_`. Decoded in one pass.
 function* xstringText(node) {
 	if (HIDDEN.has(node.name)) return;
 	if (node.name !== "t" && node.name !== "v") {
@@ -243,7 +232,6 @@ function odfValue(cell) {
 }
 function hasCellText(cell) {
 	if (odfValue(cell).trim() || cell.name === "noBreakHyphen") return true;
-	// Space markers can have enormous repeat counts; emptiness never requires expanding them.
 	if (HIDDEN.has(cell.name) || cell.spaceCount !== undefined) return false;
 	return cell.children.some((child) => (typeof child === "string" ? !!child.trim() : hasCellText(child)));
 }
@@ -251,7 +239,6 @@ function* table(node) {
 	let rowCount = 0;
 	for (const row of all(node, ["tr", "table-row"])) {
 		const cells = children(row).filter((cell) => ["tc", "table-cell", "covered-table-cell", "td", "th"].includes(cell.name));
-		// ODS writers pad sheets with repeated empty rows and trailing cells.
 		while (cells.length && !hasCellText(cells.at(-1))) cells.pop();
 		if (!cells.length) continue;
 		const repeat = repeatCount(row.attrs["number-rows-repeated"]);
@@ -327,7 +314,6 @@ async function archive(bytes) {
 					});
 					stream.on("end", () => {
 						const data = Buffer.concat(buffers);
-						// XML's BOM and initial '<' bytes distinguish both UTF-16 byte orders.
 						const encoding =
 							(data[0] === 0xff && data[1] === 0xfe) || (data[0] === 0x3c && data[1] === 0)
 								? "utf-16le"
@@ -443,7 +429,6 @@ function* rtf(source) {
 				}
 				if (["fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "fldinst", "header", "footer"].includes(control)) state.skip = true;
 				if (control === "ansicpg") {
-					// Per-byte decoding only supports single-byte Windows code pages.
 					if (value !== 874 && (value < 1250 || value > 1258)) throw new Error("Unsupported RTF code page");
 					state.decoder = new TextDecoder(`windows-${value}`, { fatal: true });
 				} else if (control === "uc") {
@@ -459,7 +444,6 @@ function* rtf(source) {
 				i++;
 				if (fallback) fallback--;
 				else if (rest[0] === "*") state.skip = true;
-				// A backslash before a line break is \par; TextEdit ends paragraphs this way.
 				else if (!state.skip && (rest[0] === "\n" || rest[0] === "\r")) yield "\n";
 				else if (!state.skip && ["\\", "{", "}"].includes(rest[0])) yield rest[0];
 				else if (!state.skip && symbols.has(rest[0])) yield symbols.get(rest[0]);
@@ -629,7 +613,6 @@ async function* document(bytes, extension) {
 	}
 }
 
-/** Extracts a document's text. `extension` includes the dot (".docx"). Throws on rejection. */
 export async function extractDocumentText(bytes, extension) {
 	let result = "";
 	let remaining = MAX_OUTPUT;
@@ -638,7 +621,6 @@ export async function extractDocumentText(bytes, extension) {
 	let space = false;
 	let truncated = false;
 	try {
-		// Charge raw text before normalization so repeated whitespace also exhausts the budget.
 		for await (const part of document(bytes, extension)) {
 			if (part === CELL_START) {
 				if (cellDepth++ === 0) {

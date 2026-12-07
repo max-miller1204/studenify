@@ -5,7 +5,6 @@
 // or a classified error.
 import { EMPTY, ENCRYPTED, extractDocumentText } from "./document-text.mjs";
 
-/** Rejections are properties of the bytes (cached by the caller); OS errors are not. */
 function classify(error) {
 	const message = error instanceof Error ? error.message : String(error);
 	if (message === ENCRYPTED) return "encrypted";

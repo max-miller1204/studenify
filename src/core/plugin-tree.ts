@@ -1,4 +1,3 @@
-/** Controlled tree presentation only: identity and behavior remain plugin-owned. */
 import type { PluginUiCallback, PluginUiContent } from "./plugin-ui.ts";
 
 export type PluginTreeContent = string | PluginUiContent;

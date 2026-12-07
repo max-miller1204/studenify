@@ -12,21 +12,6 @@ import { getHeadless, type HeadlessApi } from "./headless.ts";
 import { pdfExtract, pdfInfo, pdfProbe, pdfSearch, type PdfSearchHit } from "./pdf-ops.ts";
 import { streamOnce, toolTextResult as toolText } from "./pi-run.ts";
 
-/**
- * The pdf-reader sub-agent (sources v0, 2026-09): reads a learner-provided
- * PDF on the teacher's behalf — a hand-rolled loop like the visual-maker's
- * (image-in-the-loop can't ride the execute-tool plumbing: rendered pages
- * are shown to THIS agent's eyes, never delivered onward — user-decided).
- *
- * System prompt = the pdf-reader skill's reading doctrine, verbatim in
- * strategy: triage with pdf_info FIRST, then size-based strategy — short
- * PDFs render all pages, medium render flagged (math/image-heavy) pages,
- * long ones search for targeted lookups before reading anything at length.
- *
- * Its final text IS the brief (researcher idiom), with (p. N) citations;
- * runPdfJob wraps it into PdfResult with pagesConsulted tracked by the loop.
- */
-
 const INSTRUCTIONS = `You are a PDF reading specialist. You work for a teacher agent inside a learning
 application: given a PDF path and a question, read the document on the teacher's behalf and
 produce a focused brief that the teacher can teach from, with page citations.
@@ -58,10 +43,7 @@ Your FINAL assistant message is your entire deliverable — it must stand alone,
 claim cited as (p. N). End with a line "Pages consulted: N, N, …" listing every page you
 extracted or rendered.`;
 
-/** Rendered pages per pdf_render call — the skill renders selectively; a
- *  batch cap keeps one over-eager call from flooding the vision context. */
 const RENDER_BATCH_CAP = 6;
-/** Extract output ceiling — narrow the spec instead of dumping a book. */
 const EXTRACT_CAP = 24_000;
 
 export interface PdfReaderOptions {
@@ -70,22 +52,13 @@ export interface PdfReaderOptions {
 	onUsage?: (usage: Usage) => void;
 	onActivity?: (line: string) => void;
 	headless?: HeadlessApi;
-	/** Optional assistant-turn cap; omitted = no turn-count limit. */
 	maxIterations?: number;
 	resolveAttachment?: ResolveAttachment;
-	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
 
 export interface PdfReaderInput extends PdfToolInput {}
 
-/** The wire declarations (pi-ai Tool, TypeBox parameters). This loop owns
- *  execution itself — pdf_info/pdf_extract run via the plain pdfInfoText/
- *  pdfExtractText bodies below, pdf_search/pdf_render dispatch inline in
- *  the loop (search hits must join the citation set; renders feed the
- *  image-in-the-loop message) — so the declarations carry no execute.
- *  dpi/context_lines/literal carry the old zod `.default()`s as schema
- *  descriptions + loop-side ??-fills (the loop reads them via numOr). */
 export function createPdfTools(_pdfPath: string): Record<string, Tool> {
 	return {
 		pdf_info: {
@@ -125,7 +98,6 @@ export function createPdfTools(_pdfPath: string): Record<string, Tool> {
 	};
 }
 
-/** pdf_info's body (the loop's dispatch target): the triage readout. */
 async function pdfInfoText(file: ReturnType<typeof resolveLearnerFile>): Promise<string> {
 	const info = await pdfInfo(file.filename);
 	const lines = [
@@ -139,7 +111,6 @@ async function pdfInfoText(file: ReturnType<typeof resolveLearnerFile>): Promise
 	return lines.join("\n");
 }
 
-/** pdf_extract's body: capped text extraction with the narrow-the-spec notice. */
 async function pdfExtractText(pdfPath: string, pages: string): Promise<string> {
 	const text = await pdfExtract(pdfPath, pages);
 	if (text.length > EXTRACT_CAP) {
@@ -159,7 +130,6 @@ export async function runPdfReaderAgent(
 	opts: PdfReaderOptions = {},
 ): Promise<PdfResult> {
 	const maxIterations = opts.maxIterations;
-	// Recheck the live chat claim at worker start, before parsing or using a model.
 	let file: ReturnType<typeof resolveLearnerFile>;
 	try {
 		file = resolveLearnerFile(input.path, opts.resolveAttachment);
@@ -173,15 +143,10 @@ export async function runPdfReaderAgent(
 		return { path: source, question: input.question, brief: `PDF failed: ${openError}`, pagesRead: [], pagesConsulted: [] };
 	}
 	const headless = opts.headless ?? getHeadless();
-	// No Chrome gate (Wave E, 2026-10-10): pdf_render is native now
-	// (pdfjs paints into @napi-rs/canvas in-process) — the whole pdf-reader
-	// runs browser-free; text tools always worked without one.
 
 	const tools = createPdfTools(source);
 	const toolDeclarations = Object.values(tools);
 	const engine = opts.engine ?? piEngineFor("pdfReader");
-	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
-	// factory pin to consult (engine.level is the resolved/clamped value).
 	const reasoning = engine.level;
 	const sessionId = randomUUID();
 	const capture = createBackgroundCapture({ role: "pdfReader", runId: sessionId, sourceId: opts.chatId });
@@ -195,11 +160,7 @@ export async function runPdfReaderAgent(
 	].join("\n");
 
 	let messages: Message[] = [{ role: "user", content: prompt, timestamp: Date.now() }];
-	/** Every page the reader extracted or rendered (the citation set). */
 	const consulted = new Set<number>();
-	/** Pages genuinely READ — extract or render output entered the loop.
-	 *  Search-hit context lines consult but don't read (the "78 pages
-	 *  consulted" overstatement split, sources v1 2026-09-19). */
 	const read = new Set<number>();
 	let finalText = "";
 	let nudged = false;
@@ -218,7 +179,6 @@ export async function runPdfReaderAgent(
 				opts.chatId ? providerEventObserver(opts.chatId, "job:pdfReader") : undefined,
 				capture,
 			);
-			// Money channel: each iteration is one model call.
 			opts.onUsage?.(result.usage);
 			messages = [...messages, result];
 
@@ -231,10 +191,6 @@ export async function runPdfReaderAgent(
 					.map((c) => c.text)
 					.join("")
 					.trim();
-				// The gate stays on CONSULTED, not read: search-hit context
-				// lines are genuine consultation (anti-fabrication duty) — a
-				// search-only brief is honest. pagesRead is the UI's honest
-				// count, not a delivery gate.
 				if (consulted.size === 0 && !nudged) {
 					nudged = true;
 					messages = [
@@ -247,8 +203,6 @@ export async function runPdfReaderAgent(
 			}
 
 			const toolResults: ToolResultMessage[] = [];
-			/** Rendered pages this batch, appended as images AFTER the tool
-			 *  results — the visual-maker's image-in-the-loop idiom. */
 			let renderedImages: { page: number; image: ProcessImageResult }[] | null = null;
 
 			for (const call of toolCalls) {
@@ -272,9 +226,6 @@ export async function runPdfReaderAgent(
 						const contextLines = numOr(args.context_lines, 3);
 						const literal = Boolean(args.literal);
 						opts.onActivity?.(`pdf_search: "${query}"`);
-						// Direct call (not the tool's execute): the loop needs the hits'
-						// pages — a hit's context lines ARE consultation, so they join
-						// the citation set (the unread-finish gate counts them).
 						const { hits } = await pdfSearch(pdfPath, query, { contextLines, literal });
 						for (const h of hits) consulted.add(h.page);
 						const cap = hits.slice(0, 40);
@@ -295,7 +246,6 @@ export async function runPdfReaderAgent(
 							const image = await processImage(p.png, "image/png", { resizeOptions: engine.model.inputLimits?.images?.resize });
 							opts.abortSignal?.throwIfAborted();
 							processed.push({ page: p.page, image });
-							// Only images actually delivered to the model count as read.
 							if (image.ok) {
 								consulted.add(p.page);
 								read.add(p.page);
@@ -355,7 +305,6 @@ export async function runPdfReaderAgent(
 		capture?.finish(captureError);
 	}
 
-	// Iteration limit: deliver whatever was honestly consulted (never invention).
 	return {
 		path: source,
 		question: input.question,
@@ -365,12 +314,7 @@ export async function runPdfReaderAgent(
 	};
 }
 
-// ─── small helpers ───────────────────────────────────────────────────────────
-
-/** Parse a page spec into concrete page numbers, capped. */
 function specNumbers(spec: string, cap: number): number[] {
-	// total = Infinity: bounds come from the document at execution time; the
-	// cap alone protects the batch.
 	const parts = spec.trim().toLowerCase() === "all" ? [`${cap}`] : spec.split(",");
 	const out = new Set<number>();
 	for (const part of parts) {
@@ -393,7 +337,6 @@ function numOr(v: unknown, dflt: number): number {
 	return typeof v === "number" && Number.isFinite(v) ? v : dflt;
 }
 
-/** Cheap upfront readability probe — real parsing happens inside the tools. */
 async function probeReadable(file: ReturnType<typeof resolveLearnerFile>): Promise<string | null> {
 	const pdfPath = file.filename;
 	try {
@@ -401,7 +344,6 @@ async function probeReadable(file: ReturnType<typeof resolveLearnerFile>): Promi
 		const stat = await fs.stat(pdfPath);
 		if (!stat.isFile()) return "not a regular file";
 		if (stat.size === 0) return "file is empty";
-		// parse probe: pdfProbe throws pdfjs's precise error for garbage files
 		await pdfProbe(pdfPath);
 		return null;
 	} catch (err) {

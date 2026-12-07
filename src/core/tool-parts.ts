@@ -12,8 +12,6 @@ export function posedPluginQuestionOfPart(part: { pluginQuestion?: unknown }): P
 	return readPluginQuestionSnapshot((annotation as { snapshot?: unknown }).snapshot) ?? undefined;
 }
 
-// Mirrors pi-ai's validateToolArguments (coerce before check) because the
-// persisted record stores raw model arguments rather than coerced values.
 const boundaryValidators = new WeakMap<TSchema, CoercingValidator<unknown>>();
 function boundaryParse<T>(schema: TSchema, input: unknown): T | undefined {
 	if (typeof input !== "object" || input === null) return undefined;
@@ -24,7 +22,6 @@ function boundaryParse<T>(schema: TSchema, input: unknown): T | undefined {
 	}
 	const coerced = validator.coerce(input);
 	if (!validator.check(coerced)) return undefined;
-	// coerce() shares unchanged members with input; Value.Clean mutates in place.
 	return Value.Clean(schema, structuredClone(coerced)) as T;
 }
 
