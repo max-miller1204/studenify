@@ -125,6 +125,25 @@ describe("the settings store", () => {
 		assert.deepEqual(out.graph, { enabled: true }); // siblings survive
 	});
 
+	it("API-key and token fields inside known sections are dropped before settings.json is written", () => {
+		const secret = "sk-guard-secret-0123456789";
+		const written = writeSettings({
+			version: 1,
+			general: { autoUpdate: true, apiKey: secret },
+			agent: { tools: { research: true }, apiKey: secret, models: { researcher: { model: { provider: "openrouter", id: "x/y", apiKey: secret }, token: secret } } },
+			appearance: { proseFontSize: 18, apiKey: secret },
+			models: { strong: { model: { provider: "openrouter", id: "x/y", apiKey: secret }, apiKey: secret } },
+			customProvider: { baseUrl: "http://localhost:8000/v1", authMode: "apiKey", apiKey: secret, key: secret, token: secret, models: [{ id: "m", apiKey: secret }] },
+			graph: { enabled: true, apiKey: secret },
+			compaction: { thresholdTokens: 64_000, apiKey: secret },
+		});
+		const text = fs.readFileSync(SETTINGS_FILE, "utf-8");
+		assert.ok(!text.includes(secret), "no secret on disk");
+		assert.ok(!JSON.stringify(written).includes(secret));
+		assert.deepEqual(JSON.parse(text).customProvider, { baseUrl: "http://localhost:8000/v1", authMode: "apiKey", models: [{ id: "m" }] });
+		assert.deepEqual(JSON.parse(text).models.strong, { model: { provider: "openrouter", id: "x/y" } });
+	});
+
 	it("corrupt settings.json → null (first-boot semantics), never throws", () => {
 		fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
 		fs.writeFileSync(SETTINGS_FILE, "{not json", "utf-8");
