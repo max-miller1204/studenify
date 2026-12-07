@@ -1,10 +1,3 @@
-/**
- * Release notes as the update pill and the What's new popup show them
- * (docs/specs/t3-style-updates.md). The shape and limits are T3 Code's
- * DesktopUpdateReleaseNote (packages/contracts/src/ipc.ts:297-308 at
- * df09ced7) and apps/desktop/src/updates/releaseNotes.ts: at most 6 groups,
- * 8 items per group, 220 characters per item. Client-safe: no Node imports.
- */
 import { MAX_RELEASED_AT_LENGTH, noteReleasedAt as sharedNoteReleasedAt } from "../../electron/release-dates.cjs";
 import {
 	MAX_RELEASE_NOTE_GROUPS as SHARED_MAX_GROUPS,
@@ -27,7 +20,6 @@ export interface ReleaseNoteGroup {
 	releasedAt?: string;
 	items: string[];
 	totalItems?: number;
-	/** A generated summary's paragraph, shown instead of the items (T3: "**3 bug fixes.**" with no highlights). */
 	intro?: string;
 	stats?: string;
 	footer?: string;
@@ -52,12 +44,6 @@ export interface OfferedRelease {
 	releasedAt?: unknown;
 }
 
-/**
- * A note's date, the same on every surface: the note's own time when it is readable; for the offered
- * version, else the pointer's time when that is readable (T3's resolveReleasedAt); else the
- * nightly's UTC build day from its version; else none. One implementation, shared with the desktop's
- * note reader (electron/release-dates.cjs).
- */
 export const noteReleasedAt: (own: unknown, version: string, offered?: OfferedRelease) => string | undefined = sharedNoteReleasedAt;
 
 export function capReleaseNoteGroups(groups: readonly ReleaseNoteGroup[]): { releaseNotes: ReleaseNoteGroup[]; omittedReleaseCount: number } {

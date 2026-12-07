@@ -1,36 +1,6 @@
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use strict";
 
-/*
- * main.cjs's updater actions for Update everything (roadmap item 23 PR 2) and
- * the app menu's Check for Updates… (in the local window and onto a server,
- * docs/specs/t3-style-updates.md revision PR 6), with the updater and the
- * dialogs injected so tests can drive them without Electron.
- *
- * deps:
- *   updater()            electron-updater's autoUpdater, or null when updates are off
- *   state()              main's update snapshot (electron/update-machine.cjs: { status, version, ... })
- *   check()              main's check (checkForUpdates), the sidebar's: resolves { checked }
- *   activate()           show and focus the app's window (starting to reopen one), before the
- *                        check; the window to parent the dialog on, or null
- *   appWindow()          the app window when it is alive and shown, else null: every dialog's
- *                        parent, read as the dialog is about to show
- *   downloadStarted(version)  "downloading" `version` at 0%, as the Download button does
- *   downloadFailed(version)   the download failed: offer `version` again with T3's retry
- *   installing()         an install is already under way
- *   startInstall()       quit and install the staged update, no re-check
- *   adoptNotes(info)     keep the offered version's release notes
- *   appVersion           this app's version
- *   compareVersions(a, b)
- *   show(options, parent) dialog.showMessageBox over `parent`, or with no parent; resolving { response }
- *   download(version)    the menu's Download (downloadUpdateNow), of exactly `version`; resolves
- *                        { superseded: true } when the feed now names another version
- *   install(version)     the menu's Restart (installUpdateNow, which re-checks), of exactly
- *                        `version`; resolves { superseded: true } likewise
- *   running()            an Update everything run (or its confirmation) is going
- *   restartsApp()        optional: false while that run only moves the server (this app stays open)
- *   pinFeed(version)     make the feed offer exactly `version` (null: the newest again)
- *   log(line), wait(ms)
- */
 function createUpdateActions(deps) {
 	const wait = deps.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
@@ -87,17 +57,6 @@ function createUpdateActions(deps) {
 		deps.startInstall();
 	}
 
-	/**
-	 * App menu → Check for Updates…: T3 Code's native dialogs, ported from
-	 * apps/desktop/src/window/DesktopApplicationMenu.ts at df09ced7 (MIT, Copyright (c) 2026 T3
-	 * Tools Inc.): handleCheckForUpdatesMenuClick (:150-171) and checkForUpdatesFromMenu (:71-148).
-	 * The check, Download and Restart are main's own (the sidebar's paths), so the state, the
-	 * sidebar and Settings follow, and the menu raises no toast. The dialogs' text is fixed: the
-	 * state's message is one of main's fixed lines, never an updater error. LearnHarness's own: no
-	 * dialog while an install is under way, "Update in progress" while Update everything runs,
-	 * which owns the updater, and Download and Restart act only on the state their dialog showed;
-	 * when main then refuses one for another version, the dialog for the new state follows.
-	 */
 	async function checkNatively() {
 		const show = deps.show;
 		if (deps.installing()) return;
@@ -106,27 +65,19 @@ function createUpdateActions(deps) {
 			await show({ type: "info", title: "Update in progress", message: "Update everything is running.", detail, buttons: ["OK"] }, deps.appWindow?.() ?? null);
 			return;
 		}
-		// T3's "Updates unavailable" (:155-166), before any window opens: on the app window if one is shown.
 		if (!deps.updater()) {
 			await show({ type: "info", title: "Updates unavailable", message: "Automatic updates are not available right now.", detail: "Automatic updates are not available in this build.", buttons: ["OK"] }, deps.appWindow?.() ?? null);
 			return;
 		}
-		// T3 activates the window first (:168-170); a failure there never stops the check.
 		let parent = null;
 		try { parent = (await deps.activate()) ?? null; } catch { }
 		const { checked } = await deps.check();
 		if (deps.installing()) return;
 		const state = deps.state();
-		// A click whose own check didn't run (another check or a download of ours is running) shows
-		// what T3's state would then say: "Update downloading" during a download, else nothing (a
-		// check under way reads "checking" in T3). Never a stale offer from before that check.
 		if (!checked && state.status !== "downloading") return;
 		await dialogFor(state, parent, true);
 	}
 
-	/** The dialog for `state` (T3's checkForUpdatesFromMenu branches). `followUp`: when main refuses
-	 *  its Download or Restart because the feed now names another version, the dialog for the new
-	 *  state follows once, so the user sees why. */
 	async function dialogFor(state, parent, followUp) {
 		const show = deps.show;
 		const parentNow = () => (deps.appWindow ? deps.appWindow() : parent);
@@ -160,7 +111,6 @@ function createUpdateActions(deps) {
 		} else if (state.status === "error") {
 			await show({ type: "warning", title: "Update check failed", message: "Could not check for updates.", detail: state.message ?? "An unknown error occurred. Please try again later.", buttons: ["OK"] }, parentNow());
 		}
-		// "idle" shows nothing, as in T3.
 	}
 
 	return { pin, downloadPinned, downloadExact, installPinned, checkNatively };

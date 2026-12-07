@@ -248,8 +248,6 @@ describe("firecrawlProvider (wire shape per docs.firecrawl.dev, verified 2026-10
 	});
 });
 
-// Search-only subset of chiranjivsethi's PR #81, source commit a216fa8.
-// No fetchPage, local model server, or model pricing is part of this adapter.
 describe("ollamaProvider (hosted search only)", () => {
 	it("POSTs ollama.com/api/web_search with Bearer auth and bounded snippets", async () => {
 		const provider = ollamaProvider("ollama-fake-key-123456", stubFetch({ results: [

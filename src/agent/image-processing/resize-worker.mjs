@@ -1,4 +1,4 @@
-// Ported from @earendil-works/pi-coding-agent 1.1.0, dist/utils/image-resize-worker.js (MIT).
+// Ported from pi-coding-agent 1.1.0 (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import { parentPort } from "node:worker_threads";
 import { IMAGE_RESIZE_WORKER_RESPONSE_TYPE, resizeImageInProcess, } from "./resize-core.mjs";
 function isResizeImageWorkerRequest(value) {

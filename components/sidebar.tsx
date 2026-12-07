@@ -72,13 +72,10 @@ declare global {
 			getZoom?: () => Promise<number>;
 			onUpdateStatus?: (cb: (status: UpdateState) => void) => () => void;
 			getUpdateState?: () => Promise<UpdateState>;
-			/** A manual check; resolves once it ended, whether one ran (T3's { checked }). Older apps resolve nothing. */
 			checkForUpdates?: () => Promise<UpdateCheckResult | void>;
 			installUpdate?: (source?: "sidebar") => Promise<boolean>;
 			claimUpdateNotice?: (key: string) => Promise<boolean>;
 			ackUpdateNotice?: (key: string) => Promise<boolean>;
-			/** Download the "available" update (downloads happen only on click); resolves T3's
-			 *  { accepted, completed } with the state. Older apps resolve nothing. */
 			downloadUpdate?: () => Promise<UpdateActionResult | void>;
 			takeStartupMessage?: () => Promise<StartupMessageOffer | null>;
 			dismissStartupMessage?: (id: string) => Promise<boolean>;
@@ -188,8 +185,6 @@ export function SessionRow({
 	onOpen: () => void;
 	depth?: number;
 	kbdSelected?: boolean;
-	/** Right-click, the Menu key or Shift+F10 opens the context menu (wave 6:
-	 *  Rename / Delete; the keys after T3's sidebar rows, #302). */
 	onContextMenu?: (e: React.SyntheticEvent<HTMLButtonElement>) => void;
 }) {
 	return (
@@ -463,17 +458,6 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 		}
 	}, []);
 
-	// Delete success: patch the list instantly (the poll is the backstop),
-	// navigate home if the open session died (the chat view unmounts,
-	// drafts die with it, no orphan bubbles). The shell drops that view AT
-	// ONCE, before the navigation commits: left mounted for that gap, its
-	// timers and listeners fetched the deleted session and logged 404s
-	// (first-load polish). replace, not push (T3 Code's rule): Back must not
-	// lead to a session that no longer exists, and refresh drops older
-	// history entries for deleted sessions from Next's client router cache.
-	// Then announce the graph revision so the graph view refetches (deletion
-	// is the one writer the status poll can't see - no run ever transitions
-	// some→none).
 	const dropDeletedChats = useCallback((deletedChatIds: string[]) => {
 		const gone = new Set(deletedChatIds);
 		setChats((prev) => (prev ? prev.filter((c) => !gone.has(c.id)) : prev));

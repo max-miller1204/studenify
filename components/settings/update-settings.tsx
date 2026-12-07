@@ -39,8 +39,6 @@ export type UpdateState = {
 	downloadPercent?: number | null;
 	preparing?: boolean;
 	notice?: UpdateNotice | null;
-	/** T3's state (electron/update-machine.cjs): the offered version (both transports) and the
-	 *  downloaded one (desktop only). */
 	availableVersion?: string | null;
 	downloadedVersion?: string | null;
 	checkedAt?: string | null;
@@ -61,9 +59,7 @@ export function updateProblem(state: UpdateState | null): string | null {
 	return state.feedRefusal?.trim() || null;
 }
 
-/** T3's check result (main's lh:update:check): whether a check ran, and the state after it. */
 export type UpdateCheckResult = { checked: boolean; state?: UpdateState };
-/** T3's action result (main's lh:update:download): admitted, finished, and the state after it. */
 export type UpdateActionResult = { accepted: boolean; completed: boolean; state?: UpdateState };
 
 export type UpdateTransport = "desktop" | "web";
@@ -84,15 +80,10 @@ export type DesktopAppStatus = {
 
 export type DesktopUpdateBridge = {
 	getStatus: () => Promise<DesktopAppStatus>;
-	/** Main pushes the status whenever this app's updater changes (T3's onUpdateState,
-	 *  apps/desktop/src/preload.ts:339-349 at df09ced7); returns the unsubscribe. Apps from
-	 *  before it lack it and are only polled. */
 	onStatus?: (callback: (status: unknown) => void) => () => void;
 	check: () => Promise<void>;
 	download: () => Promise<void>;
 	install: () => Promise<void>;
-	/** Settings' This app Install: only this app, after T3's confirm in the app's own native
-	 *  dialog. Apps from before it lack it. */
 	installApp?: () => Promise<void>;
 	everything?: () => Promise<unknown>;
 	ready?: () => Promise<void>;
@@ -158,7 +149,6 @@ export function useUpdateState() {
 		return () => { live = false; offEvent?.(); offResync?.(); };
 	}, [accept, hub]);
 
-	/** Desktop: resolves T3's check result once the check ended (rejects when the bridge throws). */
 	const check = useCallback(async (): Promise<UpdateCheckResult | undefined> => {
 		const lh = localDesktopBridge();
 		if (lh) return (await lh.checkForUpdates?.()) ?? undefined;
@@ -179,10 +169,6 @@ export function useUpdateState() {
 		}
 	}, [accept]);
 
-	/** Download the "available" version. Desktop: resolves T3's action result, or "threw" when
-	 *  the bridge rejected. The server (POST /api/updates/download) answers with its state, which
-	 *  says how it went: no result, so no toasts (its updater raises none), or "failed" when the
-	 *  request itself failed (offline, signed out). Never rejects. */
 	const download = useCallback(async (): Promise<UpdateActionResult | "threw" | "failed" | undefined> => {
 		const lh = localDesktopBridge();
 		if (!lh) {
@@ -255,9 +241,6 @@ export const DESKTOP_RUN_POLL_MS = 1_000;
 export function useDesktopAppUpdate() {
 	const [bridge] = useState<DesktopUpdateBridge | undefined>(() => (typeof window === "undefined" ? undefined : window.lh?.desktopUpdate));
 	const [status, setStatus] = useState<DesktopAppStatus | null>(null);
-	// The newest updater revision shown. An answer to a read can land after a push that came later
-	// (T3 drops its initial read once a push has arrived, apps/web/src/state/desktopUpdate.ts:46-77
-	// at df09ced7): the older one never replaces the newer.
 	const revisionRef = useRef(-1);
 	const apply = useCallback((next: DesktopAppStatus) => {
 		if (next.revision !== undefined) {
@@ -273,9 +256,6 @@ export function useDesktopAppUpdate() {
 			if (next) apply(next);
 		} catch { }
 	}, [bridge, apply]);
-	// T3's order: subscribe to main's pushes before the first read, so a change between the two is
-	// never missed. A push moves the control at once, never after the next poll. Its own effect, so
-	// the poll's rate changing never drops and re-adds it.
 	useEffect(() => {
 		if (!bridge || typeof bridge.onStatus !== "function") return;
 		return bridge.onStatus((pushed) => {
@@ -340,8 +320,6 @@ export const REQUEST_INSTALL_FAILED = "Couldn’t install the update.";
 const ACTION_LABELS = { download: "Download", install: "Install" } as const;
 const STATUS_LABELS: Partial<Record<string, string>> = { checking: "Checking…", downloading: "Downloading…", "up-to-date": "Up to Date" };
 
-/** T3's resolveDesktopUpdateButtonAction (desktopUpdate.logic.ts:49-69 at df09ced7), as the
- *  sidebar control reads it: the server's "downloaded" carries no downloadedVersion. */
 export function updateButtonAction(state: UpdateState | null): "download" | "install" | "none" {
 	if (!state) return "none";
 	if (state.status === "downloaded") return "install";
@@ -351,7 +329,6 @@ export function updateButtonAction(state: UpdateState | null): "download" | "ins
 	return "none";
 }
 
-/** T3's getDesktopUpdateDisabledReason (desktopUpdate.logic.ts:217-228): why updates are off, or null. */
 function disabledReason(status: string | undefined, message: string | null | undefined): string | null {
 	if (status !== "disabled") return null;
 	return message?.trim() || UNAVAILABLE_UPDATES_DETAIL;
@@ -359,12 +336,9 @@ function disabledReason(status: string | undefined, message: string | null | und
 
 export type AboutButton = { action: "download" | "install" | "none"; label: string; disabled: boolean; description: string; tooltip: string | null };
 
-/** T3's AboutVersionSection button (SettingsPanels.tsx:300-328 at df09ced7): the label, whether
- *  it can be pressed, the row's description and the tooltip. */
 export function aboutButton(state: UpdateState | null): AboutButton {
 	const action = updateButtonAction(state);
 	const label = action !== "none" ? ACTION_LABELS[action] : STATUS_LABELS[state?.status ?? ""] ?? CHECK_FOR_UPDATES_LABEL;
-	// T3's canCheckForUpdate and isDesktopUpdateButtonDisabled.
 	const disabled = action === "none"
 		? !state || state.status === "checking" || state.status === "downloading" || state.status === "disabled"
 		: state?.status === "downloading";
@@ -386,10 +360,6 @@ export function desktopAppButton(status: DesktopAppStatus | null): AboutButton {
 	return aboutButton(shown);
 }
 
-/** T3's About button: one outline button whose label changes, with the update tooltip. The
- *  same element through every state, so keyboard focus stays on it. While it can't be
- *  pressed it is aria-disabled, not disabled, as the sidebar control is: it stays focusable,
- *  so the keyboard still reaches its tooltip (the download's percent), and a press does nothing. */
 function AboutUpdateButton({ button, pending, testid, onClick }: { button: AboutButton; pending: boolean; testid: string; onClick: () => void }) {
 	const inert = button.disabled || pending;
 	return (
@@ -406,8 +376,6 @@ function AboutUpdateButton({ button, pending, testid, onClick }: { button: About
 	);
 }
 
-/** The extra row in the desktop app's window onto a self-hosted server: this app's own version.
- *  Install updates only this app; the app asks first with T3's confirm (installApp). */
 function DesktopAppRow({ desktop }: { desktop: NonNullable<ReturnType<typeof useDesktopAppUpdate>> }) {
 	const { status } = desktop;
 	const button = desktopAppButton(status);
@@ -428,10 +396,6 @@ function DesktopAppRow({ desktop }: { desktop: NonNullable<ReturnType<typeof use
 	);
 }
 
-/** Settings > General: the version row (and, in the desktop app's window onto a server, this
- *  app's row), each T3's About row (docs/specs/t3-style-updates.md, revision PR 5). Opening it
- *  never checks. In the desktop app's local window its actions raise T3's Settings toasts
- *  (SettingsPanels.tsx:216-298): a failed download, install or check, never a success. */
 export function UpdateSettings({
 	version = APP_VERSION,
 	homepage = HOMEPAGE,
@@ -454,7 +418,6 @@ export function UpdateSettings({
 	const onClick = () => {
 		setRequestFailed(null);
 		if (button.action === "download") {
-			// T3's downloadLocalUpdate(bridge, { notifyDownloaded: false }): its error toasts only.
 			void download().then((result) => {
 				if (result === "failed") setRequestFailed("download");
 				if (!local || result === "failed") return;
@@ -481,7 +444,6 @@ export function UpdateSettings({
 	return (
 		<>
 			<SettingsRow
-				// With this app's own row beside it, T3's labels: "Server" and "This app" (UpdateEverythingDialog.tsx:91-92 at 8cf97b5).
 				label={`${desktop ? "Server" : "Version"} ${version || "unknown"}`}
 				testid="row-version"
 				hint={
@@ -503,7 +465,6 @@ export function UpdateSettings({
 				onConfirm={() => {
 					setConfirming(false);
 					setInstalling(true);
-					// T3: a bridge that threw says "Could not install update"; Settings' install raises no notice.
 					void install({ onError: () => {
 						if (local) showUpdateErrorToast(INSTALL_FAILED_TITLE, UNEXPECTED_ERROR);
 						else setRequestFailed("install");

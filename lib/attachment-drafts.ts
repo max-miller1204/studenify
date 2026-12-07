@@ -1,36 +1,3 @@
-/**
- * A session's unsent attachments (issue #367), kept beside its text draft
- * (lib/composer-drafts.ts, #347) after T3 Code's composer drafts
- * (pingdotgg/t3code, MIT, at f9b19a7f): apps/web/src/composerDraftStore.ts
- * saves a file attachment as metadata plus the id of its finished upload, not
- * its bytes (the persisted row, :303-324, written at :2443-2456 and read back
- * at :2741-2752), and reads a stored draft entry by entry, dropping any that
- * don't parse (:2155-2163).
- *
- * Only an upload that has finished is saved: the stored row is the server's
- * pending upload id and what the chip needs to show and to count against the
- * message limits. A restored chip is checked against the server before it is
- * kept (attachmentStatus), and dropped quietly on a 404, as T3 marks a stored
- * upload that is gone as missing (apps/web/src/lib/attachmentUploadQueue.ts
- * :219-235, markFileUploadMissing at composerDraftStore.ts:3854), and T3
- * checks again when it sends (attachmentUploadQueue.ts:555). The server
- * expires a pending upload after 24 hours (:533); a stored row older than
- * that is never restored.
- *
- * T3 lets an upload still running when the learner leaves finish in a queue
- * that outlives the composer and saves the result with the draft
- * (attachmentUploadQueue.ts:124-132). Here the upload belongs to the
- * composer that started it: leaving cancels it and releases its reservation,
- * so no second composer can ever pick up a half-finished upload.
- *
- * Each session has its own key. Reads are tolerant (AGENTS.md): a missing,
- * unparsable or other-shape value, one malformed row among good ones, or
- * storage that throws, reads as the good rows only. Writes change one
- * session's key and never throw. A deleted session's rows are cleared for
- * good, and later writes for it are ignored (as lib/composer-drafts.ts does,
- * #347): an upload that finishes after the delete is confirmed saves nothing.
- */
-
 import { folderFilesAsAttachments, isAttachmentId } from "@/src/core";
 
 export const ATTACHMENT_DRAFT_KEY_PREFIX = "lh:composer-attachments:v1:";

@@ -89,6 +89,7 @@
 # LICENSE and legal text
 **/*LICENSE* @max-miller1204
 **/THIRD-PARTY.md @max-miller1204
+/THIRD_PARTY_NOTICES.md @max-miller1204
 **/licenses/ @max-miller1204
 
 # .github/ and the gate

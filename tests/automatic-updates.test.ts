@@ -223,7 +223,6 @@ describe("status observation never controls the updater", () => {
 		f.updater.emit("checking-for-update"); assert.equal(f.state().status, "checking");
 		f.updater.emit("update-available", { version: "0.3.8", releaseNotes: "- **New.** Thing." });
 		assert.equal(f.state().status, "available", "found, not downloaded"); assert.equal(f.state().version, "0.3.8");
-		// A plain list (no generated summary) loses its bold, as T3's does; the count comes along.
 		assert.deepEqual(f.state().releaseNotes, [{ version: "0.3.8", items: ["New. Thing."], totalItems: 1 }]);
 		assert.equal(f.updater.downloads, 0);
 		f.updater.emit("checking-for-update"); f.updater.emit("update-not-available", {});
@@ -762,7 +761,6 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		await f.run("main()");
 		assert.equal(f.updater.checks, 0);
 		assert.equal(f.intervals.length, 1); assert.equal(f.intervals[0]!.delay, 4 * 60 * 60 * 1000);
-		// Each check settles before the next one (a check of ours still running skips another, as T3's does).
 		const settle = () => new Promise((resolve) => setImmediate(resolve));
 		f.intervals[0]!.callback(); await settle();
 		assert.equal(f.updater.checks, 1);

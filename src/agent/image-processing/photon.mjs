@@ -1,7 +1,4 @@
-// Adapted from @earendil-works/pi-coding-agent 1.1.0, dist/utils/photon.js (MIT).
-// Source-vs-runtime adaptation: this app runs in Node/Electron, not a Bun
-// compiled executable. Photon loads its colocated WASM normally; no global fs
-// monkeypatch or executable-relative WASM fallback is needed.
+// Adapted from pi-coding-agent 1.1.0 (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 let photonModule = null;
 let loadPromise = null;
 

@@ -1,4 +1,3 @@
-// Port baseline: @earendil-works/pi-coding-agent 1.1.0 image utilities (MIT).
 export interface ModelImageResizeOptions {
 	maxWidth?: number;
 	maxHeight?: number;

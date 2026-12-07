@@ -5,28 +5,6 @@ import * as path from "node:path";
 import { AUTH_FILE, PATHS } from "../../../config.ts";
 import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
-/**
- * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
- * sources v1 (2026-09-19): the agent locates and reads the learner's files
- * itself, so paths need no UI affordance (user decision: no attachments —
- * the learner references files in messages; the agent finds them).
- *
- * Safety posture (user-locked): READ-ONLY by construction — no shell-out,
- * no user-controlled process args, no mutation APIs anywhere here. The one
- * deliberate scope widening vs pi: relative paths and default roots resolve
- * against the LEARNER'S HOME, not a project cwd — the harness has no
- * meaningful working directory, and "find my notes" should just work.
- * The carve-out: sensitive home locations, dotenv files, and the app's
- * configured credential stores are refused by the resolver and skipped by
- * walks — whatever a tool reads is sent to the model provider. This is
- * path-based defense in depth, not a sandbox or content-redaction system.
- *
- * Ported behaviors (mirroring pi's dist/core/tools/{ls,find,grep}.js): the
- * schemas, descriptions, output formats, and truncation notices are copied
- * verbatim except where semantics differ (home default, no .gitignore —
- * replaced by hard noise exclusions).
- */
-
 export const MAX_OUTPUT_BYTES = 50 * 1024;
 export const GREP_MAX_LINE_LENGTH = 500;
 export const WALK_TIMEOUT_MS = 10_000;

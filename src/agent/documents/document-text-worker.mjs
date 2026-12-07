@@ -1,8 +1,3 @@
-// Runs one document extraction in its own process (see ./index.ts and
-// docs/specs/document-converters.md), as T3 Code does: an out-of-memory or
-// crash here ends only this process. Reads `<extension>` from argv and the
-// document bytes from stdin, and writes one JSON reply to stdout: the text,
-// or a classified error.
 import { EMPTY, ENCRYPTED, extractDocumentText } from "./document-text.mjs";
 
 function classify(error) {

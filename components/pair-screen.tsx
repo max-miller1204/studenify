@@ -1,12 +1,4 @@
 "use client";
-/**
- * The pairing screen (docs/specs/login-pairing.md), after T3 Code's
- * PairingRouteSurface (MIT): read the one-time code from `#token=` (or a
- * `?token=` fallback), strip it from the address bar first, submit it, then
- * load the app. A browser that is already signed in is asked first, because
- * any site can open this page with a code of its own. Without a code, or
- * after an error, a code field.
- */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

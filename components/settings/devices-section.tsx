@@ -1,10 +1,4 @@
 "use client";
-/**
- * Settings → Devices (docs/specs/login-pairing.md), after T3 Code's
- * AuthorizedClientsSettings (MIT): the signed-in devices with Revoke and
- * Revoke all others, and a one-time pairing link with its QR code. The
- * link lives only in this panel; closing it means making a new one.
- */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { QrCode } from "@/selfhost/src/qr.ts";
 import { Button } from "@/components/ui/button";

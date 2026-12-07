@@ -1,8 +1,4 @@
-/**
- * The desktop updater's reducers (electron/update-machine.cjs), ported from
- * T3 Code's apps/desktop/src/updates/updateMachine.ts at df09ced7: one test
- * per transition, with T3's expected fields.
- */
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";

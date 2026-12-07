@@ -1,34 +1,3 @@
-/**
- * IN-APP UPDATER for self-hosted installs (self-hosting plan, part A2;
- * the T3 Code split: the server checks, downloads, stages and decides
- * WHEN; the `lh` launcher validates, snapshots, trials, commits or rolls
- * back). Active only when the launcher started this server
- * (LH_SELFHOST=1 plus an IPC channel). Under `npm run dev`, `npm start`
- * and the desktop app it reports "disabled" and does nothing.
- *
- * State uses the desktop's UpdateState vocabulary
- * (components/settings/update-settings.tsx) with the same revision rule,
- * so the existing banner and Settings row render it unchanged. Changes are
- * announced on the event bus ("update-changed"); clients fetch
- * GET /api/updates (notify, then fetch).
- *
- * T3 style (docs/specs/t3-style-updates.md): check 15 s after start and
- * every 4 hours. A check that finds a newer version offers it ("available", with its
- * notes); it downloads only when the user clicks Download (download(), POST
- * /api/updates/download) and applies ONLY when the user clicks Install. A
- * server started by an update checks 15 s after the launcher commits it
- * instead.
- * Checks keep running while a version is offered or ready, and a newer
- * nightly replaces it; install() re-checks first, downloading a newer offer
- * itself. Applying = asking the launcher over IPC ("request-update"). The
- * launcher owns runtime/service-state.json; this module only reads it.
- *
- * Every feed it reads is signed (docs/decisions/0001-signed-self-host-updates.md):
- * fetchLatest and fetchRelease refuse one without a trusted signature, with the
- * reason as the state's message, and a version counts as on disk only with a
- * verified-signature record. A feed signed more than a week ago sets
- * feedWarning.
- */
 import { emit } from "../core/events.ts";
 import { shouldReportDownloadProgress as sharedShouldReportDownloadProgress } from "../../electron/update-machine.cjs";
 import type { ReleaseNoteGroup } from "../core/release-notes.ts";
@@ -76,11 +45,7 @@ export interface SelfUpdateState {
 	downloadPercent: number | null;
 	preparing: boolean;
 	message: string | null;
-	/** The version a check offered ("available"), kept while it downloads and once it is ready;
-	 *  null with nothing offered (T3's availableVersion). */
 	availableVersion: string | null;
-	/** "download" while an offer stays "available" after its download failed, so the button
-	 *  retries it ("Download failed for X. Click to retry.", T3's errorContext); else null. */
 	errorContext: "download" | null;
 	notice: UpdateNotice | null;
 	releaseNotes: ReleaseNoteGroup[];
@@ -90,8 +55,6 @@ export interface SelfUpdateState {
 }
 
 export const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
-/** The first check runs this long after start (T3's 15 s after launch), or for a server
- *  started by an update, this long after the launcher commits it. */
 export const CHECK_AFTER_START_MS = 15_000;
 export const CHECK_AFTER_COMMIT_MS = CHECK_AFTER_START_MS;
 
@@ -147,9 +110,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 		deps.notify();
 	};
 
-	/** Stage `feed`, moving the progress ring while this download is the one shown. A new
-	 *  state (and update event) only at each whole 10% and at 100%, as T3 broadcasts it.
-	 *  Once the bytes are in (the checksum, then the unpack) the ring is full: "Preparing update". */
 	const stage = (feed: LatestFeed, bad: readonly string[]) => {
 		const shown = () => state.status === "downloading" && state.version === feed.version;
 		return deps.stage(feed, bad, (received, total) => {
@@ -199,10 +159,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 			}
 			const known = isExactVersion(deps.currentVersion);
 			const bad = deps.readState()?.badVersions ?? [];
-			// Nothing newer to offer (the release was pulled, or the feed rolled back): T3's
-			// reduceOnNoUpdate clears an offer that isn't downloaded. A version shown as downloaded
-			// stays shown (T3 keeps a download through "no update"); Install's own check is what
-			// decides what it installs, and this answer never makes it fall back.
 			const skipped = bad.includes(feed.version);
 			if ((known && compareVersions(feed.version, deps.currentVersion) <= 0) || (skipped && !ready)) {
 				if (ready) return;
@@ -215,13 +171,7 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 				if (!skipped) set(notesFor(feed));
 				return;
 			}
-			// Otherwise the feed's version is what shows, with its own notes, even below a ready one
-			// (T3's reduceDesktopUpdateStateOnUpdateAvailable, apps/desktop/src/updates/updateMachine.ts:89-111
-			// at df09ced7: "downloaded" only when the downloaded version is that version). A ready
-			// version the feed went below is withdrawn (marked above), never Install's fallback.
 			const notes = notesFor(feed);
-			// Already on disk (staged before a restart): ready at once. Otherwise offered exactly as the
-			// feed now names it, asset included (T3's reduceOnUpdateAvailable), never downloaded here.
 			if (deps.isInstalled(feed.version) && !stale) {
 				offer = null;
 				staged.set(feed.version, { ...notes, withdrawn: false });
@@ -239,8 +189,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 		}
 	};
 
-	/** Stage the offered version (the Download click). A failure keeps the offer with the
-	 *  download context, so the button retries it (T3's reduceOnDownloadFailure). */
 	const runDownload = async (): Promise<void> => {
 		if (!deps.enabled || requested) return;
 		const feed = offer;
@@ -306,9 +254,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 			set({ status: "error", message: message.reason, ...(ours && state.pinned ? { pinned: { ...state.pinned, error: message.reason } } : {}) });
 		} else if (message.type === "committed") {
 			set({ committed: true, status: "up-to-date", version: null, message: `Updated to version ${deps.currentVersion}.`, releaseNotes: [], omittedReleaseCount: 0 });
-			// A trial skips the startup check; once it is the active server it checks like any other
-			// start, after a pause: the launcher prunes leftover *.tmp version folders right after the
-			// commit, which would delete a download being unpacked (T3 also waits 15 s after launch).
 			firstCheckTimer = deps.setTimeout(() => { void check(); }, CHECK_AFTER_COMMIT_MS);
 		}
 	};

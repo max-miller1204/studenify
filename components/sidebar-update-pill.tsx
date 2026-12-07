@@ -1,48 +1,5 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at 7e4c429. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use client";
-
-/**
- * The sidebar update control (docs/specs/t3-style-updates.md, section 5, and
- * docs/specs/update-control.md): one round icon button at the right end of
- * the sidebar's Settings row, on the web and desktop apps. Hovering shows
- * the tooltip (or the release notes, when there are any); clicking acts:
- *
- *   check          refresh icon, checks (never downloads by itself)
- *   checking       spinning refresh icon, disabled
- *   unavailable    dimmed refresh icon, disabled ("Updates unavailable")
- *   download       desktop "available": download it
- *   downloading    download arrow in a ring that fills with the download, disabled
- *   install        "downloaded": the install confirm dialog
- *   restarting     the install was confirmed and the restart hasn't happened yet:
- *                  grey, disabled, the restart arrow spins (owner decision 2026-11-19)
- *   dismiss-notice rolled-back notice: dismiss it (per server)
- *   reload         the server runs a different version than this page: reload
- *                  (newer: the page also reloads by itself, once per version)
- *
- * In the desktop app's window onto a self-hosted server (window.lh.desktopUpdate):
- *
- *   everything     circle-arrow-up: the server is behind this app's newest version
- *                  (an update it offers, else the version it runs, serverBehindApp).
- *                  Opens the app's own Update everything confirmation
- *   app-download   this app's update is available, the server already runs it
- *   app-install    this app's update is downloaded, the server already runs it
- *                  (also through the app's confirmation: just an app restart)
- *   restarting     also while this app's run is going and the server already runs
- *                  its version: what is left is this app's restart
- *
- * Adapted from T3 Code's SidebarUpdateControl and DesktopUpdateStatusIcon
- * (apps/web/src/components/sidebar/SidebarUpdatePill.tsx and
- * DesktopUpdateStatusIcon.tsx at 7e4c429): the states, icons and tooltip
- * wording, the check spin (at least one full turn, then it stops at a turn
- * boundary once the check ends, never under reduced motion, paused while
- * the tab is hidden), and the hover-to-open release notes popover with a
- * 150 ms close delay. MIT License, Copyright (c) 2026 T3 Tools Inc. (full
- * notice in components/release-notes-view.tsx).
- *
- * Update everything (roadmap item 23 PR 2) follows T3 at 8cf97b5:
- * resolveSidebarUpdatePresentation (SidebarUpdatePill.tsx:82-117) and its
- * "everything" icon (DesktopUpdateStatusIcon.tsx:119), shown only while a
- * server is behind (useUpdateEverything.ts:104).
- */
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -99,25 +56,12 @@ export function claimAutoReload(version: string): boolean {
 const serverKept = (state: UpdateState, version: string) =>
 	!!state.runningVersion && isExactVersion(state.runningVersion) && state.runningVersion === version && state.committed === true;
 
-/** This app has no newer version, but its server runs an older one on the same release track
- *  (T3's target is `localUpdateVersion ?? APP_VERSION`, and servers behind it make `hasUpdates`,
- *  `useUpdateEverything.ts:57` and `:104` at df09ced7; T3 compares only within a channel,
- *  `versionSkew.ts:62-70` and `updateEverything.logic.ts:121-130`). The run then asks the server
- *  for exactly this app's version and restarts nothing here. Not offered: by an app that doesn't
- *  plan it (`serverOnly`, and the `everything()` bridge to ask it), one whose updater is off (a dev
- *  or unpackaged build), a server on another release track (plain, nightly and preview are three:
- *  a plain release against a nightly server, a nightly against a preview), a server that can't update itself, or while a rollback notice waits
- *  (it is read first). The app's own offer is checked while it is active only, so a failed check
- *  that left its version behind changes nothing. */
 export function serverBehindApp(state: UpdateState, desktop: DesktopAppStatus | null, everythingBridge = true): boolean {
 	return !!desktop && everythingBridge && desktop.serverOnly === true && desktop.phase !== "disabled" && !activeDesktopOffer(desktop)
 		&& state.status !== "disabled" && state.notice?.kind !== "rolled-back"
 		&& sameReleaseTrack(desktop.version, state.runningVersion) && isNewerVersion(desktop.version, state.runningVersion);
 }
 
-/** The one place that picks the button's state (T3's resolveSidebarUpdatePresentation order).
- *  `desktop` is this app's own update, only in its window onto a self-hosted server.
- *  `installing`: the user confirmed Install in this page and the restart hasn't happened. */
 export function resolveUpdateControl(state: UpdateState | null, { showCheckIcon = false, pageVersion = APP_VERSION, desktop = null, installing = false, everythingBridge = true }: { showCheckIcon?: boolean; pageVersion?: string; desktop?: DesktopAppStatus | null; installing?: boolean; everythingBridge?: boolean } = {}): UpdateControlKind | null {
 	if (!state) return null;
 	if (pageIsStale(state, pageVersion)) return "reload";
@@ -131,11 +75,8 @@ export function resolveUpdateControl(state: UpdateState | null, { showCheckIcon 
 	}
 	if (state.status === "downloading") return "downloading";
 	if (!installing && serverBehindApp(state, desktop, everythingBridge)) return "everything";
-	// A failed install (T3's recovery: still downloaded, with the install context) leaves Restarting.
 	if (state.status === "downloaded") return installing && state.errorContext !== "install" ? "restarting" : "install";
 	if (state.status === "available") return "download";
-	// T3's retry actions (resolveDesktopUpdateButtonAction, desktopUpdate.logic.ts:49-69 at df09ced7):
-	// an error that kept a download installs it, a failed download downloads again.
 	if (state.status === "error" && state.downloadedVersion && (state.errorContext == null || state.errorContext === "install")) return installing ? "restarting" : "install";
 	if (state.status === "error" && state.errorContext === "download" && state.availableVersion) return "download";
 	if (state.notice?.kind === "rolled-back") return "dismiss-notice";
@@ -146,7 +87,6 @@ export function resolveUpdateControl(state: UpdateState | null, { showCheckIcon 
 export const UNAVAILABLE_TITLE = "Updates unavailable";
 export const UNAVAILABLE_DETAIL = "Automatic updates are not available in this build.";
 
-/** The tooltip, and the popover's title line (T3's wording, plus LearnHarness's notice and reload). */
 export function updateControlTooltip(state: UpdateState, kind: UpdateControlKind, pageVersion: string = APP_VERSION, desktop: DesktopAppStatus | null = null): string {
 	switch (kind) {
 		case "reload": return isNewerVersion(state.runningVersion, pageVersion)
@@ -159,9 +99,6 @@ export function updateControlTooltip(state: UpdateState, kind: UpdateControlKind
 		case "install": return retryTooltip(state) ?? `Update ${state.version ?? "ready"} downloaded. Click to restart and install.`;
 		case "restarting": return restartingTooltip(state.version);
 		case "dismiss-notice": return state.notice?.text ?? "";
-		// T3's updateTargetsSentence for this app and one server (updateEverything.logic.ts:765-772).
-		// With no active app update only the server is behind: "Update 1 server", as T3's sentence for
-		// servers alone (updateEverything.logic.ts:811-822 at df09ced7).
 		case "everything": return desktop && !activeDesktopOffer(desktop) ? "Update 1 server" : "Update this app and 1 server";
 		default: return "Check for updates";
 	}
@@ -176,28 +113,18 @@ export function shownDownloadPercent(state: UpdateState | null, desktop: Desktop
 	return typeof percent === "number" && Number.isFinite(percent) ? percent : null;
 }
 
-/** Tooltips for this app's own update (T3's getDesktopUpdateButtonTooltip, desktopUpdate.logic.ts:131-145). */
 export function appUpdateTooltip(desktop: DesktopAppStatus, kind: "app-download" | "app-install"): string {
 	const version = desktopOffer(desktop);
 	if (kind === "app-download") return version ? `Update ${version} ready to download` : "Update available ready to download";
 	return version ? `Update ${version} downloaded. Click to restart and install.` : "Update ready downloaded. Click to restart and install.";
 }
 
-/** T3's showUpdateDetails (SidebarUpdatePill.tsx:95 at df09ced7): the states about one
- *  offered update, whose hover shows its release notes when there are any. */
 const DETAIL_KINDS: ReadonlySet<UpdateControlKind> = new Set(["download", "downloading", "install", "restarting", "everything", "app-download", "app-install"]);
 
-/** The notes the hover shows, or null for the plain tooltip. T3's rule
- *  (SidebarUpdatePill.tsx:58-63, 279-280 at df09ced7): `showUpdateDetails && notes.length > 0`,
- *  and none while an Update everything run is going. The notes are this app's for its own
- *  states (everything, app-download, app-install, its own download) and the server's otherwise. */
 export type ShownReleaseNotes = {
 	releaseNotes: ReleaseNoteGroup[];
 	omittedReleaseCount: number;
-	/** The offered version, whose generated summary needs no heading (T3's availableVersion). */
 	offeredVersion: string | null;
-	/** Its updater says "available": the popover's header is "Update ready to download" (T3's
-	 *  `state.status === "available"`, also under the everything state). */
 	available: boolean;
 };
 
@@ -216,7 +143,6 @@ export function shownReleaseNotes(state: UpdateState | null, kind: UpdateControl
 	};
 }
 
-/** The second tooltip line of "unavailable" (T3's getDesktopUpdateDisabledReason fallback). */
 export const unavailableDetail = (state: UpdateState) => state.message?.trim() || UNAVAILABLE_DETAIL;
 
 const TEXT_INPUT_TYPES = new Set(["", "text", "email", "url", "tel"]);
@@ -238,7 +164,6 @@ export function hasUnsentMessage(root: ParentNode = document): boolean {
 	return Array.from(root.querySelectorAll('[role="textbox"][contenteditable], textarea, input')).some(isDraftField);
 }
 
-/** T3's check-spin latch rule: show the spinning icon while checking, or while a started turn finishes. */
 export const showsCheckIcon = (checking: boolean, latched: boolean, reducedMotion: boolean) => checking || (latched && !reducedMotion);
 export const continuesCheckSpin = (checking: boolean, reducedMotion: boolean) => checking && !reducedMotion;
 
@@ -261,8 +186,6 @@ function useReducedMotion(): boolean {
 	return reduced;
 }
 
-/** Pause a running spin while the tab is hidden (T3's observeVisibleAnimation,
- *  visibility part). Inline, so the class's `animation` shorthand can't reset it. */
 function pauseWhileHidden(element: SVGSVGElement | null) {
 	if (!element) return;
 	const update = () => { element.style.animationPlayState = document.visibilityState === "hidden" ? "paused" : "running"; };
@@ -279,9 +202,6 @@ export function downloadRingOffset(percent: number | null): number {
 	return DOWNLOAD_PROGRESS_CIRCUMFERENCE * (1 - filled / 100);
 }
 
-/** T3's DesktopUpdateDownloadingIcon (DesktopUpdateStatusIcon.tsx:15-18 and 56-90 at 3ce21458):
- *  a ring around the download arrow that fills as the download goes, 300 ms ease-out, no
- *  transition under reduced motion. */
 function DownloadingIcon({ percent }: { percent: number | null }) {
 	return (
 		<span className="relative grid size-8 place-items-center" data-testid="update-download-ring" data-percent={percent ?? undefined}>
@@ -305,8 +225,6 @@ function DownloadingIcon({ percent }: { percent: number | null }) {
 	);
 }
 
-/** T3's DesktopUpdateDownloadedIcon: RotateCw with a check badge. While restarting the
- *  arrow spins (the badge stays put), like the check spin: motion-safe, paused while hidden. */
 function RestartIcon({ spinning = false }: { spinning?: boolean }) {
 	return (
 		<span className="relative grid size-4 place-items-center">
@@ -402,8 +320,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	const [pending, setPending] = useState(false);
 	const [installing, setInstalling] = useState(false);
 	const everything = desktop?.everything ?? null;
-	// The run's result toast, once each (main numbers them), also after the restart that finished
-	// the run (T3's saved result). "This app" counts by the app's own version, not this page's.
 	const resultId = desktopStatus?.result ?? null;
 	const appVersion = desktopStatus?.version ?? null;
 	const takenResult = useRef<number | null>(null);
@@ -447,9 +363,7 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const popoverRef = useRef<HTMLDivElement>(null);
-	// Escape from the notes puts focus back on the button without opening them again (T3's suppressReleaseNotesFocusOpen).
 	const suppressFocusOpen = useRef(false);
-	// The button holds keyboard focus (T3's releaseNotesTriggerFocusVisible), and focus is in the notes.
 	const keyboardOnButton = useRef(false);
 	const focusInNotes = useRef(false);
 	const popoverId = useId();
@@ -464,8 +378,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	}, [autoReloadTo, reload]);
 	const shownNotes = shownReleaseNotes(state, kind, desktopStatus);
 	const showsNotes = shownNotes !== null;
-	// The notes close when they stop applying, and open when they start applying while the
-	// button already holds keyboard focus (T3's SidebarUpdatePill.tsx:282-290).
 	useEffect(() => { setOpen(showsNotes && keyboardOnButton.current); if (showsNotes) setPlainOpen(false); }, [showsNotes]);
 	const notesOpen = open && showsNotes;
 	useEffect(() => {
@@ -476,11 +388,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 		suppressFocusOpen.current = true;
 		buttonRef.current?.focus({ preventScroll: true });
 	}, [notesOpen]);
-	// T3 closes the notes on Escape wherever focus is. In the capture phase, so neither a field's
-	// own Escape (the composer's dictation) nor the app's turn abort (keyboard-shortcuts.tsx,
-	// chat.tsx) sees it: one Esc, one action. They take Escape with any modifier (Shift+Escape
-	// aborts a turn too), from inside them always, and from outside only when no foreground layer
-	// (Settings, a dialog, a popover) owns it: that layer closes first.
 	const layers = useOptionalInteractionLayers();
 	useEffect(() => {
 		if (!notesOpen) return;
@@ -511,7 +418,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 			: desktopStatus?.phase === "downloading" ? { status: "downloading", percent: desktopStatus.downloadPercent ?? null }
 			: { status: "waiting" };
 		return (
-			// T3's sidebar row for it (SidebarUpdatePill.tsx: @container/sidebar-update): the capsule's width follows it.
 			<div className="@container/sidebar-update ml-auto flex min-w-8 flex-1 justify-end">
 				<SidebarUpdateCapsule run={run} local={local} icon={<CircleArrowUpIcon className="size-4" aria-hidden />} focusRequest={focusCapsule} actions={{
 					later: everything.later,
@@ -550,11 +456,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 		setOpen(false);
 		buttonRef.current?.focus({ preventScroll: true });
 	};
-	// T3 promotes the hover popover to a focus-managed one on forward Tab (SidebarUpdatePill.tsx:72-80):
-	// Tab moves into the notes' links; Escape (above) closes them, onto the button when focus was in
-	// them. LearnHarness has no native Tab (interaction-layers.tsx prevents it; Tab cycles text fields
-	// and Shift+Tab the thinking level, keyboard-shortcuts.tsx), so the notes move focus themselves
-	// and stop the keys they take from reaching those shortcuts.
 	const onButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
 		if (!showsNotes || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (event.key !== "Tab" || event.shiftKey) return;
@@ -603,7 +504,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 			void desktop.install().catch(() => {}).finally(() => setPending(false));
 		} else if (desktop && kind === "app-download") void desktop.download().catch(() => {});
 		else if (kind === "download") {
-			// T3's downloadLocalUpdate (SidebarUpdatePill.tsx:147-170 at df09ced7), with LearnHarness's fixed messages.
 			void download().then((result) => {
 				if (result === "failed") return;
 				if (result === "threw") showUpdateErrorToast(DOWNLOAD_START_FAILED_TITLE, UNEXPECTED_ERROR);
@@ -616,8 +516,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 		else if (kind === "check") {
 			if (!reducedMotion) { setLatched(true); setSpinKey((key) => key + 1); }
 			setPending(true);
-			// A failed check comes back as the "error" state, which shows the refresh button again. A check
-			// that didn't run, or a bridge that threw, says so (T3's, SidebarUpdatePill.tsx:340-368 at df09ced7).
 			const appCheck = check()
 				.then((result) => {
 					if (transport === "desktop" && result && !result.checked) showUpdateErrorToast(CHECK_FAILED_TITLE, result.state?.message ?? CHECK_UNAVAILABLE);
@@ -662,7 +560,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 	return (
 		<div className="ml-auto shrink-0">
 			<TooltipProvider>
-				{/* T3's <Tooltip disabled={showReleaseNotesPopover}>: the notes replace the plain tooltip. */}
 				<Tooltip open={!shownNotes && plainOpen} onOpenChange={(next) => setPlainOpen(next && !shownNotes)}>
 					<TooltipTrigger asChild>{button}</TooltipTrigger>
 					{shownNotes ? open && createPortal(
@@ -718,10 +615,6 @@ export function SidebarUpdatePill({ reload = () => window.location.reload(), pag
 						}, 0);
 					};
 					if (transport === "desktop") {
-						// The app can turn it down (an Update everything run owns its updater): Restarting
-						// only after its yes, and until then the normal button, focus untouched.
-						// T3's installLocalUpdate: a refused install shows the downloaded toast, a bridge that threw
-						// "Could not install update" (SidebarUpdatePill.tsx:172-195 at df09ced7).
 						let threw = false;
 						void install({ fromSidebar: true, onError: () => { threw = true; showUpdateErrorToast(INSTALL_FAILED_TITLE, UNEXPECTED_ERROR); } }).then((accepted) => {
 							if (accepted) startRestarting();

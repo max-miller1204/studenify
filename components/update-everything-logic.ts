@@ -1,18 +1,4 @@
-/**
- * Update everything in the desktop app's window onto a self-hosted server
- * (docs/specs/t3-style-updates.md, revision PR 7): what the page's capsule and
- * result toast say about the run main reports through window.lh.desktopUpdate.
- *
- * Ported from T3 Code's apps/web/src/components/sidebar/updateEverything.logic.ts
- * at df09ced7 (MIT, Copyright (c) 2026 T3 Tools Inc.): formatUpdateElapsed and
- * describeUpdateCapsule (:525-625), RUN_STATUS_LABELS (:628-635),
- * getUpdateEverythingToastView (:672-713) and updateTargetsSentence and joinList
- * (:742-849), for this app and its one server. LearnHarness has no provider
- * updates, so the providers cases are left out. Main decides each machine's
- * status, so the page doesn't resolve it from server states (T3's
- * resolveUpdateRunMachineStatus, :497-509).
- */
-
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export type UpdateRunMachineStatus = "waiting" | "downloading" | "restarting" | "done" | "failed";
 
 export type UpdateRunMachine = {
@@ -22,7 +8,6 @@ export type UpdateRunMachine = {
 	failure: string | null;
 };
 
-/** The run as main reports it (T3's UpdateEverythingRun, :488-494, without providers). */
 export type UpdateEverythingRun = {
 	phase: "servers" | "countdown" | "installing";
 	localVersion: string | null;
@@ -46,7 +31,6 @@ export type UpdateCapsuleView = {
 	action: "later" | "retry" | "dismiss" | null;
 };
 
-/** T3's UPDATE_SLOW_AFTER_MS (:523). */
 export const UPDATE_SLOW_AFTER_MS = 3 * 60 * 1000;
 
 export const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {

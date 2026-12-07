@@ -1,13 +1,3 @@
-/**
- * WHEN AND WHERE A SELECTION TOOLBAR SHOWS (2026-10-31; semantics follow
- * T3 Code's selection actions, MIT). A pointer gesture reports after the
- * mouse is released — 500 ms later for double/triple clicks, so the
- * selection can finish growing — and a frame after that, once layout has
- * settled. Keyboard selection reports on selectionchange. Escape, blur,
- * resize, a new press and scrolling dismiss; with restoreAfterScroll the
- * toolbar comes back once scrolling settles.
- */
-
 export type SelectionActionPoint = { x: number; y: number };
 export type RectLike = { left: number; top: number; right: number; bottom: number };
 export type SelectionDismissReason = "interaction" | "cancel";

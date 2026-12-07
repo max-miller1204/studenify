@@ -1,24 +1,3 @@
-/**
- * Write latest.json for a release (nightly.yml's feed job, PR previews):
- *
- *   node selfhost/scripts/make-feed.ts --version V --tag vV --sha <commit> \
- *     --repo owner/name --dir <folder with the .tar.gz.sha256 files> [--published-at ISO] \
- *     [--notes notes.json] [--previous previous-latest.json --previous-signature previous-latest.json.sig] > latest.json
- *
- * Asset URLs point at the per-version prerelease, so every install verifies
- * against the exact files of that release. The output is unsigned: the
- * nightly's signing job adds signedAt and track, recomputes every archive
- * hash and signs it (docs/decisions/0001-signed-self-host-updates.md).
- *
- * Notes: --notes is this release's entry ({ version, publishedAt, items },
- * plus T3's optional summary fields stats, intro and footer,
- * from scripts/generate-release-notes.ts or the commit-list fallback);
- * --previous is the `nightly` release's latest.json before this publish.
- * The feed's `notes` is this entry, then the previous feed's entries, newest
- * FEED_NOTES_KEEP kept (docs/specs/t3-style-updates.md). The previous
- * entries carry over only when --previous-signature verifies the previous
- * feed with this build's trusted keys; otherwise they are dropped.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";

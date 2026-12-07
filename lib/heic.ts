@@ -1,8 +1,4 @@
-// HEIC/HEIF handling for Extract files, ported from T3 Code (https://github.com/pingdotgg/t3code),
-// apps/web/src/lib/imageCompression.ts (isHeicImageFile, findHeicMetadataBox, validateHeicImageDimensions
-// and the heic-to conversion), commit 4ecbe550. MIT License, Copyright (c) 2026 T3 Tools Inc.; the full
-// license text is in lib/ignore-patterns.LICENSE. Browser only: the converter is loaded on first use.
-
+// Ported from T3 Code (github.com/pingdotgg/t3code) at 4ecbe550. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 const MAX_HEIC_DECODE_PIXELS = 64_000_000;
 const MAX_HEIC_METADATA_BYTES = 1024 * 1024;
 const HEIC_IMAGE_MIME_TYPE = /^image\/hei(?:c|f)$/i;

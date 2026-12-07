@@ -1,9 +1,3 @@
-/**
- * Log bounding (T3 Code's boundServiceLog). The service manager and the
- * server child hold their log files open for appending, so a big log is
- * copied aside to `<log>.1` and emptied in place rather than renamed. The
- * copy is best effort: on a full disk, emptying the file is what frees space.
- */
 import * as fs from "node:fs";
 
 export const LOG_MAX_BYTES = 10 * 1024 * 1024;

@@ -1,9 +1,4 @@
-/**
- * The login and pairing routes (docs/specs/login-pairing.md), modeled on
- * T3 Code's apps/server/src/auth/http.ts (MIT, Copyright (c) 2026 T3 Tools
- * Inc.). Public: session, browser-session, /oauth/token. The rest need a
- * session (proxy.ts) and re-check it here, because they act on it.
- */
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import {
@@ -101,8 +96,6 @@ function desktopSecretMatches(supplied: string, env: Record<string, string | und
 	return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** POST /oauth/token (public): T3's RFC 8693 token exchange for native
- * clients and the desktop shell. Form-encoded in, bearer token out. */
 export async function tokenExchange(request: Request): Promise<Response> {
 	const params = new URLSearchParams(await request.text().catch(() => ""));
 	if (params.get("grant_type") !== TOKEN_EXCHANGE) return oauthError("unsupported_grant_type", `grant_type must be ${TOKEN_EXCHANGE}.`);

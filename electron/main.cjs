@@ -309,59 +309,19 @@ function createWindow(url, beforeLoad) {
 
 const ZOOM_LADDER = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-/* ── Auto-update (T3 style: docs/specs/t3-style-updates.md, section 4) ────
- * Checks 15 s after launch and every 4 hours (gated by Settings' "Check for
- * updates automatically"), downloads ONLY when the user clicks Download,
- * installs ONLY when the user confirms Install (never on quit). Install
- * first re-checks: a release published since the download replaces it
- * (T3 Code's apps/desktop/src/updates/DesktopUpdates.ts rule).
- *
- * Nightlies discover the exact GitHub tag through nightly/latest.json.
- * macOS uses a Developer ID-signed app and the ZIP target (Squirrel.Mac).
- * Windows uses NSIS with differential downloads. Linux uses AppImage
- * or DebUpdater (6.8.9 supports deb; installation can request
- * administrator permission via the package manager - owner 2026-10-11).
- *
- * Hard rules:
- *  - DEV NEVER UPDATES: !app.isPackaged skips the updater entirely - the
- *    dev world runs `next dev` and has no signed bundle.
- *  - THE UPDATER CAN NEVER TAKE THE APP DOWN: every event and check is
- *    caught and logged (feed down, disk full, bad signature - all just
- *    log lines; the app keeps working, update or no update).
- *  - LH_UPDATE_FEED (env): overrides the baked GitHub feed with a generic
- *    local server - the pre-release verification drill (serve
- *    latest-mac.yml + zip + blockmap from any localhost HTTP dir and
- *    watch a real installed copy find/download/restart). Test-only seam.
- *
- * Release notes from nightly/latest.json or the default GitHub updater
- * become ReleaseNoteGroup[] (electron/release-notes.cjs)
- * for the pill; before installing they are saved to the data folder's
- * notes cache, which the What's new popup reads after the relaunch.
- *
- * Install path: we kill the child server FIRST - deterministic ordering:
- * the server lives inside the .app bundle Squirrel is about to replace
- * (extraResources), and before-quit alone would race the swap. */
 const UPDATE_STARTUP_DELAY_MS = 15 * 1000;
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const releaseNotes = require("./release-notes.cjs");
 let autoUpdater = null;
 const updateMachine = require("./update-machine.cjs");
-// Observational only: this snapshot NEVER gates electron-updater's own work.
-// The revision lets late subscribers reject an older in-flight IPC snapshot.
-// T3's state (electron/update-machine.cjs): status, availableVersion,
-// downloadedVersion, checkedAt, message, errorContext, canRetry, the offered
-// version's notes, `downloadPercent` (0 to 100, or null when unknown, the
-// sidebar's progress ring), and LearnHarness's `version` for its readers.
 let updateState = updateMachine.createInitialUpdateState();
 let offeredGroups = [];
 let installing = false;
 let quitRequested = false;
 let activeAction = null;
-// The running check's promise, so a Download click can wait for it (T3's admitAfterCheck).
 let activeCheck = null;
 let installWatch = null;
 let serverStoppedForInstall = null;
-// The install this launch didn't apply (T3's notAppliedVersion), from the install record.
 let notAppliedVersion = null;
 let installFailedNotice = 0;
 let installNotice = null;
@@ -404,15 +364,7 @@ const DOWNLOAD_FAILED = "Couldn’t download the update. Try again.";
 const UPDATE_FAILED = "Something went wrong with the update. Try again later.";
 const INSTALL_FAILED = "Couldn’t install the update.";
 
-/**
- * An install that failed before the app quit, as T3's recoverFailedInstall (DesktopUpdates.ts:
- * 829-858, called from its updater-error handler at :1136-1144): only T3's install failure, so the
- * state stays "downloaded" with the install context and Install works again; the quit watch and
- * the install record go (it was never applied); and the bundled server stopped for the install
- * starts again, with the local window reloaded onto it.
- */
 function recoverFailedInstall() {
-	// T3's ownsRecovery: only the install that is still the active action recovers, once.
 	if (!installing || activeAction !== "install") return;
 	activeAction = null;
 	if (installWatch) {
@@ -428,8 +380,6 @@ function recoverFailedInstall() {
 	const stopped = serverStoppedForInstall;
 	serverStoppedForInstall = null;
 	const notify = () => noticeInstallFailure(INSTALL_FAILED);
-	// T3 restarts its backends once they stopped: the old child's close would otherwise dispose the
-	// new backend, and two servers would share the data folder.
 	if (stopped) {
 		void stopped
 			.then(() => restartLocalAfterFailedInstall())
@@ -469,7 +419,6 @@ function setUpdateState(next, { notice = false } = {}) {
 			} catch {
 			}
 		}
-		// The remote window's page learns of it at once too (T3's emitState after each setState).
 		pushRemoteStatus?.();
 	} catch {
 	}
@@ -511,16 +460,8 @@ function adoptOfferedNotes(info) {
 	}
 }
 
-/** Resolves T3's check result (DesktopUpdates.ts:576-626): `checked` false when no check ran
- *  (updates unavailable, or another action of ours is under way), true once one ran, whatever it
- *  found (a failed check shows in the state). The sidebar's "Could not check for updates" toast
- *  reads it. */
 function checkForUpdates() {
 	if (!autoUpdater) return Promise.resolve({ checked: false });
-	// Do not gate on display state: a stale spinner or error must never disable future background
-	// checks. Only a check or download of ours still running skips this one, as T3's active action
-	// does (DesktopUpdates.ts:583-591); electron-updater owns the rest of its in-flight work.
-	// Nor during an install: its feed errors must never read as the install's.
 	if (activeAction || installing) return Promise.resolve({ checked: false });
 	activeAction = "check";
 	activeCheck = autoUpdater
@@ -536,13 +477,6 @@ function checkForUpdates() {
 	return activeCheck.then(() => ({ checked: true }));
 }
 
-/** Download the offered version (the user clicked Download, also to retry a failed download).
- *  A check running now finishes first, then the click is admitted (T3's admitAfterCheck,
- *  DesktopUpdates.ts:526-540, 640-644). Re-checks first, as T3 does (:658-674): electron-updater
- *  downloads what its last check found, which can be hours old. A failed re-check keeps the known
- *  offer, which still downloads; a re-check that finds nothing (the release was pulled) clears
- *  the offer and downloads nothing. Resolves T3's action result (DesktopUpdates.ts:628-768):
- *  `accepted` once admitted, `completed` once downloaded; the sidebar's toasts read it. */
 async function downloadUpdateNow({ expect = null } = {}) {
 	const refused = { accepted: false, completed: false };
 	if (!autoUpdater || installing || updateEverything?.running()) return refused;
@@ -625,9 +559,6 @@ async function installUpdateNow({ fromSidebar = false, expect = null } = {}) {
 		try {
 			await autoUpdater.downloadUpdate();
 		} catch (err) {
-			// Install nothing; offer the newer one again, with T3's "Download failed for X" retry. From
-			// the sidebar it says so too, as T3's installLocalUpdate does with that failed result
-			// (apps/web/src/components/sidebar/SidebarUpdatePill.tsx:172-195 at df09ced7).
 			log(`install: downloading ${offered.version} failed (${err?.message ?? err}); nothing installed`);
 			installing = false;
 			setUpdateState(updateMachine.reduceOnDownloadFailure(updateState, DOWNLOAD_FAILED));
@@ -651,7 +582,6 @@ function quitAndInstallNow() {
 	} catch {
 	}
 	serverStoppedForInstall = hadServer ? stopped : null;
-	// The next launch compares this with its own version: still the old one means it didn't apply (T3).
 	if (updateState.downloadedVersion) writeInstallRecord(updateState.downloadedVersion);
 	let quitting = false;
 	const markQuitting = () => { quitting = true; };
@@ -669,11 +599,8 @@ function quitAndInstallNow() {
 		}, INSTALL_QUIT_GRACE_MS),
 	};
 	quitRequested = true;
-	// From here an updater error is the install's (T3's install action, which owns its recovery).
 	activeAction = "install";
 	try {
-		// Silent, and run the new version after (T3's quitAndInstall, DesktopUpdates.ts:930-933):
-		// NSIS shows no installer window and always relaunches.
 		autoUpdater.quitAndInstall(true, true);
 	} catch (err) {
 		log(`quitAndInstall failed: ${err?.message ?? err}`);
@@ -696,7 +623,6 @@ const updateActions = createUpdateActions({
 			: updateMachine.reduceOnUpdateAvailable({ ...updateState, downloadedVersion: null }, version, nowIso(), notes.releaseNotes, notes.omittedReleaseCount);
 		setUpdateState(updateMachine.reduceOnDownloadStart(offered));
 	},
-	// Its failure offers it again with T3's download retry: nothing stays at 0%.
 	downloadFailed: () => setUpdateState(updateMachine.reduceOnDownloadFailure(updateState, DOWNLOAD_FAILED)),
 	installing: () => installing,
 	startInstall: () => { installing = true; quitAndInstallNow(); },
@@ -817,14 +743,10 @@ function setupAutoUpdater() {
 		debug: (m) => {},
 		error: (m) => log(`updater error: ${m}`),
 	};
-	// An offered, downloading or downloaded update stays on screen while a later check runs
-	// (T3: "An offer stays on screen while re-checking", DesktopUpdates.ts:594-597), and so does a
-	// failed download being retried from "error" (its Download re-checks first).
 	const offering = () => updateMachine.isOffered(updateState) || updateState.status === "downloading" || updateMachine.hasDownloadableOffer(updateState);
 	autoUpdater.on("checking-for-update", () => { if (!offering()) setUpdateState(updateMachine.reduceOnCheckStart(updateState, nowIso())); });
 	autoUpdater.on("update-available", (info) => {
 		if (updateState.status === "downloaded" || updateState.status === "downloading" || typeof info?.version !== "string") return;
-		// Found again: nothing changes (T3's handleUpdateAvailable, DesktopUpdates.ts:1080).
 		if (updateMachine.isOffered(updateState) && updateState.availableVersion === info.version) return;
 		adoptOfferedNotes(info);
 		const notes = offeredNotes();
@@ -841,9 +763,6 @@ function setupAutoUpdater() {
 	});
 	autoUpdater.on("error", (err) => {
 		log(`updater error: ${err?.message ?? err}`);
-		// An install's error (electron-updater reports a failed installer here): T3's recovery, with no
-		// generic error on top. A check or download of ours reports through its own promise, and a
-		// later error must not hide an update already staged (as T3's check failure keeps it).
 		if (activeAction === "install") { recoverFailedInstall(); return; }
 		if (installing) return;
 		if (activeAction || updateState.downloadedVersion) return;
@@ -860,10 +779,6 @@ function dialogParent(win) {
 	return win && !win.isDestroyed() && win.isVisible() ? win : null;
 }
 
-/** The menu's check shows its dialog over the app's window: restore and focus it, or start
- *  reopening it when it is gone, without waiting for a reconnect (T3's desktopWindow.activate,
- *  DesktopWindow.ts:1169-1189 at df09ced7, reveals its splash and returns). The window to
- *  parent the dialog on, or null while one is still opening. */
 function activateWindow() {
 	let win = appWindow();
 	if (!win) {
@@ -902,10 +817,6 @@ function installMenu() {
 			label: app.name,
 			submenu: [
 				{ role: "about" },
-				// T3's native dialogs, in the local window and onto a server (revision PR 6). In every
-				// platform's menu, unlike T3 (macOS only, DesktopApplicationMenu.ts:217-225 at df09ced7):
-				// it is the way out when this app is too old to open its server, when there is no server
-				// page, so no sidebar control or Settings (owner, 2026-11-18 and 2026-11-21).
 				{ label: "Check for Updates…", click: () => { void updateActions.checkNatively(); } },
 				...(serverList ? [{ label: "Switch server…", click: () => serverList.show({ check: true }) }] : []),
 				{ type: "separator" },
@@ -1064,7 +975,6 @@ async function main() {
 	});
 	ipcMain.handle("lh:update:download", (event) => {
 		if (!trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) || !trustedSender(event, localOrigin, BrowserWindow)) throw new Error("Untrusted desktop request.");
-		// Re-checks, then downloads; resolves T3's { accepted, completed } with the state for the toasts.
 		return downloadUpdateNow().then((result) => ({ ...result, state: updateState }));
 	});
 	ipcMain.handle("lh:update:get", (event) => {
@@ -1082,7 +992,6 @@ async function main() {
 	});
 	ipcMain.handle("lh:update:check", (event) => {
 		if (!trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) || !trustedSender(event, localOrigin, BrowserWindow)) throw new Error("Untrusted desktop request.");
-		// T3's { checked } with the state, once the check ends: the sidebar's toast reads it.
 		return checkForUpdates().then((result) => ({ ...result, state: updateState }));
 	});
 

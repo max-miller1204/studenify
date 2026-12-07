@@ -28,9 +28,6 @@ export type { FilePathPart } from "./file-paths.ts";
 export * from "./citations.ts";
 export { parseComposerTokens } from "./composer-tokens.ts";
 export type { ComposerToken } from "./composer-tokens.ts";
-// Wave D (owner-approved 2026-09-26): the client view model — the grouping
-// canon (one continuous assistant document, step separators) ported from
-// the deleted server projection to the client side. Pure, browser-safe.
 export * from "./view.ts";
 export * from "./tool-parts.ts";
 export * from "./answer-presentation.ts";

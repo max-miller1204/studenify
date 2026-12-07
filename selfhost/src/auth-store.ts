@@ -1,26 +1,4 @@
-/**
- * The login and pairing store (docs/specs/login-pairing.md), shared by the
- * LearnHarness server and the `lh` launcher, which writes pairing links
- * straight into it like `t3 pair` does. Node built-ins and erasable
- * TypeScript only: Node runs this file directly (type stripping) and Next
- * bundles it into the server.
- *
- * The model is T3 Code's (github.com/pingdotgg/t3code, MIT, Copyright (c)
- * 2026 T3 Tools Inc.): PairingGrantStore.ts (12-character one-time codes,
- * rejection sampling, 5 minute life) and SessionStore.ts (HMAC-signed
- * session tokens checked against a stored record). T3's sessions last 30
- * days; here paired and desktop sessions never expire, until revoked (owner,
- * 2026-11-18). T3 keeps
- * these in SQLite; LearnHarness keeps files in <data folder>/auth/:
- *
- *   signing-key    32 random bytes (0600)
- *   sessions.json  { version: 1, sessions: SessionRecord[] }
- *   pairing.json   { version: 1, links: PairingLinkRecord[] } (codes hashed)
- *   .lock          held during every read-modify-write
- *
- * All file work is synchronous, so writers inside one process never
- * interleave; the lock keeps the server and `lh` apart.
- */
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -29,7 +7,6 @@ import { withFileLock } from "./file-lock.ts";
 export const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const PAIRING_CODE_LENGTH = 12;
 export const PAIRING_TTL_MS = 5 * 60_000;
-/** T3's dev-mode startup link lasts a day. */
 export const DEV_STARTUP_TTL_MS = 24 * 60 * 60_000;
 export const NEVER_EXPIRES = "9999-12-31T23:59:59.999Z";
 export const CLI_SESSION_TTL_MS = 5 * 60_000;
@@ -126,9 +103,6 @@ function writeAtomic(file: string, contents: string): void {
 	cache.delete(file);
 }
 
-/** Sessions made before they stopped expiring (30 days, T3's default) are
- * read as never expiring too, so devices already paired stay signed in. The
- * next write stores that. Only `lh`'s cli sessions keep their expiry. */
 const parseSessions = (raw: Buffer): SessionsFile => {
 	const value = JSON.parse(raw.toString("utf8")) as Partial<SessionsFile>;
 	const sessions = Array.isArray(value.sessions) ? value.sessions : [];
@@ -191,9 +165,6 @@ export function signingKey(dataDir: string): Buffer {
 	return created;
 }
 
-// ---------------------------------------------------------------------------
-// pairing codes (T3: PairingGrantStore.ts)
-
 export function generatePairingCode(): string {
 	const limit = Math.floor(256 / PAIRING_CODE_ALPHABET.length) * PAIRING_CODE_ALPHABET.length;
 	let code = "";
@@ -247,9 +218,6 @@ export function createPairingLink(
 	return { id: link.id, code, ...(label ? { label } : {}), expiresAt: link.expiresAt };
 }
 
-// ---------------------------------------------------------------------------
-// sessions (T3: SessionStore.ts)
-
 const b64url = (value: Buffer | string) => Buffer.from(value).toString("base64url");
 const sign = (key: Buffer, payload: string) => crypto.createHmac("sha256", key).update(payload).digest();
 
@@ -295,9 +263,6 @@ export function claimPairingCode(dataDir: string, input: string, client: ClientI
 	}, { wait: options.wait });
 }
 
-/** A session without a pairing code: the desktop shell's (replacing the
- * previous desktop session, T3's replaceActiveForSubjectAndMethod) or a
- * hidden short-lived one for `lh`. */
 export function issueSession(
 	dataDir: string,
 	options: { method: SessionMethod; client: ClientInfo; hidden?: boolean; ttlMs?: number; replaceMethod?: boolean } & WriteOptions,

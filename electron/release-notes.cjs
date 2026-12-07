@@ -1,45 +1,5 @@
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use strict";
-/**
- * electron-updater release notes -> ReleaseNoteGroup[] (src/core/release-notes.ts)
- * for the desktop update pill, plus the data folder's notes cache the What's
- * new popup reads (src/server/update-records.ts owns the format; this is its
- * Electron-side writer). docs/specs/t3-style-updates.md, section 4.
- *
- * Ported from T3 Code's apps/desktop/src/updates/releaseNotes.ts
- * (https://github.com/pingdotgg/t3code at df09ced7): stripMarkup,
- * extractReleaseNoteSummary (a generated body's stats, intro, items and
- * footer), extractReleaseNoteItems (a plain list: its newest 8, with the
- * whole count), resolveReleasedAt and releaseNotesOfOfferedVersion.
- * Changes: plain CommonJS; no channel filter (one channel); items are cut
- * to 8 of 220 characters in a summary too (the pill's limits); a version's
- * leading "v" is dropped and a version appears once. summaryBody writes the
- * generated body T3's scripts/generate-release-notes.ts writes
- * (buildReleaseHeader, formatReleaseSummary, assembleReleaseNotes), so the
- * release page and the desktop read one format.
- * T3 Code carries this notice:
- *
- *   MIT License
- *
- *   Copyright (c) 2026 T3 Tools Inc.
- *
- *   Permission is hereby granted, free of charge, to any person obtaining a copy
- *   of this software and associated documentation files (the "Software"), to deal
- *   in the Software without restriction, including without limitation the rights
- *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- *   copies of the Software, and to permit persons to whom the Software is
- *   furnished to do so, subject to the following conditions:
- *
- *   The above copyright notice and this permission notice shall be included in all
- *   copies or substantial portions of the Software.
- *
- *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- *   SOFTWARE.
- */
 const fs = require("node:fs");
 const path = require("node:path");
 const { readableReleasedAt, noteReleasedAt } = require("./release-dates.cjs");
@@ -131,8 +91,6 @@ function extractReleaseNoteSummary(summary) {
 			footer = plain.slice(4);
 			continue;
 		}
-		// Any other "### " line after the summary's text is its footer too (summaryBody writes one
-		// for every footer); a heading before it, such as "### What's changed", is skipped as in T3.
 		if (/^###\s+\S/.test(plain) && (items.length > 0 || intro.length > 0 || stats !== undefined)) {
 			footer = plain.replace(/^###\s+/, "");
 			continue;
@@ -208,7 +166,6 @@ function releaseNoteGroups(info) {
 		const version = entry.version.replace(/^v/, "");
 		if (seen.has(version)) continue;
 		const note = Array.isArray(entry.items) ? feedNoteFields(entry) : extractReleaseNoteItems(entry.note);
-		// T3 drops a release with nothing to show; a footer alone is something.
 		if (note.totalItems === 0 && !note.stats && !note.footer) continue;
 		seen.add(version);
 		const releasedAt = noteReleasedAt(entry.releasedAt, version, { version: info.version, releasedAt: info.releaseDate });
@@ -232,12 +189,6 @@ function feedNoteFields(entry) {
 	return { items, totalItems: withoutSummaryEcho(items, summary).length + (summary.intro ? 1 : 0), ...wholeListCopy(items, items, summary), ...summary };
 }
 
-/**
- * A feed note ({ version, stats?, intro?, items, footer? }) as the summary at
- * the top of its generated release body, T3's format: the "**vX** · stats"
- * header, the intro (bold, as T3 writes a count with no highlights), the
- * "- " items, then "### <footer>". Empty when there is nothing to say.
- */
 const escapeBodyText = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\[/g, "&#91;").replace(/\]/g, "&#93;");
 
 function summaryBody(note) {
@@ -252,7 +203,6 @@ function summaryBody(note) {
 	return parts.join("\n\n");
 }
 
-/** The marker after a summary: clients cut a body at <details> (T3's assembleReleaseNotes). */
 const FULL_CHANGELOG_MARKER = "<details>\n<summary>Full changelog</summary>\n</details>";
 
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d{8})\.(\d+))?$/;

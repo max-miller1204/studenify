@@ -1,12 +1,3 @@
-/**
- * `lh`'s own settings (userdata/config.json) and the environment every
- * server child gets.
- *
- * Environment order (T3 Code's readServiceEnvironment): the inherited
- * environment, then ~/.learnharness/service.env (your overrides, parsed with
- * util.parseEnv), then the managed names, which always win. A managed name
- * set in service.env is ignored and reported once.
- */
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";

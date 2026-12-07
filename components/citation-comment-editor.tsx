@@ -6,14 +6,6 @@ import { Button } from "./ui/button";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
-/**
- * THE CITATION COMMENT EDITOR (2026-10-31; behaviour follows T3 Code's
- * citation comment editor, MIT). Enter saves, ⌘/Ctrl+Enter saves and
- * sends, Shift+Enter is a newline, Escape cancels. Clicking away or moving
- * focus out commits a typed draft; an over-length draft keeps the popover
- * open rather than being dropped.
- */
-
 export type CommentDismissal = "escape" | "outside" | "focus-out";
 
 export function commentDismissalOutcome({ reason, draft, saved }: {

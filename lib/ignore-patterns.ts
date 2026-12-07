@@ -1,7 +1,4 @@
-// Ported from T3 Code (https://github.com/pingdotgg/t3code), apps/server/src/workspace/IgnorePatterns.ts,
-// commit 4ecbe550. MIT License, Copyright (c) 2026 T3 Tools Inc.; the full license text is in
-// lib/ignore-patterns.LICENSE. Unchanged except this header and `createGitignoreFilter` at the end.
-
+// Ported from T3 Code (github.com/pingdotgg/t3code) at 4ecbe550. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 type Token =
   | { readonly type: "char"; readonly char: string }
   | { readonly type: "one" }

@@ -1,5 +1,3 @@
-// Versions: <x.y.z>-nightly.<YYYYMMDD>.<run> (T3's scheme), plus plain x.y.z.
-
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d{8})\.(\d+))?$/;
 
 export function isExactVersion(version: string): boolean {
@@ -31,13 +29,6 @@ export function releaseTrack(version: string | null | undefined): string | null 
 	return match ? (match[4] ?? "") : null;
 }
 
-/** True when both are exact versions on the same release track: both nightlies, both previews
- *  (`lh preview`), or both plain releases. T3 never compares across channels
- *  (`resolveVersionMismatch` compares full nightly versions only when both are nightlies,
- *  `apps/web/src/versionSkew.ts:62-70`, and `collectServerUpdateTargets` skips a server on another
- *  channel, `updateEverything.logic.ts:121-130`, at df09ced7). A plain "0.7.0" sorts after every
- *  "0.7.0-nightly.*", and a preview sorts against a nightly by its date: neither is an update for
- *  the other. */
 export function sameReleaseTrack(a: string | null | undefined, b: string | null | undefined): boolean {
 	const track = releaseTrack(a);
 	return track !== null && track === releaseTrack(b);

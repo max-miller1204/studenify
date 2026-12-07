@@ -6,16 +6,6 @@ import type { SearchHit, SearchProvider } from "../../core/search.ts";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
 
-/**
- * The researcher sub-agent: a SEPARATE ToolLoopAgent instance
- * from the teacher — an isolated loop with only web_search + web_fetch, so
- * raw search/fetch churn never touches the teacher's context window.
- *
- * System prompt adapted from the pi researcher agent
- * (~/.pi/agent/extensions/interactive-subagents/agents/researcher.md).
- * The engine is injectable so tests run the loop with a scripted faux engine.
- */
-
 const INSTRUCTIONS = `You are a research specialist. You work for a teacher agent inside a learning
 application: given a research question, conduct thorough web research and produce a focused,
 well-sourced brief that the teacher can teach from.

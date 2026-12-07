@@ -1,54 +1,4 @@
-/**
- * AI release notes for a nightly (docs/specs/t3-style-updates.md, section 2).
- *
- *   node scripts/generate-release-notes.ts --repository owner/name --tag vV \
- *     --ref <sha> --previous-tag <tag> --version V --output notes.json
- *
- * Reads the commits of previous..ref on main (imported upstream changes
- * included) and the PR descriptions their subjects name, asks OpenRouter
- * (OPENROUTER_API_KEY; model OPENROUTER_MODEL, default
- * anthropic/claude-haiku-5.5) for up to 7 user-facing highlights, and writes
- * { version, publishedAt, items } to --output. On any failure it writes
- * nothing and exits non-zero; nightly.yml then falls back to the plain
- * commit list (fallbackItems below, via --fallback). Both write T3's
- * summary extras: `stats` ("12 changes from 2 contributors", its release
- * header without the version), and `footer` ("Plus 3 more bug fixes.") or,
- * with no highlights, `intro` ("3 bug fixes.").
- *
- *   node scripts/generate-release-notes.ts --fallback --ref <sha> \
- *     --previous-tag <tag> --version V --output notes.json
- *
- * Adapted from T3 Code's scripts/generate-release-notes.ts
- * (https://github.com/pingdotgg/t3code at 54ad956, refreshed at df09ced7):
- * the prompt, the PR body trimming, the commit-number check, the "Plus N
- * more bug fixes." count (formatReleaseSummary) and the contributor count
- * (countContributors, buildReleaseHeader). Changes: plain Node (no Effect),
- * OpenRouter chat completions instead of OpenAI responses, JSON fields
- * instead of a markdown body (electron/release-notes.cjs summaryBody writes
- * the body). T3 Code carries this notice:
- *
- *   MIT License
- *
- *   Copyright (c) 2026 T3 Tools Inc.
- *
- *   Permission is hereby granted, free of charge, to any person obtaining a copy
- *   of this software and associated documentation files (the "Software"), to deal
- *   in the Software without restriction, including without limitation the rights
- *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- *   copies of the Software, and to permit persons to whom the Software is
- *   furnished to do so, subject to the following conditions:
- *
- *   The above copyright notice and this permission notice shall be included in all
- *   copies or substantial portions of the Software.
- *
- *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- *   SOFTWARE.
- */
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at 54ad956. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import { parseArgs } from "node:util";
@@ -110,7 +60,6 @@ const pullRequestNumber = (subject: string) => {
 	return match ? Number(match[1]) : undefined;
 };
 
-/** Oldest first, as the model reads them (T3's order), each with its git author. */
 export function readCommits(previousTag: string, ref: string): ReleaseCommit[] {
 	const range = previousTag ? `${previousTag}..${ref}` : ref;
 	const log = execFileSync("git", ["log", "--no-merges", "--reverse", "--format=%H%x1f%s%x1f%an", range], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -129,7 +78,6 @@ export function pullRequestFor(commit: ReleaseCommit, pullRequests: ReadonlyMap<
 	return author && commit.authorName && (author.login === commit.authorName || author.name === commit.authorName) ? pullRequest : undefined;
 }
 
-/** PR authors without bots, plus authors of direct pushes who have no PR in the range (T3's countContributors). */
 export function countContributors(commits: readonly ReleaseCommit[], pullRequests: ReadonlyMap<number, PullRequest>): number {
 	const people = new Set<string>();
 	const prAuthorNames = new Set<string>();
@@ -151,18 +99,10 @@ export function countContributors(commits: readonly ReleaseCommit[], pullRequest
 	return people.size;
 }
 
-/**
- * The entry's `items` as older clients read them: the highlights, then the
- * intro or footer as a plain last item, so a server or desktop app from
- * before the summary fields still shows "Plus 3 more bug fixes." or
- * "3 bug fixes." (T3 keeps old popovers working the same way, with a
- * "### Plus N more" line they skip). Newer clients drop that copy.
- */
 export function entryItems(summary: ReleaseSummary): string[] {
 	return [...summary.items, ...(summary.intro ? [summary.intro] : []), ...(summary.footer ? [summary.footer] : [])];
 }
 
-/** T3's buildReleaseHeader without the "**vX** · " the release body adds. */
 export function releaseStats(changes: number, contributors: number): string {
 	const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 	return `${plural(changes, "change")} from ${plural(contributors, "contributor")}`;
@@ -172,7 +112,6 @@ export function fallbackItems(subjectsOldestFirst: readonly string[]): string[] 
 	return [...subjectsOldestFirst].reverse().map(stripPullRequestNumber).filter(Boolean).slice(0, MAX_FALLBACK_ITEMS);
 }
 
-/** Keeps the prose of a PR body: no images, tables, headings, HTML, or verification sections (T3). */
 export function trimPullRequestBody(body: string, limit = PULL_REQUEST_BODY_LIMIT): string {
 	const [prose = ""] = body.split(/\n#+\s*(?:Verification|Council|Test|Testing|Screenshots)\b/i);
 	const text = prose
@@ -221,14 +160,6 @@ export function parseHighlights(text: string): Highlight[] | null {
 	return highlights;
 }
 
-/**
- * The summary from the chosen highlights (T3's formatReleaseSummary): one
- * "**Label.** detail" item per highlight, and the count of the fix/perf
- * commits no highlight covers as the footer ("Plus 2 more bug fixes."), or
- * as the intro when there are no highlights ("2 bug fixes."). Null when a
- * highlight names a commit that is not in the input (the whole result is
- * rejected).
- */
 export function formatSummary(subjects: readonly string[], selected: readonly Highlight[]): ReleaseSummary | null {
 	const highlights = selected.slice(0, MAX_HIGHLIGHTS);
 	const covered = new Set(highlights.flatMap((highlight) => highlight.commits));
@@ -296,7 +227,6 @@ async function summarize(input: string, apiKey: string, model: string): Promise<
 	if (!response.ok) throw new Error(`OpenRouter answered HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`);
 	const body = (await response.json()) as { choices?: Array<{ finish_reason?: string; message?: { content?: string } }>; usage?: unknown };
 	const choice = body.choices?.[0];
-	// A cut-off answer can carry partial JSON; publishing it would cut the notes short (T3).
 	if (!choice || (choice.finish_reason && choice.finish_reason !== "stop")) throw new Error(`incomplete answer (${choice?.finish_reason ?? "no choice"})`);
 	const highlights = parseHighlights(choice.message?.content ?? "");
 	if (!highlights) throw new Error("the answer is not the promised JSON");

@@ -1,33 +1,5 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use client";
-
-/**
- * Toasts (docs/specs/t3-style-updates.md, revision PR 4), modelled on T3
- * Code's apps/web/src/components/ui/toast.tsx at df09ced7, which wraps Base
- * UI's Toast: a module-level manager that keeps toasts added before any
- * viewport mounts (createBufferedToastManager, :74-108), a "Notifications"
- * region at the top right (:596-610), success, error and info types with
- * their icons (:110-116), a 5 s timeout paused while the pointer or focus is
- * on the toasts, at most 3 at a time, and Base UI's F6 to reach them.
- *
- * Built here, not on a toast library: LearnHarness has no native Tab
- * (components/interaction-layers.tsx prevents it; Tab cycles text fields),
- * so the region moves focus itself and keeps its keys from the app's
- * shortcuts. From the keyboard: F6 focuses the newest toast; Tab and
- * Shift+Tab move through the toasts and their buttons; Escape dismisses the
- * focused toast; leaving the region (Tab past the end, or the last toast
- * gone) returns focus to where it was before F6, or to the composer or the
- * page when that place is gone or hidden. A toast dismissed with the mouse
- * leaves focus alone. Each toast is announced as it appears: its text goes
- * into an always-present live region, assertive for errors and polite for
- * the others. On Windows and Linux the region keeps clear of the window's
- * own buttons (`.lh-toast-region`, app/globals.css), and it is never a
- * window drag band (`.lh-no-drag`). While a modal dialog is open the region
- * moves into the dialog's own popup host, so the dialog neither hides it
- * from screen readers nor traps F6 away from it.
- *
- * T3 Code is MIT licensed, Copyright (c) 2026 T3 Tools Inc. (the full notice
- * is in components/release-notes-view.tsx).
- */
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -41,7 +13,6 @@ export type ToastOptions = {
 	type?: ToastType;
 	title: string;
 	description?: ReactNode;
-	/** How long it stays, in ms (T3's default 5 s). */
 	timeout?: number;
 	announce?: string;
 };

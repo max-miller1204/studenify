@@ -1,10 +1,4 @@
-/**
- * Locks and markers (T3 Code's serviceLauncher.ts / serviceProtocol.ts).
- *
- * Locks are exclusive SQLite transactions through node:sqlite, copied from
- * T3's tryAcquireSqliteLock: the OS drops the lock when its holder dies, so
- * a crash never leaves a stale lock behind.
- */
+// Ported from T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";

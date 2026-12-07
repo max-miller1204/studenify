@@ -1,8 +1,3 @@
-/**
- * The ~/.learnharness layout (mirrors T3 Code's ~/.t3/{runtime,userdata}).
- * LH_HOME overrides the root, which is how the tests and the CI self-test
- * run against a throwaway directory.
- */
 import * as os from "node:os";
 import * as path from "node:path";
 

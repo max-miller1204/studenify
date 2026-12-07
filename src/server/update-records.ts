@@ -39,7 +39,6 @@ function parseGroups(value: unknown, offered?: OfferedRelease, whole = false): R
 	for (const entry of value) {
 		if (!isRecord(entry) || typeof entry.version !== "string" || !isExactVersion(entry.version) || seen.has(entry.version) || !Array.isArray(entry.items)) continue;
 		seen.add(entry.version);
-		// T3's summary extras, when the feed (or an older cache) has them.
 		const summary = { ...summaryText("intro", entry.intro), ...summaryText("stats", entry.stats), ...summaryText("footer", entry.footer) };
 		const all = entry.items.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim().replace(/\s+/g, " "));
 		const counted = totalReleaseItems({ version: entry.version, items: all, ...summary });

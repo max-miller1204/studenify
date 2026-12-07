@@ -1,3 +1,4 @@
+// Ported from pi-coding-agent (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Type } from "typebox";
@@ -6,14 +7,6 @@ import { serverExecute } from "../tool-execute.ts";
 import { capOutput, formatSize, MAX_OUTPUT_BYTES, resolveSourcePath, sourceSearchRoots } from "./fs-shared.ts";
 import { resolvePolicy } from "./file-access.ts";
 import { isAttachmentSource, learnerFileErrorMessage, resolveLearnerFile, type ResolveAttachment } from "./learner-file.ts";
-
-/**
- * The ls tool — sources v1 (2026-09-19): a Node port of pi's
- * dist/core/tools/ls.js, home-anchored (fs-shared.ts). Schemas and the
- * output format are pi-verbatim; the only semantic deltas: the default
- * directory is the learner's home, and the path description says so.
- * Read-only by construction — readdir/stat only, no mutation APIs.
- */
 
 const DEFAULT_LIMIT = 500;
 

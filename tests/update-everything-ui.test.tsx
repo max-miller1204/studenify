@@ -1,9 +1,3 @@
-/**
- * Update everything in the window onto a server (docs/specs/t3-style-updates.md, revision
- * PR 7): the ported capsule and toast logic, and the capsule. No Electron: the run is main's
- * (tests/update-everything.test.ts) and so is its dialog (tests/update-everything-dialog.test.ts);
- * these get its reports as data.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;

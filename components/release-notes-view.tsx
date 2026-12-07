@@ -1,31 +1,5 @@
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use client";
-
-/**
- * Release notes as T3 Code shows them, shared by the sidebar update
- * control's popover (UpdateReleaseNotes) and the What's new popup
- * (ReleaseNoteSections). docs/specs/t3-style-updates.md, revision PR 2.
- *
- * Ported from T3 Code's SidebarUpdateReleaseNotes
- * (apps/web/src/components/sidebar/SidebarUpdateReleaseNotes.tsx at
- * df09ced7, :24-34 formatReleaseAge, :60-178 the popover) and the
- * relative labels of apps/web/src/timestampFormat.ts:325-333: the "Update
- * ready to download" header with its "X · 3h ago" line, "What's changed"
- * and "Changes in X", a generated summary's version and age heading, its
- * intro, items and footer, and the link labels "View release on GitHub",
- * "N more changes on GitHub" (or the summary's stats) and "N older releases
- * on GitHub". Changes: plain strings for gt-react, plain links that open in
- * a new tab (the desktop app opens them in the system browser).
- * MIT License, Copyright (c) 2026 T3 Tools Inc.
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the
- * "Software"), to deal in the Software without restriction, including
- * without limitation the rights to use, copy, modify, merge, publish,
- * distribute, sublicense, and/or sell copies of the Software, and to permit
- * persons to whom the Software is furnished to do so, subject to the
- * following conditions: The above copyright notice and this permission
- * notice shall be included in all copies or substantial portions of the
- * Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
- */
 
 import { ExternalLinkIcon } from "lucide-react";
 import { totalReleaseItems, withoutSummaryEcho, type ReleaseNoteGroup } from "@/src/core";
@@ -34,13 +8,10 @@ export const releaseUrl = (homepage: string, version: string) =>
 	homepage ? `${homepage}/releases/tag/v${encodeURIComponent(version)}` : null;
 export const releaseHistoryUrl = (homepage: string) => (homepage ? `${homepage}/releases` : null);
 
-/** The newest group reads "What's changed"; skipped versions read "Changes in X" (T3's headings). */
 export const groupHeading = (index: number, version: string) => (index === 0 ? "What's changed" : `Changes in ${version}`);
 
 const plural = (count: number, one: string, other: string) => `${count} ${count === 1 ? one : other}`;
 
-/** T3's formatReleaseAge: feed times read "3h ago"; build days from a nightly's version read "today" or "2d ago".
- *  Empty when the time can't be read. */
 export function formatReleaseAge(releasedAt: string, now: number = Date.now()): string {
 	const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(releasedAt);
 	if (day) {
@@ -95,8 +66,6 @@ function ReleaseLink({ href, children }: { href: string; children: string }) {
 	);
 }
 
-/** One section per version (T3's SidebarUpdateReleaseNotes body). `offeredVersion` is the update's
- *  own version: a generated summary of it needs no heading, the header names it. */
 export function ReleaseNoteSections({ groups, omittedReleaseCount, homepage, offeredVersion, now }: {
 	groups: readonly ReleaseNoteGroup[];
 	omittedReleaseCount: number;
@@ -148,8 +117,6 @@ export function ReleaseNoteSections({ groups, omittedReleaseCount, homepage, off
 	);
 }
 
-/** The update control's popover content (T3's SidebarUpdateReleaseNotes): for an update ready to
- *  download, "Update ready to download" over "X · 3h ago"; otherwise the control's hover text. */
 export function UpdateReleaseNotes({ groups, omittedReleaseCount, homepage, offeredVersion, available, title, now }: {
 	groups: readonly ReleaseNoteGroup[];
 	omittedReleaseCount: number;

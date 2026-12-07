@@ -1,5 +1,4 @@
-// Ported from T3 Code, apps/server/src/workspace/IgnorePatterns.test.ts (commit 4ecbe550, MIT; see
-// lib/ignore-patterns.LICENSE), as node:test, plus LearnHarness's folder-level gitignore filter.
+// Ported from T3 Code (github.com/pingdotgg/t3code) at 4ecbe550. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createGitignoreFilter, parseIgnoreFile } from "../lib/ignore-patterns.ts";

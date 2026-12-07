@@ -144,8 +144,6 @@ export function firecrawlProvider(apiKey: string, fetchFn: FetchLike = fetch): S
 	};
 }
 
-/** Hosted search only, adapted from chiranjivsethi's PR #81 (a216fa8).
- *  No local model URL, model registration, or provider-backed page fetch. */
 export function ollamaProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "ollama",

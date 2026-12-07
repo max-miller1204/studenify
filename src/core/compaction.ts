@@ -1,38 +1,4 @@
-/**
- * COMPACTION (owner round 14, 2026-10-05): the context-fitting mechanic,
- * with a bounded local port of Pi coding-agent 1.4.0 cutoff selection.
- * No coding-agent dependency. See docs/compaction-accounting.md for the
- * behavior boundary, native golden fixtures, and upstream MIT notice.
- *
- * THE CONTRACT: full history stays persisted in the record — extraction
- * and the user's transcript keep reading everything. A compaction marker
- * (LhMarkerMessage, customType "compaction") carries a summary plus the
- * cut (firstKeptMessageId); toLlmMessages — the ONE model-facing seam —
- * projects [summary] + [messages from the cut onward] on every request.
- * The live agent never holds dropped messages because every run is built
- * fresh from the record: question/problem poses terminate their runs, so
- * the "user is thinking" pause is always a BETWEEN-RUNS window —
- * compaction kicks at turn settle (running during the pause) and every
- * turn start awaits the gate. No mid-run surgery exists.
- *
- * Trigger threshold (owner ruling): effective = min(settings threshold,
- * model contextWindow − 16k reserve). Defaults: threshold 150k, kept
- * tail ~20k recent tokens (pi's defaults, owner-approved). Token
- * estimation follows pi's law (2026-10-05 incident fix): anchor on the
- * provider-reported usage of the last assistant message, chars/4 only
- * for messages appended after that anchor; the heuristic alone runs
- * only when no usage exists yet.
- *
- * Summary content (owner's three requirements + continuity): the
- * learner's understanding and its EVOLUTION (quiz outcomes, confidence,
- * misconceptions — a detailed picture of what the user knows), the
- * teaching arc / session progression, and the plan dependency tree
- * VERBATIM (from record.tree — the plan_init tool result may fall before
- * the cut, so the marker re-injects it). Plus the current moment (any
- * pending question/problem and the immediate next step) so the post-cut
- * model can continue mid-thought.
- */
-
+// Adapted from pi-coding-agent 1.4.0 (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import { citationsToReadableText } from "./citations.ts";
 import type { PlanTree } from "./contracts/plan.ts";
 import { derivePlanStatusesLh, derivedNodeStatus } from "./contracts/plan.ts";
@@ -63,13 +29,6 @@ export function calculateContextTokens(usage: {
 	);
 }
 
-/** Pi 1.4.0's heuristic: text + thinking + toolCall name/args for
- * assistants, content text plus a fixed image allowance for other roles. NEVER JSON.stringify of the
- * whole message — record scaffolding (ids, usage, responseId, app-side
- * details, escaped quotes/backslashes) inflates ~3x (measured on the
- * 2026-10-05 relational-databases incident: 84k estimated vs ~30k real).
- * Supplying a model opts into the same-model Responses output-usage floor;
- * omitting it preserves the original heuristic. */
 export function estimateMessageTokens(message: LhMessage | AgentMessage, model?: Model<Api>): number {
 	const content: unknown = (message as { content?: unknown }).content;
 	let chars = 0;
@@ -108,8 +67,6 @@ export function estimateMessageTokens(message: LhMessage | AgentMessage, model?:
 	return Math.ceil(chars / 4);
 }
 
-// Pi coding-agent 1.4.0 estimateTokens: fixed image allowance, NOT a
-// measurement of encrypted reasoning or actual provider vision tokens.
 const ESTIMATED_IMAGE_CHARS = 4_800;
 function textCharsOfContent(content: unknown): number {
 	if (typeof content === "string") return content.length;
@@ -168,9 +125,6 @@ export function estimateTokens(messages: readonly (LhMessage | AgentMessage)[], 
 	return total;
 }
 
-/** Model-visible entry adapter for the local Pi 1.4.0 cutoff port.
- * Compaction entries are boundaries, not ordinary cut candidates; UI-only
- * markers have no context, just like native metadata entries. */
 function cutMessage(message: LhMessage): LhMessage | null {
 	if (message.role !== "custom") return message;
 	if (["compaction", "plan-block", "problem-dismissed"].includes(message.customType)) return null;
@@ -178,14 +132,6 @@ function cutMessage(message: LhMessage): LhMessage | null {
 	return message;
 }
 
-/** Local port of pi-coding-agent 1.4.0 findCutPoint (MIT).
- * Walk backwards to >= budget, then choose the nearest valid cut AT OR
- * AFTER that entry. If oversized trailing results exhaust the budget,
- * retain their preceding assistant call, not the entire session.
- * No encrypted-signature sizing and no exact retained-token guarantee.
- * Returns the first kept record index; a zero/no-progress cut drops nothing.
- * Keep this and estimateMessageTokens aligned deliberately when upgrading Pi.
- */
 export function compactionCutIndex(messages: readonly LhMessage[], keepRecentTokens = KEEP_RECENT_TOKENS, model?: Model<Api>): number {
 	const previous = activeCompactionOf(messages);
 	const previousKept = previous ? keptIndexFor(messages, previous) : -1;

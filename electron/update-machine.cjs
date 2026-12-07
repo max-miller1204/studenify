@@ -1,47 +1,9 @@
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use strict";
-/**
- * The desktop app's update state, one pure reducer per updater event
- * (docs/specs/t3-style-updates.md, revision PR 3). electron/main.cjs owns
- * the state and runs these; nothing here touches Electron.
- *
- * Ported from T3 Code's apps/desktop/src/updates/updateMachine.ts
- * (https://github.com/pingdotgg/t3code at df09ced7): every reducer, the
- * install record and resolveNotAppliedInstallVersion, plus
- * getCanRetryFromState, isOffered and the updater-error reducer inlined in
- * apps/desktop/src/updates/DesktopUpdates.ts (:317-323, :1150-1158).
- * Changes: plain CommonJS; no channel, architecture or `enabled` fields (one
- * channel; "disabled" is a status here); the state keeps LearnHarness's
- * `version` (the downloaded version, else the offered one) and `revision`
- * for its existing readers; timestamps come from the caller. T3 Code
- * carries this notice:
- *
- *   MIT License
- *
- *   Copyright (c) 2026 T3 Tools Inc.
- *
- *   Permission is hereby granted, free of charge, to any person obtaining a copy
- *   of this software and associated documentation files (the "Software"), to deal
- *   in the Software without restriction, including without limitation the rights
- *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- *   copies of the Software, and to permit persons to whom the Software is
- *   furnished to do so, subject to the following conditions:
- *
- *   The above copyright notice and this permission notice shall be included in all
- *   copies or substantial portions of the Software.
- *
- *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- *   SOFTWARE.
- */
 
 const INSTALL_RECORD_FILE = "desktop-update-install.json";
 const MAX_MESSAGE_LENGTH = 300;
 
-/** LearnHarness's `version`: the downloaded version, else the offered one (T3's getDesktopUpdateDownloadedVersion). */
 const withVersion = (state) => ({ ...state, version: state.downloadedVersion ?? state.availableVersion ?? null });
 
 const boundedMessage = (message) => {
@@ -154,7 +116,6 @@ function reduceOnInstallFailure(state, message) {
 	return withVersion({ ...state, status: "downloaded", message: boundedMessage(message), errorContext: "install", canRetry: true });
 }
 
-/** An updater "error" event outside an action of ours (T3's handleUpdaterError): the context stays. */
 function reduceOnUpdaterError(state, message, checkedAt) {
 	return withVersion({ ...state, status: "error", message: boundedMessage(message), checkedAt, downloadPercent: null, errorContext: state.errorContext, canRetry: getCanRetryFromState(state) });
 }
@@ -164,17 +125,12 @@ function resolveNotAppliedInstallVersion(record, appVersion) {
 	return record.fromVersion === appVersion && record.targetVersion !== appVersion ? record.targetVersion : null;
 }
 
-/** The install a "downloaded" (or failed-install) state allows (T3's hasInstallableDownload). */
 const hasInstallableDownload = (state) =>
 	state.downloadedVersion !== null && (state.status === "downloaded" || (state.status === "error" && (state.errorContext === null || state.errorContext === "install")));
 
-/** An offer the Download button may fetch: offered, or a failed download of it that an updater
- *  error moved to "error" (T3's download retry, desktopUpdate.logic.ts:63-66). */
 const hasDownloadableOffer = (state) =>
 	state.status === "available" || (state.status === "error" && state.errorContext === "download" && state.availableVersion !== null);
 
-/** T3's shouldBroadcastDownloadProgress (for a state already "downloading"): report
- *  the first known percent, then each whole 10% and 100%. Unknown size never reports. */
 function shouldReportDownloadProgress(current, next) {
 	if (next === null) return false;
 	if (current === null) return true;
