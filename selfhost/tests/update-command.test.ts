@@ -1,12 +1,3 @@
-/**
- * `lh update` against a running server (docs/specs/t3-style-updates.md,
- * revision PR 5): without `--now` it only checks, and says how to download
- * an offered version; `--now` installs. A stand-in server answers health and
- * the update routes and records what was asked. With the server down, the
- * launcher reads the feed itself: a test build of it (trusting throwaway keys,
- * selfhost/scripts/test-keys.ts) refuses an unsigned feed and warns about a
- * stale one.
- */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";

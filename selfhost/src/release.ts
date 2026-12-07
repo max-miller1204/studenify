@@ -42,7 +42,6 @@ export interface FeedAsset {
 	sha256: string;
 }
 
-/** One nightly's release notes in latest.json (docs/specs/t3-style-updates.md). */
 export interface FeedNote {
 	version: string;
 	publishedAt: string;
