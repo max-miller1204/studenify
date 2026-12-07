@@ -1,8 +1,3 @@
-/**
- * PUT /api/settings/[section]: replaces one settings section whole.
- * Static sibling routes (defaults, prompts) take precedence over this segment.
- */
-
 import { isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
 import {
 	SETTINGS_SECTIONS,
@@ -61,13 +56,10 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 			if (theme !== record.appearance?.theme) {
 				return Response.json({ error: `unknown theme "${theme}"` }, { status: 400 });
 			}
-			// Heal a saved theme whose file vanished so unrelated appearance edits stay writable.
 			appearance.theme = "default";
 		}
 	}
 	if (section === "agent") {
-		// Heal ON switches whose override file or segment disappeared instead of 400ing,
-		// so a stale switch cannot trap unrelated agent settings edits.
 		const agent = parsed.settings as AgentSettings;
 		const segments = new Set(allSegmentPaths());
 		const orphans: string[] = [];

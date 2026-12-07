@@ -1,10 +1,3 @@
-/**
- * DELETE /api/themes/[id] (theme wave, 2026-11-04) — remove an imported
- * theme. Presets cannot be removed (400); an unknown id is a 404. When
- * the removed theme was active, the record falls back to "default" and
- * every color override stays exactly as it was.
- */
-
 import { isBuiltinThemeId } from "@/src/core";
 import { readSettingsRecord, themeStore, writeSettingsRecord } from "@/src/server";
 

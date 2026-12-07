@@ -1,8 +1,3 @@
-/**
- * POST /api/graph/import/estimate: the folder-pick estimate shown before Extract files runs
- * (docs/specs/extract-more-types.md, "Estimate endpoint"). The browser sends what it measured;
- * nothing is uploaded or stored.
- */
 import { importEstimate } from "@/src/server";
 import { validEstimateInput } from "@/lib/notes-import-estimate.ts";
 
