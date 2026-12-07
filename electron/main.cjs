@@ -530,8 +530,6 @@ function checkForUpdates() {
 		})
 		.catch((err) => {
 			log(`update check failed: ${err?.message ?? err}`);
-			// A download under way stays on screen, its own promise reports how it ends; and an offer
-			// stays through a failed check, with its notes (docs/specs/t3-style-updates.md, PR 3).
 			if (updateState.status !== "downloading" && updateState.status !== "available") setUpdateState(updateMachine.reduceOnCheckFailure(updateState, CHECK_FAILED, nowIso()));
 		})
 		.finally(() => { activeAction = null; activeCheck = null; });
