@@ -1,6 +1,5 @@
 import type { GraphNode } from "./contracts/graph.ts";
 
-/** Retrieval only: scores rank lexical candidates, never decide identity. */
 export interface CandidateProposition {
 	id: string;
 	name: string;
@@ -34,9 +33,6 @@ export interface CandidateBatch {
 
 export const CANDIDATE_PAGE_SIZE = 5;
 
-// Keep negation and domain vocabulary. These are only common English function
-// words; Unicode words (including mathematical symbols expressed as letters)
-// remain searchable, with no English-only stemming or substring/glob syntax.
 const STOP_WORDS = new Set((
 	"a an the and or of to in on at by for from with as is are was were be been being " +
 	"it its this that these those which who whose their them they we our you your " +
@@ -62,16 +58,6 @@ function indexText(text: string, alias?: string): TextIndex {
 	return { terms, length: tokens.length, alias };
 }
 
-/** One immutable, in-memory index per audit. Each canonical/alias phrasing is
- * scored separately so a node is not penalized for accumulating many aliases.
- * Document frequency counts NODES, not aliases; repeated phrasings cannot
- * inflate a term's frequency or produce duplicate candidates.
- *
- * BM25 uses the standard k1=1.2, b=0.75. Query words are a union (not an exact
- * phrase or an AND condition). Hints add vocabulary to the actual proposition;
- * they never replace it. There is no network, embedding model, persistent cache,
- * equivalence threshold, or cross-call "already seen" filtering.
- */
 export function createPropositionCandidateSearch(nodes: readonly GraphNode[]) {
 	const indexed = nodes.map((node) => ({
 		node,
@@ -112,8 +98,6 @@ export function createPropositionCandidateSearch(nodes: readonly GraphNode[]) {
 				}
 				if (score > bestScore) {
 					bestScore = score;
-					// An alias is useful evidence only when its own wording
-					// matched, rather than just the repeated canonical name.
 					matchedAlias = text.alias && words(text.alias).some((term) => query.has(term)) ? text.alias : undefined;
 				}
 			}
@@ -123,15 +107,11 @@ export function createPropositionCandidateSearch(nodes: readonly GraphNode[]) {
 	};
 }
 
-/** Reject bad ids/offsets before returning any part of a batch. Every call is
- * stateless: repeating a request returns the same page, never a hidden miss. */
 export function propositionCandidateBatch(
 	search: ReturnType<typeof createPropositionCandidateSearch>,
 	propositions: readonly CandidateProposition[],
 	requests: readonly CandidateRequest[],
 ): CandidateBatch {
-	// Match mergeFindings: accepted repeated ids refer to their FIRST finding.
-	// Searching the last occurrence could return a verdict for another claim.
 	const byId = new Map<string, CandidateProposition>();
 	for (const proposition of propositions) {
 		if (!byId.has(proposition.id)) byId.set(proposition.id, proposition);

@@ -62,8 +62,7 @@ function gradingOutcome(value: unknown): PluginQuestionGradingOutcome {
 	return freezePluginQuestionValue(copy) as PluginQuestionGradingOutcome;
 }
 function gradingError(error: unknown): string {
-	// A plugin may throw any value, including an object with a throwing message getter.
-	try { if (error instanceof Error && typeof error.message === "string") return error.message; } catch { /* safe generic below */ }
+	try { if (error instanceof Error && typeof error.message === "string") return error.message; } catch { }
 	return "An error occurred.";
 }
 
@@ -74,7 +73,6 @@ export interface PreparedPluginQuestionSubmission {
 	finish(record: { id: string; messages: LhMessage[] }, grading?: PluginQuestionGradingOutcome): LhMessage[];
 }
 
-/** Synchronous validation/capture only. The caller owns session exclusion and the single write-ahead. */
 export function preparePluginQuestionSubmission(record: { id: string; messages: LhMessage[] }, input: PluginQuestionAnswerInput, resolve: QuestionTypeResolver): PreparedPluginQuestionSubmission {
 	const snapshot = requireCurrent(record.messages, input);
 	const savedContract = JSON.stringify(snapshot), chatId = record.id;
@@ -83,7 +81,6 @@ export function preparePluginQuestionSubmission(record: { id: string; messages: 
 	const { signal: activationSignal, requireActive } = resolution;
 	const gradeAnswer = resolution.definition.gradeAnswer;
 	const requireAuthority = (signal?: AbortSignal) => {
-		// This exact captured closure proves activation AND registration identity, even after re-registration.
 		try { requireActive.call(resolution); }
 		catch { throw new ChatInputError("Question unavailable"); }
 		if (activationSignal.aborted || signal?.aborted) throw new ChatInputError("Question unavailable");
@@ -126,15 +123,12 @@ export function preparePluginQuestionSubmission(record: { id: string; messages: 
 			requireAuthority(combined);
 			let outcome: PluginQuestionGradingOutcome;
 			try {
-				// Freeze only our owned JSON. Deep freezing this context would freeze a LIVE AbortSignal.
 				const context = Object.freeze({ chatId, questionId: snapshot.questionId, variant: snapshot.variant,
 					contractVersion: snapshot.contractVersion, input: snapshot.input, answer: answer.value, signal: combined });
-				// Do not race cancellation: ownership must remain held until the underlying callback settles.
 				const result = await gradeAnswer!(context);
 				requireAuthority(combined);
 				outcome = { result: freezePluginQuestionValue(clonePluginQuestionJson(result)) };
 			} catch (error) {
-				// Only our signal/authority determines cancellation, never a callback error's name.
 				requireAuthority(combined);
 				outcome = { error: gradingError(error) };
 			}
@@ -156,7 +150,6 @@ export function preparePluginQuestionSubmission(record: { id: string; messages: 
 	};
 }
 
-/** Historical synchronous callers can only submit saved ungraded questions. */
 export function preparePluginQuestionAnswer(record: { id: string; messages: LhMessage[] }, input: PluginQuestionAnswerInput, resolve: QuestionTypeResolver): LhMessage[] {
 	const prepared = preparePluginQuestionSubmission(record, input, resolve);
 	if (prepared.grade) throw new ChatInputError("This question requires grading before acceptance");
@@ -171,7 +164,6 @@ function cancellation(occurrence: PluginQuestionOccurrence, questionId: string |
 	return nativeResult(occurrence, details, text);
 }
 
-/** Projection verifies real native occurrence and genuine bound results, never metadata alone. */
 function unreadablePending(messages: readonly LhMessage[]): { occurrence: PluginQuestionOccurrence; questionId?: string; quietEligible: boolean } | undefined {
 	const call = pluginQuestionCallsOf(messages).find(call => call.status === "unreadable");
 	if (!call || call.annotation.status !== "unreadable") return undefined;
@@ -180,8 +172,6 @@ function unreadablePending(messages: readonly LhMessage[]): { occurrence: Plugin
 	return {
 		occurrence: call.occurrence,
 		...(questionId ? { questionId } : {}),
-		// Explicit dismissal supplies the exact actual occurrence even when the map is malformed.
-		// Quiet cancellation has no such human target: require readable saved identity as well.
 		quietEligible: !!binding && samePluginQuestionOccurrence(binding.occurrence, call.occurrence),
 	};
 }
@@ -199,7 +189,6 @@ export function preparePluginQuestionDismissal(record: { messages: LhMessage[] }
 	return [cancellation(unreadable.occurrence, unreadable.questionId, "dismissed")];
 }
 
-/** Response-only readiness. Never persisted and never grants authority independently. */
 export function pluginQuestionAvailabilityOf(record: { messages: LhMessage[] }, resolve?: QuestionTypeResolver): { questionId: string; status: "available" | "unavailable" } | undefined {
 	const pending = pendingPluginQuestionOf(record.messages);
 	if (!pending) return undefined;
@@ -210,7 +199,7 @@ export function pluginQuestionAvailabilityOf(record: { messages: LhMessage[] }, 
 			current.requireActive();
 			available = true;
 		}
-	} catch { /* unavailable remains a readable pending question */ }
+	} catch { }
 	return { questionId: pending.questionId, status: available ? "available" : "unavailable" };
 }
 
@@ -224,13 +213,12 @@ export function pluginQuestionCompatibilityAppends(record: { messages: LhMessage
 	return unreadable?.quietEligible ? [cancellation(unreadable.occurrence, unreadable.questionId, "unreadable-protocol")] : [];
 }
 
-/** Re-read after startup awaits; never write over an active native turn. No migration or wake. */
 export async function reconcilePluginQuestionCompatibility(chatStore: ChatStore, chatId: string): Promise<void> {
 	if (isTurnRunning(chatId)) return;
 	const initial = chatStore.getChat(chatId);
 	if (!initial || (!pendingPluginQuestionOf(initial.messages) && !unreadablePending(initial.messages))) return;
 	let host: Awaited<ReturnType<typeof getPluginHost>>;
-	try { host = await getPluginHost(); } catch { return; } // unavailable keeps the saved question pending
+	try { host = await getPluginHost(); } catch { return; }
 	if (isTurnRunning(chatId)) return;
 	const record = chatStore.getChat(chatId);
 	if (!record) return;

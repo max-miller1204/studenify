@@ -10,7 +10,6 @@ interface State {
 	ipc: DesktopIpcChannel;
 	controllers: Map<AbortController, { providerId: NativeSubscriptionProviderId; background: boolean }>;
 	listeners: Set<() => void>;
-	/** Snapshot checks, numbered when they start (see settleCheck). */
 	checks: number;
 	lastCheck: number;
 	unreachable: boolean;
@@ -19,7 +18,7 @@ const KEY = Symbol.for("lh.subscriptions.bridge");
 export function nativeSubscriptionId(logicalId: string): NativeSubscriptionProviderId | undefined {
 	return NATIVE_SUBSCRIPTIONS.find((entry) => entry.logicalId === logicalId)?.providerId;
 }
-function notify(state: State) { for (const listener of state.listeners) { try { listener(); } catch { /* observer isolation */ } } }
+function notify(state: State) { for (const listener of state.listeners) { try { listener(); } catch { } } }
 function invalidate(state: State, providerId?: NativeSubscriptionProviderId) {
 	for (const [controller, owner] of state.controllers) if (!providerId || owner.providerId === providerId) controller.abort("all");
 	if (providerId) { state.models.delete(providerId); state.statuses.delete(providerId); }
@@ -45,10 +44,6 @@ function accept(state: State, snapshot: NativeSubscriptionSnapshot) {
 	}
 	if (changed) notify(state);
 }
-/** The one rule for "unreachable": the latest completed snapshot check, ordered
- * by when it started, failed. An older answer never overwrites a newer one, so
- * a stale failure never hides a newer "not connected" snapshot. Returns whether
- * this check is the latest. */
 function settleCheck(state: State, started: number, unreachable: boolean): boolean {
 	if (started <= state.lastCheck) return false;
 	state.lastCheck = started;
@@ -95,8 +90,6 @@ export async function refreshSubscriptionModels(): Promise<void> {
 	let snapshot: NativeSubscriptionSnapshot;
 	try { snapshot = await subscriptionRequest<NativeSubscriptionSnapshot>("snapshot"); }
 	catch {
-		// Listeners hear only a change: a repeat failure with nothing left to
-		// clear stays quiet, so a refresh made on a wake never wakes anyone.
 		const wasUnreachable = state.unreachable;
 		if (!settleCheck(state, started, true)) return;
 		const cleared = state.statuses.size > 0 || state.models.size > 0;
@@ -109,8 +102,6 @@ export async function refreshSubscriptionModels(): Promise<void> {
 	accept(state, snapshot);
 	if (latest && wasUnreachable) notify(state);
 }
-/** The latest snapshot check failed while the runtime is still connected. A
- * lost runtime is not connected, never unreachable. */
 export function nativeSubscriptionUnreachable(): boolean { return runtimeConnected() && bridge().unreachable; }
 export function nativeSubscriptionStatus(providerId: NativeSubscriptionProviderId): NativeSubscriptionStatus | undefined { return bridge().statuses.get(providerId); }
 export function nativeSubscriptionConnected(providerId: NativeSubscriptionProviderId): boolean {
@@ -130,7 +121,6 @@ export function subscriptionScope(providerId: NativeSubscriptionProviderId, sele
 export function subscriptionScopeCurrent(scope: NativeSubscriptionScope): boolean {
 	try { return JSON.stringify(subscriptionScope(scope.providerId, scope.selectedModelId)) === JSON.stringify(scope); } catch { return false; }
 }
-/** Compatibility shape for the shared admission cycle; accountId is a local connection ID here. */
 export function subscriptionAdmissionScope(scope: NativeSubscriptionScope): AdmissionScope {
 	return { accountId: scope.connectionId, epoch: scope.epoch, authorityRevision: scope.authorityRevision, selectedModelId: scope.selectedModelId };
 }

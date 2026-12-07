@@ -4,7 +4,6 @@ import { MODEL_UNAVAILABLE, modelUnavailableMessage } from "../core/model-unavai
 import { MODEL_SLOTS, MODELS_NOT_CONFIGURED_CODE, modelsNotConfigured, PROVIDER_KEY_MISSING_CODE, providerKeyMissing, SUBSCRIPTION_UNREACHABLE_CODE, type ModelSlotName } from "../core/settings.ts";
 import type { PluginFrontendContext, PluginInfo } from "../core/plugins.ts";
 
-/** Thin HTTP adapter, separately injectable so its tests never boot plugins. */
 export interface PluginTransportHost {
 	list(): PluginInfo[];
 	conflicts(): { id: string; error: string }[];
@@ -22,18 +21,6 @@ async function objectBody(request: Request): Promise<Record<string, unknown>> {
 	if (!body || typeof body !== "object" || Array.isArray(body)) throw new InputError("Expected a JSON object");
 	return body as Record<string, unknown>;
 }
-/** A plugin operation refused for a saved model it can't use throws an Error
- * with code "model_unavailable" and that `model`. The host answers 422 with
- * the shared refusal message for that model (the plugin's own text only when
- * it names no model), or its key-missing envelope when the model still exists and
- * only the provider key is gone, or 503 when a subscription's status check
- * just failed. One refused because a slot it needs is unset throws code
- * "models_not_configured" with the `missing` slots, and the host answers 422
- * with the same setup envelope as a turn. Host inference with no provider key
- * throws code "provider_key_missing" with the `provider`; a plugin that lets it
- * escape gets the same key-missing envelope as a turn, with 422, but only for a
- * provider id the host knows, matched exactly. Any other provider is the
- * plugin's own error and keeps its message and status. */
 type KeyMissing = (provider: string, id: string) => object | null | Promise<object | null>;
 type KnownProvider = (provider: string) => boolean | Promise<boolean>;
 export function createPluginTransport(deps: { getHost(): Promise<PluginTransportHost>; directory: string; keyMissing?: KeyMissing; knownProvider?: KnownProvider }) {
@@ -96,9 +83,6 @@ export function createPluginTransport(deps: { getHost(): Promise<PluginTransport
 	};
 }
 
-/** This one streamed route must avoid Proxy's silently truncated body clone.
- * Apply the same login check as proxy.ts before ANY params/body/host
- * work, including unsupported methods and framework-style OPTIONS responses. */
 export function createPluginDocumentRoute(transport: Pick<ReturnType<typeof createPluginTransport>, "convertDocument">) {
 	const refusal = (request: Request) => authRefusal(request);
 	const unsupported = (request: Request) => refusal(request) ?? new Response(null, { status: 405 });

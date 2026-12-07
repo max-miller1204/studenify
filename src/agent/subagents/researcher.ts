@@ -69,30 +69,16 @@ What couldn't be answered. Suggested next steps.`;
 
 export interface ResearcherRunOptions {
 	engine?: PiEngine;
-	/** The search seam (search port wave, 2026-09-20): resolves the LIVE
-	 *  provider per call, null = honestly unavailable (the web_search tool
-	 *  reports that in its output — no crash, no silent fallback). Absent
-	 *  seam reads as unavailable; web_fetch remains usable without it. */
 	search?: () => SearchProvider | null;
 	onSubscriptionResults?: (results: SearchHit[]) => void;
 	onFetchResponse?: (url: string, ok: boolean) => void;
-	/** The researcher's PDF dir (PDF wave, 2026-10-07): when present, the
-	 *  toolset gains web_fetch_pdf + pdf_info/pdf_extract/pdf_search scoped
-	 *  to this per-job temp dir — PDFs from the web, read page-level. The
-	 *  runner owns its lifecycle (mkdtemp before, rm after). */
 	pdfDir?: string;
 	abortSignal?: AbortSignal;
 	onUsage?: (usage: Usage) => void;
 	onToolStart?: (toolName: string, args: unknown) => void;
-	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
 
-/**
- * Run the researcher to completion: isolated context, web tools only, final
- * text = the brief. The engine and search seam are injectable so tests run
- * the loop scripted.
- */
 export async function runResearcherAgent(prompt: string, opts: ResearcherRunOptions = {}): Promise<string> {
 	const tools = Object.values(createWebTools(opts.search ?? (() => null), opts.onSubscriptionResults, opts.onFetchResponse));
 	if (opts.pdfDir) tools.push(...Object.values(createPdfReadTools(opts.pdfDir, opts.onFetchResponse)));

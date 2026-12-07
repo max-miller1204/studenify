@@ -1,13 +1,6 @@
 import { fuzzyScore } from "./fuzzy.ts";
 import { placementOf, type SourceDirectory, type SourceFolder, type SourceOrganization } from "./source-organization.ts";
 
-/**
- * Session-sidebar and graph views over the ONE shared source organization
- * (folders + source placements; core/source-organization.ts). Pure and
- * browser-safe: these only read the organization, never write it. Each view
- * decides which sources it shows; the organization itself stays upstream.
- */
-
 export interface SidebarSession {
 	id: string;
 	title: string;
@@ -20,22 +13,6 @@ export type SessionTreeNode<T extends SidebarSession> =
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
-/**
- * The sidebar's folder tree (approved plan):
- * - sessions sit in their placed folder; unknown/absent placements are unfiled;
- * - folders always sit above sessions at every level (owner, polish round);
- * - outside search, folders order by recent activity (a folder's activity is
- *   its newest visible session, subfolders included), folders without visible
- *   sessions follow A–Z after them; sessions order by recent activity;
- * - while searching, folders still lead; within the folders and within the
- *   sessions each level ranks by best match score (activity breaks ties);
- * - while searching, folders without matching sessions are hidden;
- * - otherwise folders holding no sessions at all show under every type
- *   filter (owner, 2026-11-18); a folder whose sessions the type filter
- *   (`include`) hides is hidden, unless it still leads to a shown folder.
- * `sessions` is every session; `include` is the existing type filter;
- * `query` scores titles exactly like the flat list did.
- */
 export function buildSessionTree<T extends SidebarSession>(
 	sessions: readonly T[],
 	organization: SourceOrganization | undefined,
@@ -45,7 +22,7 @@ export function buildSessionTree<T extends SidebarSession>(
 	const folders = organization?.folders ?? [];
 	const folderIds = new Set(folders.map((f) => f.id));
 	const sessionsByFolder = new Map<string | null, SessionTreeNode<T>[]>();
-	const occupied = new Set<string>(); // folders directly holding any session
+	const occupied = new Set<string>();
 	for (const session of sessions) {
 		const placed = organization ? placementOf(organization, session.id)?.folderId ?? null : null;
 		const parent = placed !== null && folderIds.has(placed) ? placed : null;
@@ -63,7 +40,6 @@ export function buildSessionTree<T extends SidebarSession>(
 	const compare = (a: SessionTreeNode<T>, b: SessionTreeNode<T>): number => {
 		if (a.type !== b.type) return a.type === "folder" ? -1 : 1;
 		const aa = activityOf(a), ba = activityOf(b);
-		// Folders without visible sessions follow the other folders, A–Z.
 		if (aa === null || ba === null) {
 			if (aa !== ba) return aa === null ? 1 : -1;
 			return collator.compare(nameOf(a), nameOf(b)) || idOf(a).localeCompare(idOf(b));
@@ -99,7 +75,6 @@ export type SessionTreeRow<T extends SidebarSession> =
 	| { type: "session"; session: T; depth: number }
 	| { type: "folder"; folder: SourceFolder; depth: number; open: boolean; hasChildren: boolean };
 
-/** Flatten for rendering/keyboard walking: closed folders hide their contents. */
 export function flattenSessionTree<T extends SidebarSession>(
 	nodes: readonly SessionTreeNode<T>[],
 	isOpen: (folderId: string) => boolean,
@@ -115,9 +90,6 @@ export function flattenSessionTree<T extends SidebarSession>(
 	return rows;
 }
 
-// ─── Graph folder filter (view only) ────────────────────────────────────────
-
-/** A folder plus every descendant folder (cycle-safe). */
 export function folderAndDescendants(organization: SourceOrganization, id: string): string[] {
 	const out = [id];
 	const seen = new Set(out);
@@ -129,8 +101,6 @@ export function folderAndDescendants(organization: SourceOrganization, id: strin
 	return out;
 }
 
-/** Folders the graph filter lists: those whose subtree holds at least one
- * source (session or notes file) with propositions in the graph. */
 export function graphFolderIds(organization: SourceOrganization, graphSourceIds: ReadonlySet<string>): Set<string> {
 	const listed = new Set<string>();
 	const folderIds = new Set(organization.folders.map((f) => f.id));
@@ -146,7 +116,6 @@ export function graphFolderIds(organization: SourceOrganization, graphSourceIds:
 	return listed;
 }
 
-/** Ticking a folder includes its listed subfolders; unticking removes them. */
 export function toggleGraphFolder(organization: SourceOrganization, selected: ReadonlySet<string>, id: string,
 	checked: boolean, listed: ReadonlySet<string>): Set<string> {
 	const next = new Set(selected);
@@ -157,7 +126,6 @@ export function toggleGraphFolder(organization: SourceOrganization, selected: Re
 	return next;
 }
 
-/** Checkbox state: indeterminate when the folder's listed subtree is mixed. */
 export function graphFolderCheck(organization: SourceOrganization, selected: ReadonlySet<string>, id: string,
 	listed: ReadonlySet<string>): { checked: boolean; indeterminate: boolean } {
 	const subtree = folderAndDescendants(organization, id).filter((f) => listed.has(f));
@@ -173,8 +141,6 @@ export interface FolderDeletionScope {
 	noteIds: string[];
 }
 
-/** The sidebar confirmation and server guard use the same unfiltered inventory.
- * Sort IDs so ordinary directory reordering (e.g. session activity) is irrelevant. */
 export function folderDeletionScope(directory: SourceDirectory, folderId: string): FolderDeletionScope | null {
 	const { organization, sources } = directory;
 	const folder = organization.folders.find((f) => f.id === folderId);
@@ -191,12 +157,6 @@ export function folderDeletionScope(directory: SourceDirectory, folderId: string
 	return { parentId: folder.parentId, folderIds, chatIds: chatIds.sort(), noteIds: noteIds.sort() };
 }
 
-/**
- * The graph's folder-visible node ids, or null when no listed folder is
- * selected (whole graph). A proposition is visible when ANY of its surviving
- * sources is placed directly in a selected folder; derived implication nodes
- * only when their conclusion and every premise are visible.
- */
 export function graphFolderVisibleIds(input: {
 	organization: SourceOrganization;
 	selected: ReadonlySet<string>;

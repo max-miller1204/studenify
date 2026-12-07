@@ -6,26 +6,6 @@ import { getGraph, graphSessionIndex, graphSessionPropositions } from "../../cor
 import type { ChatStore, GraphStore } from "../../core/ports.ts";
 import { createPropositionCandidateSearch, propositionCandidateBatch, type CandidateBatch, type CandidateProposition, type CandidateRequest } from "../../core/proposition-candidates.ts";
 
-/**
- * THE PROBER'S GRAPH TOOLS (wave 7, owner-locked 2026-09-23): context
- * injection is dead — zero configuration beyond chat models. The prober
- * reads the learner's persistent knowledge map through two tools instead,
- * replacing the old injected block with on-demand eyes.
- *
- * Names + levels + dating ONLY — no statement text, no session contents
- * (owner ruling: the map's ORGANIZATION is the prober's business, its
- * prose is not). The data comes from Platform's pure core seams
- * (graphSessionIndex / graphSessionPropositions) over the same ports the
- * snapshot reads, so the prober and the learner's graph view can never
- * disagree.
- *
- * Registered on the prober ONLY when the settings gate opens
- * (graphToolsEnabled — the graph master switch AND the agent.graphTools
- * toggle); the composition root decides, the factory just receives the
- * store (absent = the gate is closed, no map tools — tests drive this).
- */
-
-/** What the graph tools close over: the stores the session views read. */
 export interface GraphToolContext {
 	chatStore: ChatStore;
 	graphStore: GraphStore;
@@ -80,26 +60,6 @@ export function proberGraphTools(ctx: GraphToolContext): Record<string, AgentToo
 	};
 }
 
-// ─── the auditor's graph tools (2026-09-27 relink) ───────────────────────────
-
-/**
- * THE AUDITOR'S TOOLSET — the extraction auditor explores the graph to
- * place new propositions instead of receiving it injected (owner ruling
- * 2026-09-27: a full-graph dump bloats context as the graph grows; the
- * auditor looks up identity candidates itself). Auditor-specific
- * versions, deliberately different from the prober's:
- *
- *   find_candidates   batched, ranked lexical lookup using the proposed
- *                     findings themselves; five candidates per finding,
- *                     explicit pagination, full statements and matched
- *                     aliases, deduplicated within the returned batch.
- *   list_sessions     the birth-session index, no timestamps.
- *   list_propositions full proposition text (optional exploration fallback).
- *
- * No timestamps anywhere: identity work needs content, not chronology.
- * Read-only, pure core seams, same ports the snapshot reads.
- */
-
 export interface AuditorCandidateBatch {
 	matches: Array<{ propositionId: string; candidateIds: string[]; nextCursor: string | null }>;
 	candidates: CandidateBatch["candidates"];
@@ -111,10 +71,6 @@ interface CandidateLookup {
 	cursor?: string;
 }
 
-/** Prepare the first page in code, and keep all continuations bound to this
- * audit's immutable queries. A new search cannot accidentally inherit an old
- * offset. Tokens are opaque, per-audit and stable when a request is repeated;
- * none of this suppresses previously returned records. */
 export function prepareAuditorReview(ctx: GraphToolContext, propositions: readonly CandidateProposition[] = []): {
 	initialCandidates: AuditorCandidateBatch;
 	tools: Record<string, AgentTool<any>>;

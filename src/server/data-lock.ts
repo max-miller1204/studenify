@@ -24,7 +24,6 @@ type DatabaseSyncCtor = new (file: string) => { exec(sql: string): void; close()
 const KEY = Symbol.for("learnharness.data-lock");
 const store = globalThis as typeof globalThis & { [KEY]?: LockHandle };
 
-/** Try to take the exclusive lock; undefined when another process holds it. */
 export async function tryAcquireDataLock(lockPath: string): Promise<LockHandle | undefined> {
 	const { DatabaseSync } = (await import("node:sqlite")) as unknown as { DatabaseSync: DatabaseSyncCtor };
 	fs.mkdirSync(path.dirname(lockPath), { recursive: true });
@@ -34,7 +33,6 @@ export async function tryAcquireDataLock(lockPath: string): Promise<LockHandle |
 		return db;
 	} catch (cause) {
 		db.close();
-		// SQLITE_BUSY: another server holds the folder.
 		if (cause instanceof Error && "errcode" in cause && (cause as { errcode?: number }).errcode === 5) return undefined;
 		throw cause;
 	}
@@ -44,13 +42,6 @@ export function dataLockPath(dataDir: string = PATHS.data): string {
 	return path.join(/* turbopackIgnore: true */ dataDir, ".server.lock");
 }
 
-/**
- * Called once from instrumentation.ts. Holds the lock in a process global
- * (Next can evaluate modules more than once). Exits with 78 when another
- * server owns the folder. An unavailable node:sqlite (not expected: Node
- * 26 and Electron 44's Node 24 both ship it) logs and continues rather
- * than blocking the app.
- */
 export async function holdDataLock(dataDir: string = PATHS.data): Promise<void> {
 	if (store[KEY]) return;
 	const lockPath = dataLockPath(dataDir);

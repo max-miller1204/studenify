@@ -1,4 +1,3 @@
-/** Plugin-defined practice problems share the native problem/conclude lifecycle. */
 import type { Static, TSchema } from "typebox";
 import type { PluginCleanup } from "./plugins.ts";
 import type { LhMessage } from "./native-messages.ts";
@@ -126,7 +125,6 @@ export function preparePluginProblemType<Q extends TSchema, S extends TSchema>(d
 }
 const parameters = new ImmutableReadCache<TSchema>();
 export function createPluginProblemParameters(definition: PluginProblemTypeDefinition): TSchema {
-  // Reuse the existing JSON-schema admission and local-reference rebasing.
   const base = createPluginQuestionParameters(questionAdapter(definition), "probe") as TSchema & { properties: Record<string, TSchema> };
   return parameters.read(base, undefined, () => buildProblemParameters(base));
 }
@@ -177,8 +175,6 @@ function readProblemSnapshot(value: unknown): PluginProblemSnapshot | null {
         ? preparePluginQuestionSchema(descriptor.value) : descriptor.value });
     }
     const copy = clonePluginQuestionJson(fields) as unknown as PluginProblemSnapshot;
-    // These fields were already detached, checked and frozen above. Preserve
-    // their prepared identity instead of compiling a second clone of each.
     copy.problemSchema = fields.problemSchema as TSchema;
     copy.submissionSchema = fields.submissionSchema as TSchema;
     if (!copy || copy.protocolVersion !== 1 || typeof copy.problemId !== "string" || !copy.problemId.trim() ||
@@ -236,9 +232,6 @@ export function pluginProblemById(messages: readonly LhMessage[], problemId: str
   return null;
 }
 
-/** Associate only the actual result batch belonging to this physical call occurrence.
- * Pose ACKs persist in practice, so no second annotation/stream-ledger protocol is needed.
- */
 export function pluginProblemForCall(messages: readonly LhMessage[], occurrence: PluginQuestionOccurrence): PluginProblemSnapshot | null {
   const mi = messages.findIndex(message => message.id === occurrence.messageId && message.role === "assistant");
   if (mi < 0) return null;

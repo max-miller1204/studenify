@@ -6,7 +6,6 @@ import { getClaudeBinary } from "./binary.ts";
 
 export type ReadClaudeVersion = (binary: string) => Promise<string>;
 
-/** No shell, auth-status command, model call, or credential-file inspection. */
 export const readClaudeVersion: ReadClaudeVersion = (binary) => new Promise((resolve, reject) => {
 	execFile(binary, ["--version"], {
 		cwd: tmpdir(), env: externalCliEnv(), windowsHide: true,
@@ -23,7 +22,6 @@ export async function inspectClaudeInstallation(
 	if (!binary) return { ...base, state: "not-found" };
 	try {
 		const output = await readVersion(binary);
-		// Expose only a version, never arbitrary CLI stdout/stderr or an absolute path.
 		const match = /^(\d+)\.(\d+)\.(\d+)(?: \(Claude Code\))?$/.exec(output.trim());
 		if (!match) return { ...base, state: "version-unchecked" };
 		const parts = match.slice(1).map(Number);

@@ -2,12 +2,7 @@
 // Runtime .mjs resources stay unbundled for Next's Node/Electron worker packaging.
 import { applyExifOrientation } from "./exif-orientation.mjs";
 import { loadPhoton } from "./photon.mjs";
-/**
- * Tag on image resize worker replies. Node can post its own messages on the worker channel
- * (for example `{ "watch:require": [...] }` under `node --watch`), so replies must be identifiable.
- */
 export const IMAGE_RESIZE_WORKER_RESPONSE_TYPE = "pi:image-resize-response";
-// 4.5MB of base64 payload. Provides headroom below Anthropic's 5MB limit.
 const DEFAULT_MAX_BYTES = 4.5 * 1024 * 1024;
 const DEFAULT_OPTIONS = {
     maxWidth: 2000,
@@ -23,19 +18,6 @@ function encodeCandidate(buffer, mimeType) {
         mimeType,
     };
 }
-/**
- * Resize an image to fit within the specified max dimensions and encoded file size.
- * Returns null if the image cannot be resized below maxBytes.
- *
- * Uses Photon (Rust/WASM) for image processing. If Photon is not available,
- * returns null.
- *
- * Strategy for staying under maxBytes:
- * 1. First resize to maxWidth/maxHeight
- * 2. Try PNG first, then JPEG qualities in insertion order (first under cap wins)
- * 3. If still too large, try the remaining JPEG qualities
- * 4. If still too large, progressively reduce dimensions until 1x1
- */
 export async function resizeImageInProcess(inputBytes, mimeType, options) {
     const opts = { ...DEFAULT_OPTIONS, ...options };
     const inputBase64Size = Math.ceil(inputBytes.byteLength / 3) * 4;
@@ -52,7 +34,6 @@ export async function resizeImageInProcess(inputBytes, mimeType, options) {
         const originalWidth = image.get_width();
         const originalHeight = image.get_height();
         const format = mimeType.split("/")[1] ?? "png";
-        // Check if already within all limits (dimensions AND encoded size)
         if (originalWidth <= opts.maxWidth && originalHeight <= opts.maxHeight && inputBase64Size < opts.maxBytes) {
             return {
                 data: Buffer.from(inputBytes).toString("base64"),
@@ -64,7 +45,6 @@ export async function resizeImageInProcess(inputBytes, mimeType, options) {
                 wasResized: false,
             };
         }
-        // Calculate initial dimensions respecting max limits
         let targetWidth = originalWidth;
         let targetHeight = originalHeight;
         if (targetWidth > opts.maxWidth) {

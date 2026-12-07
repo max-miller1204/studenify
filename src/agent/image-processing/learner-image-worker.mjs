@@ -1,5 +1,3 @@
-// Learner-image normalization runs off the server thread and is terminable on abort.
-// Re-encoding removes source metadata and bakes orientation before storage/model use.
 import { parentPort } from "node:worker_threads";
 import { convertImageBytesToPng } from "./convert.mjs";
 import { resizeImageInProcess } from "./resize-core.mjs";

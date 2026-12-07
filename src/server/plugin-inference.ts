@@ -15,12 +15,9 @@ import { providerKeyMissing } from "../core/settings.ts";
 import { MODEL_UNAVAILABLE, modelUnavailableMessage } from "../core/model-unavailable.ts";
 import { validatePluginInferenceOptions as optionsFor } from "../core/plugin-validation.ts";
 
-/** Complete dependency seam for off-network tests; production defaults are lazy
- * so supplying it never initializes host stores, accounts, or model collections. */
 export interface PluginInferenceDeps {
 	catalog(): ModelCatalogResponse | Promise<ModelCatalogResponse>;
 	providerKeyPresent(provider: string): boolean | Promise<boolean>;
-	/** Whether a built-in catalog no longer lists the model (checked before the key). */
 	modelGone?(provider: string, id: string): boolean;
 	engineForSpec(model: PluginModelSpec, background: boolean, lifecycle?: SubscriptionDispatchLifecycle): PiEngine | Promise<PiEngine>;
 }
@@ -33,7 +30,6 @@ const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const subscription = (provider: string) => provider === "chatgpt" || NATIVE_SUBSCRIPTIONS.some((p) => p.logicalId === provider);
 function abortError(): Error { return new DOMException("Plugin inference cancelled or disabled", "AbortError"); }
 function check(signal: AbortSignal): void { if (signal.aborted) throw abortError(); }
-/** Cancel the wait, not just the eventual transport. Removes listeners on every path. */
 async function bounded<T>(value: PromiseLike<T> | T, signal: AbortSignal): Promise<T> {
 	check(signal);
 	let abort!: () => void;
@@ -58,9 +54,6 @@ function failure(engine: PiEngine, partial: AssistantMessage | undefined, aborte
 			: "Plugin inference transport failed or ended without a terminal response" };
 }
 
-/** Pull-through native stream: one consumer, no second event queue/history.
- * result() can drive an otherwise unconsumed stream, as native SDK streams do.
- * Terminal result is installed BEFORE yielding it (Agent reads result at that seam). */
 class PluginStream extends AssistantMessageEventStream {
 	private started = false;
 	constructor(private readonly generate: (finish: (m: AssistantMessage) => void) => AsyncGenerator<AssistantMessageEvent>) { super(); }
@@ -70,15 +63,11 @@ class PluginStream extends AssistantMessageEventStream {
 		return this.generate((message) => super.end(message));
 	}
 	override result(): Promise<AssistantMessage> {
-		if (!this.started) void (async () => { for await (const _event of this) { /* drain without retaining events */ } })().catch(() => {});
+		if (!this.started) void (async () => { for await (const _event of this) { } })().catch(() => {});
 		return super.result();
 	}
 }
 
-/** Last-known host catalog only: this does not refresh accounts behind the
- * plugin's back. Connection refresh remains owned by existing Providers flows.
- * All inference uses existing transports (including consent, quota and scope
- * cancellation), with no API-key fallback or automatic background→user retry. */
 export function createPluginInference(
 	{ signal, dataDirectory }: { signal: AbortSignal; dataDirectory: string },
 	injected?: PluginInferenceDeps,
@@ -101,7 +90,6 @@ export function createPluginInference(
 		const listing = await bounded(deps.catalog(), caller);
 		if (!listing.providers.some((p) => p.id === spec.provider)) throw new Error(`Unknown model provider: ${spec.provider}`);
 		const gone = () => Object.assign(new Error(modelUnavailableMessage(spec.provider, spec.id)), { code: MODEL_UNAVAILABLE });
-		// A model that can't run never asks for a key.
 		if (deps.modelGone?.(spec.provider, spec.id)) throw gone();
 		if (!await bounded(deps.providerKeyPresent(spec.provider), caller)) {
 			const missing = providerKeyMissing(spec.provider, []);
@@ -122,8 +110,6 @@ export function createPluginInference(
 		const recordable = reported !== null || (cost
 			? hasRecordableCost({ provider: spec.provider, id: spec.id, cost, free: dispatched?.free ?? catalog?.free })
 			: !isUnpricedModelId(modelId) && (usage.cost.total > 0 || isKnownFreeModelId(spec.id)));
-		// Explicit projection: never serialize transport models, request content,
-		// account leases, arbitrary caller properties, or credentials.
 		const row = { timestamp: new Date().toISOString(), model: spec, usage: {
 			input: usage.input, output: usage.output, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, totalTokens: usage.totalTokens,
 			...(recordable ? { cost: { input: usage.cost.input, output: usage.cost.output, cacheRead: usage.cost.cacheRead, cacheWrite: usage.cost.cacheWrite, total: usage.cost.total } } : {}),
@@ -154,7 +140,7 @@ export function createPluginInference(
 				const lifecycle: SubscriptionDispatchLifecycle = {
 					captured: () => { check(combined); },
 					beforeDispatch: () => { check(combined); admitted = true; },
-					noDispatch: () => { /* No admission is not a billed provider call. */ },
+					noDispatch: () => { },
 				};
 				const finalize = (message: AssistantMessage) => {
 					recordDispatchedModel(message.usage, dispatchedModel);
@@ -163,11 +149,6 @@ export function createPluginInference(
 				};
 				try {
 					check(combined);
-					// Managed Agent passes private runtime hooks/options in its config;
-					// do NOT forward that bag to provider transports. Auth stays host-owned.
-					// sessionId is the host Agent's conversation id (stable across tool
-					// rounds). OpenCode Go will not route a request that omits it.
-					// Plugins still cannot set it: validatePluginInferenceOptions rejects it.
 					const { temperature, maxTokens, cacheRetention, reasoning, thinkingBudgets, toolChoice, timeoutMs, maxRetries, maxRetryDelayMs, metadata, sessionId } = (runtime ?? {}) as SimpleStreamOptions;
 					const safe = optionsFor(Object.fromEntries(Object.entries({ temperature, maxTokens, cacheRetention, reasoning, thinkingBudgets, toolChoice, timeoutMs, maxRetries, maxRetryDelayMs, metadata, ...boundOptions }).filter(([, value]) => value !== undefined)));
 					if (safe.reasoning !== undefined && safe.reasoning !== base.level) throw new Error("Set model.thinkingLevel instead of overriding engine reasoning");
@@ -200,9 +181,6 @@ export function createPluginInference(
 					}
 				} finally {
 					controller.abort();
-					// Resolve a pending SDK next()/result() before returning the iterator.
-					// Native producers ignore pushes after end, so an early-detached view
-					// cannot leave an accumulating queue or a stranded iterator wait.
 					combined.removeEventListener("abort", stopSource);
 					if (source) source.end(finalMessage ?? failure(base, partial, true));
 					if (!terminal) finish(failure(base, partial, true));
@@ -217,9 +195,6 @@ export function createPluginInference(
 		const options = optionsFor(request.options), model = modelSpec(request.model), purpose = purposeOf(request.purpose);
 		const engine = await bounded(engineFor(model, purpose), combined);
 		if (options.reasoning !== undefined && options.reasoning !== engine.level) throw new Error("Set model.thinkingLevel instead of overriding engine reasoning");
-		// One-shot calls have no saved conversation. Own one routing identity per
-		// invocation (also stable across transport retries), never a plugin option.
-		// Claude Code must not retain/reuse a live process for a one-shot request.
 		const sessionId = model.provider === CLAUDE_CODE_PROVIDER ? undefined : randomUUID();
 		const source = engine.streamFn(engine.model, normalizeContext(request.context), { ...options, signal: combined, ...(sessionId ? { sessionId } : {}) });
 		for await (const event of source) {

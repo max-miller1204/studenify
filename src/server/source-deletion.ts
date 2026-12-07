@@ -9,8 +9,6 @@ import { deleteIdleChatRecord, runningWorkBlocker, scheduleChatAttachmentRemoval
 import { graphRevision } from "./graph.ts";
 
 export class SourceDeletionError extends Error {
-	/** Sessions already removed when a delete failed partway: they are gone
-	 *  even though the request failed, so their views must be left. */
 	deletedChatIds?: string[];
 	constructor(message: string, public status = 400, public code = "invalid_source_deletion", options?: ErrorOptions) { super(message, options); }
 }
@@ -28,12 +26,9 @@ export function parseSourceDeletion(raw: unknown): SourceDeletionRequest {
 	return result;
 }
 
-/** A single synchronous deletion stretch, after the same global extraction
- * refusal as the old chains-view deletion. No imports or turns are cancelled.
- * Missing entries are harmless on retry after a partially completed I/O failure. */
 export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: number } {
 	const request = parseSourceDeletion(raw);
-	const directory = sourceDirectory.read(); // validate organization before any destructive write
+	const directory = sourceDirectory.read();
 	const targets = directory.sources.filter((s) => request.sourceIds.includes(s.id));
 	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("An extraction is running — try again when the activity dock drains.", 409, "extraction_running");
 	if (request.deleteSessions) for (const entry of targets) if (entry.kind === "chat") {
@@ -42,8 +37,6 @@ export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: 
 	}
 	if (request.deleteSessions) for (const entry of targets) if (entry.kind === "chat") markDeletedOpening(entry.id);
 	if (request.deleteSessions) for (const entry of targets) if (entry.kind === "chat") scheduleChatAttachmentRemoval(entry.id);
-	// Clear the whole selected batch in one graph rewrite. Kept chats lose
-	// coverage/checkpoints too, so their unchanged messages can be re-extracted.
 	deleteSourcesTraces(stores.graphStore, new Set(targets.map((s) => s.id)), "delete-nodes");
 	stores.graphStore.deleteSources(new Set(targets.filter((s) => s.kind === "notes").map((s) => s.id)));
 	const chatTargets = request.deleteSessions ? targets.filter((entry) => entry.kind === "chat").map((entry) => entry.id) : [];
@@ -59,8 +52,6 @@ export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: 
 		const state = structuredClone(directory.organization);
 		state.placements = Object.fromEntries(Object.entries(state.placements).filter(([id]) => !removed.has(id)));
 		const remainingSources = new Set(sourceDirectory.read().sources.map((s) => s.id));
-		// Bottom-up fixed point: remove selected empty descendants, then their
-		// emptied ancestors. Kept conversations and unselected entries block removal.
 		let changed = true;
 		while (changed) {
 			changed = false;
@@ -119,19 +110,6 @@ function blockedIn(title: string | null, code: string, error: string): SourceDel
 	return new SourceDeletionError(message, code === "extraction_winding_down" ? 503 : 409, code);
 }
 
-/**
- * The sidebar's folder Delete (owner, 2026-11-18): the folder, every
- * subfolder, and every session inside (practice included) go; imported
- * notes and other non-session placements inside move out to the deleted
- * folder's parent (top level for a top-level folder), keeping their graph
- * contribution. `mode` is the session dialog's choice, applied to every
- * session: preserve-graph keeps their graph contributions, delete-nodes
- * removes their traces. The single-session choreography, batched: gates
- * (409, nothing touched) → the sessions' extraction runs cancelled and
- * awaited (503 on timeout) → one synchronous block (one ledger rewrite,
- * the session records, then the organization). Chains' source deletion is
- * unchanged.
- */
 export async function deleteFolderWithSessions(folderId: string, mode: ChatDeleteMode, rawScope: unknown): Promise<SourceDirectory & { graphRevision: number; deletedChatIds: string[] }> {
 	if (mode !== "preserve-graph" && mode !== "delete-nodes") throw new SourceDeletionError('mode must be "preserve-graph" or "delete-nodes"', 400, "bad_mode");
 	const expected = parseFolderDeletionScope(rawScope);
@@ -143,9 +121,6 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 		throw blockedIn(title, settled.failure.code, settled.failure.error);
 	}
 
-	// THE SYNC BLOCK — no awaits below. Re-read: the folder's contents may
-	// have changed during the wind-down; every target is checked before any
-	// write, so a refusal still touches nothing.
 	const directory = sourceDirectory.read();
 	const targets = requireFolderDeletionScope(directory, folderId, expected);
 	const running = new Set(extractionStatuses().map((run) => run.chatId));
@@ -157,7 +132,6 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 		if (running.has(id)) throw blockedIn(title, "extraction_winding_down", "");
 	}
 	const chatIds = new Set(targets.chatIds);
-	// The sessions' uploads go with them (docs/specs/remote-safe-attachments.md), as in deleteSources.
 	for (const id of chatIds) markDeletedOpening(id);
 	for (const id of chatIds) scheduleChatAttachmentRemoval(id);
 	deleteSourcesTraces(stores.graphStore, chatIds, mode);
@@ -167,8 +141,6 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 			if (!outcome.ok) throw new SourceDeletionError(outcome.error, outcome.status, outcome.code);
 		}
 	} catch (error) {
-		// Partway through, earlier records are already gone. Say which, by
-		// what is actually left, so the window drops a view that went.
 		const failure = error instanceof SourceDeletionError ? error : new SourceDeletionError("Could not finish deleting the folder. Some sessions may already have been removed; refresh or retry.", 500, "error", { cause: error });
 		failure.deletedChatIds = [...chatIds].filter((id) => !stores.chatStore.getChat(id));
 		throw failure;

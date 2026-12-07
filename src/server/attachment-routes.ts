@@ -55,7 +55,6 @@ export function reserveAttachmentRequest(request: Request) {
 }
 
 export function uploadAttachmentRequest(request: Request) {
-	// This route skips Next Proxy body cloning and applies its gates directly.
 	return attachmentOperation(request, async owner => {
 		const query = new URL(request.url).searchParams;
 		await receiveAttachment(query.get("id") ?? "", query.get("grant") ?? "", owner, request, target => {
@@ -75,17 +74,12 @@ export function discardAttachmentRequest(request: Request, params: Promise<{ id:
 	});
 }
 
-/** 204 when a send could claim the pending file or folder now, else 404 (also
- * for another pairing's or another chat's), so a restored draft can drop a
- * chip whose upload expired or was removed. */
 export function attachmentStatusRequest(request: Request, params: Promise<{ id: string }>) {
 	return attachmentOperation(request, async owner => {
 		const { id } = await params;
 		assertAttachmentOwner(request, owner);
 		const chatId = new URL(request.url).searchParams.get("chatId");
 		if (!chatId || !/^[\w-]+$/.test(chatId)) throw new AttachmentError(400, "Provide the chat ID.");
-		// The chat must still exist and not already hold the file: a claimed
-		// file's pending copy may linger, but a send could no longer claim it.
 		const chat = stores.chatStore.getChat(chatId);
 		if (!chat || attachmentReferences(chat.messages).some(ref => ref.id === id) || !attachmentSendable(id, owner, { chatId })) {
 			throw new AttachmentError(404, "Pending attachment not found.");

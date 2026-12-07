@@ -1,33 +1,10 @@
-/**
- * The search engines' server composition (search port + model slots wave,
- * 2026-09-20): search adapters behind the core port
- * (core/search.ts) + the live-engine resolution the settings UI and the
- * agent-layer tool both read.
- *
- * Owner decisions (2026-09-20) baked in:
- *  - Automatic chooses the first configured key in Tavily → Brave → Exa →
- *    Firecrawl → Ollama order. Environment keys take precedence over files.
- *  - Explicit keyed and subscription choices resolve only that engine.
- *    Subscription choices are bound to the selected account.
- *
- * The adapters are injected dependencies (fetch-shaped) so the agent-layer
- * tool depends on the PORT only and tests never touch the network.
- */
-
 import { isSubscriptionSearchEngineId, SEARCH_ENGINES, SUBSCRIPTION_SEARCH_ENGINES, type KeyedSearchEngineId, type SearchHit, type SearchPickerStatus, type SearchProvider, type SearchStatus } from "../core/search.ts";
 import { keyValue } from "./keys.ts";
 import { effectiveSettings } from "./stores.ts";
 import { refreshSubscriptionSearch, subscriptionSearchOptions, subscriptionSearchProvider, subscriptionSearchReason } from "./subscription-search.ts";
 
-/** The wire-callable shape the adapters close over (tests inject a stub). */
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-/** Tavily: POST https://api.tavily.com/search — Bearer auth in the
- *  Authorization header (the current documented scheme; the legacy
- *  api_key-in-body form is retired), query + max_results (0–20) in the
- *  JSON body. VERIFIED against docs.tavily.com's OpenAPI, 2026-09-20:
- *  response {results: [{title, url, content, score, …}]}, errors
- *  {detail: {error}}. */
 export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "tavily",
@@ -43,14 +20,11 @@ export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): Sear
 			});
 			if (!resp.ok) {
 				const body = await resp.text();
-				// Their error body is {detail: {error: "…"}} — surface the
-				// message when present, else the raw slice.
 				let detail = body.slice(0, 200);
 				try {
 					const parsed = JSON.parse(body) as { detail?: { error?: string } };
 					if (parsed.detail?.error) detail = parsed.detail.error.slice(0, 200);
 				} catch {
-					/* keep the raw slice */
 				}
 				throw new Error(`Tavily search API ${resp.status}: ${detail}`);
 			}
@@ -68,10 +42,6 @@ export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): Sear
 	};
 }
 
-/** Brave: GET https://api.search.brave.com/res/v1/web/search with the
- *  key in the X-Subscription-Token header. VERIFIED against Brave's
- *  dashboard docs, 2026-09-20: count max 20; response
- *  {web: {results: [{title, url, description, …}]}}. */
 export function braveProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "brave",
@@ -104,7 +74,6 @@ export function braveProvider(apiKey: string, fetchFn: FetchLike = fetch): Searc
 	};
 }
 
-/** Invalid JSON must not echo provider response bodies into tool results. */
 async function searchJson(response: Response, label: string): Promise<unknown> {
 	try {
 		return await response.json();
@@ -113,9 +82,6 @@ async function searchJson(response: Response, label: string): Promise<unknown> {
 	}
 }
 
-/** Exa's Search API returns highlights when requested. Its result snippets
- * are normalized to the same bounded, provider-neutral shape as the other
- * adapters. Do not expose error bodies, which may contain credentials. */
 export function exaProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "exa",
@@ -147,9 +113,6 @@ export function exaProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchP
 	};
 }
 
-/** Firecrawl's v2 search API: no scrapeOptions, so web_fetch still owns
- *  page bodies. Wire shape checked against the official 2026-11-03 snapshot;
- *  live account access and pricing are not inferred from configuration. */
 export function firecrawlProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "firecrawl",
@@ -207,7 +170,6 @@ export function ollamaProvider(apiKey: string, fetchFn: FetchLike = fetch): Sear
 	};
 }
 
-/** Match Exa's bounded result contract for the other new adapters. */
 function searchHit(title: unknown, url: unknown, snippet: unknown): SearchHit[] {
 	if (typeof url !== "string" || !url.trim()) return [];
 	try {
@@ -221,15 +183,12 @@ function searchHit(title: unknown, url: unknown, snippet: unknown): SearchHit[] 
 	}];
 }
 
-/** The engine's key (env-or-file; env wins) — null when the engine is
- *  not keyed, which by owner decision means NOT LIVE. */
 function engineKey(id: KeyedSearchEngineId): string | null {
 	const envVar = SEARCH_ENGINES.find((e) => e.id === id)?.envVar;
 	const value = envVar ? keyValue(envVar) : undefined;
 	return value ? value : null;
 }
 
-/** Every engine's live key, read fresh (the resolver's input). */
 function engineKeys(): Partial<Record<KeyedSearchEngineId, string>> {
 	const keys: Partial<Record<KeyedSearchEngineId, string>> = {};
 	for (const { id } of SEARCH_ENGINES) {
@@ -239,12 +198,8 @@ function engineKeys(): Partial<Record<KeyedSearchEngineId, string>> {
 	return keys;
 }
 
-/** Resolve the search state PURELY from the given pins (testable): the
- *  explicit engine (if pinned) wins but must be keyed; absent pin → first
- *  keyed engine in preference order. Never throws. */
 export function resolveSearchEngineFor(
 	pinned: KeyedSearchEngineId | undefined,
-	/** Per-engine live keys (absent engine = absent property is fine). */
 	keys: Partial<Record<KeyedSearchEngineId, string | undefined>>,
 ): SearchStatus & { key: string | null } {
 	const pinnedKey = pinned ? keys[pinned] ?? null : null;
@@ -271,9 +226,6 @@ export function resolveSearchEngineFor(
 	};
 }
 
-/** The live search state (the honest availability signal): reads the
- *  settings record's pin + the auth store fresh each call, so a key saved
- *  mid-session activates on the next check (no restart). */
 export function searchStatus(): SearchStatus {
 	const search = effectiveSettings().agent.search;
 	const pin = search.engine;
@@ -294,19 +246,13 @@ export async function searchPickerStatus(): Promise<SearchPickerStatus> {
 	return { ...searchStatus(), subscriptions: subscriptionSearchOptions() };
 }
 
-/** Search status only — research itself remains available without a key. */
 export function searchAvailable(): boolean {
 	return searchStatus().available;
 }
 
-/** The LIVE adapter, or null when unavailable. Composed fresh each call —
- *  the tool layer (Teacher stream) calls this once per search, so key
- *  rotations take effect immediately. */
 export function searchProvider(): SearchProvider | null {
 	const search = effectiveSettings().agent.search;
 	const pin = search?.engine;
-	// Keep an explicit subscription adapter even when unavailable so the
-	// tool can surface the actual reason without resolving any keyed engine.
 	if (isSubscriptionSearchEngineId(pin)) return subscriptionSearchProvider({ ...search, engine: pin });
 	const resolved = resolveSearchEngineFor(pin, engineKeys());
 	if (!resolved.available || !resolved.key) return null;

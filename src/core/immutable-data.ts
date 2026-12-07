@@ -6,7 +6,6 @@ const own = (value: object, key: PropertyKey) => Object.prototype.hasOwnProperty
 const plainObject = (value: unknown): value is Record<string, unknown> =>
 	value !== null && typeof value === "object" && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-/** Copy only finite JSON, without invoking getters, toJSON, or coercion. */
 export function clonePluginQuestionJson(value: unknown): JsonValue {
 	return cloneJson(value);
 }
@@ -34,8 +33,6 @@ export function cloneJson(value: unknown, schemaNodes?: Set<object>): JsonValue 
 			const result: Record<string, JsonValue> = {};
 			for (const key of Reflect.ownKeys(descriptors)) {
 				const descriptor = descriptors[key as string]!;
-				// Installed TypeBox branding is descriptive, non-enumerable metadata,
-				// never a persisted validation rule. Only strip it at schema positions.
 				if (schemaNodes?.has(item) && own(descriptor, "value") && !descriptor.enumerable &&
 					((key === "~kind" && typeof descriptor.value === "string") ||
 					((key === "~optional" || key === "~readonly") && typeof descriptor.value === "boolean") ||
@@ -53,10 +50,7 @@ export function isPluginQuestionJson(value: unknown): value is JsonValue {
 	try { clonePluginQuestionJson(value); return true; } catch { return false; }
 }
 
-/** Freeze owned copies, never plugin-owned input objects. */
 export function freezePluginQuestionValue<T>(value: T): T {
-	// Contexts can contain runtime capabilities such as AbortSignal. Freeze only
-	// owned JSON containers and the plain context itself, never those capabilities.
 	if ((Array.isArray(value) || plainObject(value)) && !Object.isFrozen(value)) {
 		for (const child of Object.values(value)) freezePluginQuestionValue(child);
 		Object.freeze(value);
@@ -64,15 +58,10 @@ export function freezePluginQuestionValue<T>(value: T): T {
 	return value;
 }
 
-// Only copies created here carry this proof. An arbitrary plugin object, even
-// a frozen one, is not evidence of ownership or stable reads (e.g. proxies).
 const immutable = new WeakSet<object>();
 const container = (value: object) => Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 const immutableValue = (value: unknown): boolean => value === null || (typeof value === "object" ? immutable.has(value) : typeof value !== "function");
 
-/** Detach host history at ingress, preserving undefined, sparse/malformed data
- * and TypeBox metadata for the existing parsers to judge. Never invoke getters
- * or freeze a caller's objects. Already owned subtrees retain their identity. */
 export function copyImmutableData<T>(value: T): T {
 	const copies = new WeakMap<object, object>();
 	function copy(item: unknown): unknown {
@@ -99,12 +88,9 @@ export function copyImmutableData<T>(value: T): T {
 		return result;
 	}
 	try { return copy(value) as T; }
-	catch { return value; } // Unsupported runtime data must still reach the fail-closed readers.
+	catch { return value; }
 }
 
-// A compiled/parsed result must not outlive a change to TypeBox's validation
-// policy or format functions. Keep one current environment, not a registry of
-// epochs. Reading entries also notices changes made outside the host's API.
 let formats = Format.Entries();
 let settings = Object.entries(Settings.Get());
 let epoch = {};
@@ -117,9 +103,6 @@ function validationEpoch(): object {
 	return epoch;
 }
 
-/** Internal identity cache for reads of host-owned immutable data. One context
- * per weak key, with no strong history retention, global content keys or capacity
- * policy. Unowned inputs/contexts always take the original validation path. */
 export class ImmutableReadCache<T> {
 	private entries = new WeakMap<object, { context: unknown; epoch: object; value: T }>();
 	read(input: unknown, context: unknown, compute: () => T): T {

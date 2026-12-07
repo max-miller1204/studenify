@@ -1,9 +1,3 @@
-/**
- * Private ownership while an answer is being prepared, before a real teacher
- * exists. The one outer handle is registered synchronously and stays stable
- * through handoff; only the real teacher owns replay/events. View cancellation
- * never aborts preparation or another view.
- */
 import type { PiTurnHandle } from "./pi/ui-stream.ts";
 import { beginTurn, endTurn, handoffTurn, isTurnOwner } from "./turn-liveness.ts";
 import { registerTurn, runningTurn, settledTurnResponse, unregisterTurn } from "./turn-runs.ts";
@@ -15,10 +9,6 @@ export interface TurnPreparation {
 	finish(): void;
 }
 
-/** Claims the existing per-session turn gate, with no await or separate job.
- * Aborting preparation does NOT release it: the host must await its callback's
- * settlement and durable cleanup, then call finish (including failure paths).
- * Once handed off, the host calls finish after the real teacher's settlement. */
 export function claimPreparingTurn(chatId: string): TurnPreparation | null {
 	const owner = {};
 	const preparation = new AbortController();
@@ -40,8 +30,6 @@ export function claimPreparingTurn(chatId: string): TurnPreparation | null {
 				waiting.delete(connect);
 				if (cancelled) return;
 				try {
-					// A handed-off handle always supplies its own replay, even if
-					// finish ran meanwhile. Preparation itself has no event log.
 					reader = (real ? real.subscribe() : settledTurnResponse(chatId).body!).getReader();
 					resolveReady(reader);
 				} catch (error) {
@@ -105,7 +93,6 @@ export function claimPreparingTurn(chatId: string): TurnPreparation | null {
 				realHandle.abort();
 				throw new Error("Turn preparation is no longer eligible for teacher handoff");
 			}
-			// No await between the ownership check, timestamp reset, and transfer.
 			handoffTurn(chatId, owner);
 			real = realHandle;
 			connectWaiting();
@@ -114,9 +101,6 @@ export function claimPreparingTurn(chatId: string): TurnPreparation | null {
 			if (finished) return;
 			finished = true;
 			connectWaiting();
-			// Keep the handle registered until liveness settlement, matching
-			// ordinary turns. Both deletions are fenced against a successor,
-			// including one admitted by a teacher TTL expiration.
 			endTurn(chatId, owner);
 			unregisterTurn(chatId, outer);
 		},

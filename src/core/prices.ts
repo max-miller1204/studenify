@@ -1,5 +1,3 @@
-/** Client-safe accounting folds. Rates and calculation live on the server,
- * using Pi's catalog and calculateCost; no copied pricing table lives here. */
 import type { CallUsage, ChatRecord, JobRecord, TurnUsage } from "./contracts.ts";
 import { NATIVE_SUBSCRIPTIONS } from "./contracts/subscriptions.ts";
 
@@ -9,7 +7,6 @@ export interface SessionPricing {
 	unpriced: number;
 	subscription?: number;
 	subscriptionProviders?: string[];
-	/** Derived at read time, keyed by the persisted turn's id. Never stored. */
 	turnCosts: Record<string, number | null>;
 }
 
@@ -25,8 +22,6 @@ export function subscriptionLabels(models: readonly (string | undefined)[]): str
 	return [...new Set(models.flatMap((model) => { const label = subscriptionLabel(model); return label ? [label] : []; }))];
 }
 
-/** Absent stays absent. Long-cache precision is unknown if any write-bearing
- * step lacks the split; never silently turn that missing detail into zero. */
 export function sumSteps(steps: readonly CallUsage[]): CallUsage {
 	const sumIfAny = (vals: (number | undefined)[]): number | undefined =>
 		vals.every((v) => v === undefined) ? undefined : vals.reduce<number>((a, v) => a + (v ?? 0), 0);
@@ -41,12 +36,6 @@ export function sumSteps(steps: readonly CallUsage[]): CallUsage {
 	};
 }
 
-/** Observed session-wide token reuse, not a prediction of cache warmth.
- * Pi's fresh input excludes both cache buckets. Weight by prompt tokens,
- * never by call percentages; writes count once (the 1h bucket is a subset).
- * Missing cache counts mean no recorded reuse, not proven cache misses.
- * Hide until positive reads exist; incomplete/invalid input cannot yield a rate.
- */
 export function sessionCacheHitRate(record: Pick<ChatRecord, "turns">): number | null {
 	let promptTokens = 0;
 	let cacheReadTokens = 0;
@@ -108,8 +97,5 @@ export function jobCost(job: Pick<JobRecord, "usage">, price: CallPricer): numbe
 	if (usage.calls && usage.calls.length === usage.steps) {
 		return turnCost({ model: usage.model, steps: usage.calls }, price);
 	}
-	// An old one-call job is fully reconstructible from its total. For a
-	// multi-call job, the server resolver decides whether aggregate pricing
-	// is safe for this model (tiered models need the lost per-call sizes).
 	return price(usage, usage.model);
 }

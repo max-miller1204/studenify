@@ -42,30 +42,14 @@ import { newMessageId } from "./message-id.ts";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Api, AssistantMessage, Model, ToolResultMessage, SystemMessage } from "@earendil-works/pi-ai";
 
-// ─── constants (the tunables, owner-approved) ────────────────────────────────
-
-/** Kept-recent tail budget (pi's default, owner-approved 2026-10-05):
- * ~20k tokens of verbatim recent transcript always ride after the
- * summary — recency is cheap insurance against summary loss. */
 export const KEEP_RECENT_TOKENS = 20_000;
 
-/** The reserve subtracted from the model's contextWindow when the window
- * (not the user's threshold) is the binding constraint (pi's default). */
 export const COMPACTION_RESERVE_TOKENS = 16_384;
 
-/** Factory default for the settings threshold (owner ruling: 150k). */
 export const DEFAULT_COMPACTION_THRESHOLD_TOKENS = 150_000;
 
-/** Tool-result truncation when serializing the span for the summarizer
- * (pi's mirror: long job/research results don't need verbatim inclusion
- * in the SUMMARY INPUT — the kept tail carries them whole). */
 const SUMMARY_TOOL_RESULT_TRUNCATE = 2_000;
 
-// ─── token estimation (pi's law: usage-anchored, chars/4 only for the tail) ─
-
-/** Context tokens from a provider-reported usage block — the most honest
- * measure of "what the last request actually carried." Mirrors pi's
- * calculateContextTokens. */
 export function calculateContextTokens(usage: {
 	totalTokens?: number;
 	input?: number;
@@ -107,9 +91,6 @@ export function estimateMessageTokens(message: LhMessage | AgentMessage, model?:
 		}
 		const assistant = message as AssistantMessage;
 		const output = assistant.usage?.output;
-		// Same-model Responses replay includes opaque reasoning. Charge the response's
-		// output once, not its ciphertext length or its context-wide input/total usage.
-		// ponytail: output usage is a replay-size proxy; exact sizing needs provider counts.
 		if (model?.api === "openai-responses" && assistant.api === model.api &&
 			assistant.provider === model.provider && assistant.model === model.id && hasSignedThinking &&
 			assistant.stopReason !== "error" && assistant.stopReason !== "aborted" &&
@@ -142,14 +123,6 @@ function textCharsOfContent(content: unknown): number {
 	return chars;
 }
 
-/** The newest assistant message carrying VALID provider-reported usage
- * (pi's rule: skip aborted/error messages and all-zero usage — they carry no
- * truth about the wire). The scan STOPS at the newest compaction
- * marker: usage captured before a compaction described the pre-cut
- * context — the next request carries the summary + kept tail instead,
- * so pre-marker usage is not a valid anchor (pi's "don't trust usage
- * captured before a later compaction" law). Index into messages, or
- * null. */
 export function lastAssistantUsageIndex(
 	messages: readonly (LhMessage | AgentMessage)[],
 ): number | null {
@@ -166,23 +139,12 @@ export function lastAssistantUsageIndex(
 }
 
 export interface ContextTokenEstimate {
-	/** The estimate the trigger should compare against the threshold. */
 	tokens: number;
-	/** Provider-reported tokens from the usage anchor (0 when unanchored). */
 	usageTokens: number;
-	/** chars/4-estimated tokens after the anchor (or everything, unanchored),
-	 *  with an optional reasoning floor when a model is supplied. */
 	trailingTokens: number;
-	/** Index of the usage anchor, or null (diagnostics). */
 	lastUsageIndex: number | null;
 }
 
-/** THE trigger estimator (pi's estimateContextTokens): anchor on the last
- * assistant usage the provider reported — prompt, tools, tokenizer
- * density and all — and chars/4-estimate ONLY what was appended after
- * it (with an optional reasoning floor). Never re-estimate history the provider already
- * counted (the relational-databases bug: full-record JSON.stringify/4
- * tripled the true context and fired a 30k session at an 80k threshold). */
 export function estimateContextTokens(
 	messages: readonly (LhMessage | AgentMessage)[],
 	model?: Model<Api>,
@@ -200,14 +162,11 @@ export function estimateContextTokens(
 	return { tokens: usageTokens + trailing, usageTokens, trailingTokens: trailing, lastUsageIndex: anchor };
 }
 
-/** Estimate a whole message list, including replayable reasoning when a model is supplied. */
 export function estimateTokens(messages: readonly (LhMessage | AgentMessage)[], model?: Model<Api>): number {
 	let total = 0;
 	for (const m of messages) total += estimateMessageTokens(m, model);
 	return total;
 }
-
-// ─── the cut walk ────────────────────────────────────────────────────────────
 
 /** Model-visible entry adapter for the local Pi 1.4.0 cutoff port.
  * Compaction entries are boundaries, not ordinary cut candidates; UI-only
@@ -215,7 +174,7 @@ export function estimateTokens(messages: readonly (LhMessage | AgentMessage)[], 
 function cutMessage(message: LhMessage): LhMessage | null {
 	if (message.role !== "custom") return message;
 	if (["compaction", "plan-block", "problem-dismissed"].includes(message.customType)) return null;
-	if (message.customType === "side-question" && !message.content) return null; // an empty marker has no model-visible text
+	if (message.customType === "side-question" && !message.content) return null;
 	return message;
 }
 
@@ -249,8 +208,6 @@ export function compactionCutIndex(messages: readonly LhMessage[], keepRecentTok
 			break;
 		}
 	}
-	// Native entries preserve adjacent non-context metadata, but never walk
-	// backwards across a previous compaction entry.
 	while (cut > start) {
 		const before = messages[cut - 1]!;
 		if ((before.role === "custom" && before.customType === "compaction") || cutMessage(before)) break;
@@ -259,28 +216,13 @@ export function compactionCutIndex(messages: readonly LhMessage[], keepRecentTok
 	return cut;
 }
 
-// ─── the marker ──────────────────────────────────────────────────────────────
-
-/** The compaction marker's details (UI payload — never model-visible;
- * the model sees content, the header + summary). */
 export interface CompactionDetails {
-	/** Record id of the first KEPT message: the projection renders the
-	 * summary, then everything from this message onward. */
 	firstKeptMessageId: string;
-	/** The estimated context tokens that triggered this compaction
-	 * (provenance for the divider's tooltip/dialog). */
 	tokensBefore: number;
-	/** provider:id of the model that wrote the summary (the session's
-	 * own model — owner ruling; provenance, never a routing input). */
 	model?: string;
-	/** ISO timestamp of the compaction moment. */
 	at: string;
 }
 
-/** Build the compaction marker. Content is the FULL model-facing text
- * (header + summary — single-sourced header); the marker rides the
- * record at the compaction MOMENT (near the transcript end), while the
- * cut it names sits deep in history: the UI renders both places. */
 export function newCompactionMarker(summary: string, details: CompactionDetails): LhMarkerMessage {
 	return {
 		id: newMessageId(),
@@ -293,9 +235,6 @@ export function newCompactionMarker(summary: string, details: CompactionDetails)
 	};
 }
 
-/** The ACTIVE compaction marker: the newest one with a retained-message
- * id. Its summary supersedes older markers even when their stored
- * positions remain inside its retained tail. */
 export function activeCompactionOf(messages: readonly LhMessage[]): (LhMarkerMessage & { details: CompactionDetails }) | null {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const m = messages[i]!;
@@ -311,9 +250,6 @@ export function activeCompactionOf(messages: readonly LhMessage[]): (LhMarkerMes
 	return null;
 }
 
-/** The index of the first KEPT message, or -1 when the record's active
- * marker names an id that no longer exists (corrupt/foreign) — callers
- * fall back to rendering everything (honest degradation, never throw). */
 export function keptIndexFor(messages: readonly LhMessage[], marker: LhMarkerMessage & { details: CompactionDetails }): number {
 	const id = marker.details.firstKeptMessageId;
 	for (let i = 0; i < messages.length; i++) {
@@ -322,11 +258,6 @@ export function keptIndexFor(messages: readonly LhMessage[], marker: LhMarkerMes
 	return -1;
 }
 
-// ─── the summarizer input (pi's mirror: labeled text, truncated results) ─────
-
-/** Serialize a message span as labeled text for the summarizer. Tool
- * results truncate at ~2k chars (the kept tail carries them verbatim for
- * the model; the SUMMARY only needs their gist). */
 export function serializeForSummary(messages: readonly LhMessage[]): string {
 	const lines: string[] = [];
 	for (const m of messages) {
@@ -339,8 +270,6 @@ export function serializeForSummary(messages: readonly LhMessage[]): string {
 			for (const b of assistant.content) {
 				if (b.type === "text") blocks.push(b.text);
 				else if (b.type === "toolCall") blocks.push(`(tool call ${b.name}: ${JSON.stringify(b.arguments)})`);
-				// thinking blocks: the model's private scratch — its
-				// conclusions land in text; skip the noise
 			}
 			if (blocks.length > 0) lines.push(`[TUTOR] ${blocks.join("\n")}`);
 		} else if (role === "toolResult") {
@@ -355,7 +284,7 @@ export function serializeForSummary(messages: readonly LhMessage[]): string {
 			);
 		} else if (role === "custom") {
 			const marker = m as LhMarkerMessage;
-			if (marker.customType === "plan-block") continue; // UI-only
+			if (marker.customType === "plan-block") continue;
 			if (marker.customType === "side-question" && !marker.content) continue;
 			if (marker.customType === "side-question") lines.push(`[LEARNER–HELPER CONVERSATION] ${citationsToReadableText(marker.content)}`);
 			else lines.push(`[SYSTEM NOTE] ${marker.customType === "practice-thinking" ? citationsToReadableText(marker.content) : marker.content}`);
@@ -364,10 +293,6 @@ export function serializeForSummary(messages: readonly LhMessage[]): string {
 	return lines.join("\n\n");
 }
 
-/** Render the plan dependency tree verbatim (owner requirement: the tree
- * persists through compaction). Structure from record.tree, statuses
- * derived from the transcript (the record's own law: the tree carries
- * structure only). Empty tree → absent section (nothing persisted). */
 export function planTreeToText(tree: PlanTree | undefined, messages: readonly LhMessage[]): string | null {
 	if (!tree || tree.nodes.length === 0) return null;
 	const statuses = derivePlanStatusesLh(tree, messages);
@@ -386,19 +311,9 @@ export function planTreeToText(tree: PlanTree | undefined, messages: readonly Lh
 	return lines.join("\n");
 }
 
-/**
- * The summarizer prompt. The summary's REQUIRED SHAPE (owner rulings):
- * the learner's understanding AND its evolution, the teaching arc, the
- * plan tree verbatim, and the current moment — in that order of stress.
- * The summarizer is the session's own model (owner ruling), writing for
- * its own future self: the summary replaces everything before the cut.
- */
 export function buildCompactionPrompt(input: {
-	/** The span to summarize, pre-serialized (serializeForSummary). */
 	spanText: string;
-	/** The plan tree rendered (planTreeToText) or null. */
 	planTreeText: string | null;
-	/** The session kind (wording: tutor vs practice agent). */
 	kind: "teach" | "practice" | "probe";
 }): string {
 	const planSection =

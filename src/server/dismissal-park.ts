@@ -1,9 +1,3 @@
-/**
- * Ephemeral per-chat parked dismissals for Escape-discard while a turn is in
- * flight. Stored on globalThis because Next.js dev compiles each route as its
- * own module instance.
- */
-
 import { ChatInputError, dismissAppends, emit } from "../core";
 import { assertPluginQuestionInputAllowed } from "../core/input-events.ts";
 import { preparePluginQuestionDismissal, type PluginQuestionDismissInput } from "./plugin-questions.ts";

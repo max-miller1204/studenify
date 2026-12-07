@@ -56,7 +56,6 @@ const readInput = Type.Object({
 	limit: Type.Optional(Type.Integer({ minimum: 1, description: "Maximum number of lines to read" })),
 });
 
-/** Slice + truncate the text body, pi's continuation-notice style. */
 function readTextSlice(text: string, offset: number | undefined, limit: number | undefined): string {
 	const allLines = text.split("\n");
 	const totalLines = allLines.length;
@@ -64,15 +63,12 @@ function readTextSlice(text: string, offset: number | undefined, limit: number |
 	if (startLine >= totalLines) {
 		throw new Error(`Offset ${offset} is beyond end of file (${totalLines} lines total)`);
 	}
-	// honor an explicit limit first (never beyond EOF)
 	let selected = allLines.slice(startLine, limit !== undefined ? startLine + limit : totalLines);
-	// then the 2000-line ceiling
 	let truncatedBy: "lines" | "bytes" | null = null;
 	if (selected.length > MAX_LINES) {
 		selected = selected.slice(0, MAX_LINES);
 		truncatedBy = "lines";
 	}
-	// then the 50KB ceiling
 	if (Buffer.byteLength(selected.join("\n"), "utf-8") > MAX_BYTES) {
 		while (selected.length > 0 && Buffer.byteLength(selected.join("\n"), "utf-8") > MAX_BYTES) {
 			selected.pop();
@@ -95,7 +91,6 @@ function readTextSlice(text: string, offset: number | undefined, limit: number |
 const SHEET_HEADING = "## Sheet: ";
 const PDF_MESSAGE = "This is a PDF. read doesn't extract PDFs: dispatch a pdf job with this path and your question.";
 
-/** The first bytes of a file, for signature checks before a full read. */
 async function readHead(absolute: string, length: number): Promise<Buffer> {
 	const handle = await fs.open(absolute, "r");
 	try {
@@ -107,7 +102,6 @@ async function readHead(absolute: string, length: number): Promise<Buffer> {
 	}
 }
 
-/** The header line `read` puts above converted text; spreadsheets list their sheets. */
 export function withHeader(text: string, format: DocumentFormat): string {
 	if (format !== "xlsx" && format !== "ods") return `[Converted from ${format} to text.]\n\n${text}`;
 	const lines = text.split("\n");
@@ -121,13 +115,11 @@ export function withHeader(text: string, format: DocumentFormat): string {
 	return `[Converted from ${format} to text. Sheets: ${index}]\n\n${text}`;
 }
 
-/** Convert a document for read, or fall back / refuse per the spec. */
 async function readDocument(buffer: Buffer, format: DocumentFormat, name: string, signal?: AbortSignal): Promise<string> {
 	try {
 		return withHeader((await convertDocument(buffer, format, { signal })).text, format);
 	} catch (error) {
 		if (!(error instanceof DocumentConversionError)) throw error;
-		// The two text-based formats stay useful raw when they don't parse.
 		if (error.reason === "invalid" && (format === "rtf" || format === "ipynb") && !looksBinary(buffer)) {
 			return `[Could not convert this as ${format}; showing the raw file.]\n${buffer.toString("utf-8")}`;
 		}
@@ -135,19 +127,8 @@ async function readDocument(buffer: Buffer, format: DocumentFormat, name: string
 	}
 }
 
-/**
- * The read tool, shared verbatim by the prober and the teacher. Sources v1
- * (2026-09-19): the description is pi-verbatim (user: copy tool usage
- * guidance exactly) — the teaching doctrine moved to the shared prompt
- * fragment (prompts/shared/). Relative paths resolve against the
- * learner's home (fs-shared.ts), the harness's anchor.
- */
 export type ReadModel = Pick<Model<Api>, "input" | "inputLimits">;
 
-/** One implementation for every learner-file reader. Bind the active model
- * per agent, rather than sharing mutable model state between conversations.
- * Home-relative paths, text slicing and the app's abort guard stay unchanged;
- * image detection/processing and its notes follow native Pi read behavior. */
 export function createReadTool(model?: ReadModel, resolveAttachment?: ResolveAttachment): AgentTool<typeof readInput> {
 	return {
 		name: "read",
@@ -161,8 +142,6 @@ export function createReadTool(model?: ReadModel, resolveAttachment?: ResolveAtt
 				const mime = await detectSupportedImageMimeTypeFromFile(absolute);
 				const named = mime ? undefined : documentFormatFromName(name);
 				if (named && (await fs.stat(absolute)).size > MAX_DOCUMENT_BYTES) {
-					// The PDF check comes first (spec read flow step 2), even for a large file; then a
-					// password-protected OOXML file (an OLE container) says so rather than too large (item 26).
 					const head = await readHead(absolute, 8);
 					if (isPdf(head)) throw new Error(PDF_MESSAGE);
 					if (isOleCompound(head) && (named === "docx" || named === "xlsx" || named === "pptx")) throw new Error(conversionFailureMessage(name, named, "encrypted"));

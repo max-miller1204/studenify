@@ -25,7 +25,6 @@ import { claudeCodeInstallationStatus } from "./claude-code.ts";
 import { claudeCodeEnabled } from "./claude-code-config.ts";
 import { refreshConnectionCatalog } from "./model-catalog.ts";
 import { effectiveSettings } from "./stores.ts";
-// Ensure the server's web subscription runtime is registered before refresh calls.
 import "./web-subscriptions.ts";
 
 const LABELS: Record<SubscriptionSearchEngineId, string> = {
@@ -37,9 +36,6 @@ const BACKGROUND = "ChatGPT background use is off. Enable Allow background use f
 const GROK_BACKGROUND = "Grok background use is off. Enable it for Grok in Providers to use subscription search.";
 const CATALOG = "No ChatGPT search model is available for this account. Check the ChatGPT connection in Providers and retry.";
 
-// Account-visible models with documented Responses web search. Order by
-// OpenAI's published standard output token rate as a proxy for efficiency.
-// The OAuth catalog has no per-tool capability or plan usage ranking.
 const CHATGPT_SEARCH_MODELS = [
 	"gpt-6-luna",
 	"gpt-5.6-luna",
@@ -53,23 +49,18 @@ const CHATGPT_SEARCH_MODELS = [
 	"gpt-6-astra",
 ];
 
-// Owner decision: the latest small Grok model only, at low reasoning. No
-// other Grok model is tried when the connection does not offer it.
 const GROK_SEARCH_MODEL = "grok-4.7";
 
-/** Test seams: production reads the installed CLI. */
 export const claudeSearchSeams: {
 	installation: () => Promise<ClaudeCodeStatus>;
 	account: () => Promise<ClaudeAccount | null>;
 	run?: RunClaude;
 } = { installation: claudeCodeInstallationStatus, account: () => inspectClaudeAccount() };
 
-/** Last CLI check. Refreshed by the picker and before every search. */
 let claude: { installation: ClaudeCodeStatus; account: ClaudeAccount | null } | undefined;
 
 async function refreshClaude(): Promise<void> {
 	if (!claudeCodeEnabled()) { claude = undefined; return; }
-	// The installation check initializes credential provenance for the child env.
 	const installation = await claudeSearchSeams.installation();
 	claude = { installation, account: installation.state === "not-found" ? null : await claudeSearchSeams.account() };
 }
@@ -135,10 +126,9 @@ export function subscriptionSearchOptions(): SubscriptionSearchOption[] {
 	];
 }
 
-/** Fresh provider state for the picker; failures surface through the options. */
 export async function refreshSubscriptionSearch(): Promise<void> {
 	await Promise.all([
-		refreshChatGPTStatus().catch(() => { /* runtime connection changes are reflected by the bridge */ }),
+		refreshChatGPTStatus().catch(() => { }),
 		refreshClaude().catch(() => { claude = undefined; }),
 		refreshSubscriptionModels(),
 	]);
@@ -175,7 +165,6 @@ export function subscriptionSearchProvider(settings: SearchSettings & { engine: 
 					try {
 						return await searchClaudeCode(query, count, signal, claudeSearchSeams.run);
 					} finally {
-						// The CLI account may change while the child runs.
 						if (!signal?.aborted) await refreshClaude();
 						requireSelection(signal);
 					}

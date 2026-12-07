@@ -15,7 +15,6 @@ export type CliEvent =
 	| { type: "messageStop" }
 	| { type: "assistantError"; error: string; text: string }
 	| { type: "resultError"; text: string }
-	/** invalidInputIds: results where the CLI refused a call's input itself (InputValidationError). */
 	| { type: "toolResults"; ids: string[]; invalidInputIds: string[] };
 
 type RawUsage = {
@@ -155,8 +154,6 @@ function getResultErrorText(line: RawCliLine): string {
 	return `claude CLI failed: ${line.subtype ?? "unknown error"}`;
 }
 
-// The CLI's tag for a tool call whose input it could not use (for example JSON it could not parse).
-// It answers such a call itself, without running it, and the model sees the error.
 const INVALID_INPUT_ERROR = "<tool_use_error>InputValidationError:";
 
 function isInvalidInputResult(block: { is_error?: boolean; content?: RawResultContent }): boolean {

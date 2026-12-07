@@ -1,10 +1,8 @@
-/** Live metadata only. Never read task history to render the activity feed. */
 import type { PluginWorkerActivityMetadata } from "../agent/plugin-workers.ts";
 import { emit } from "../core/events.ts";
 
 export interface PluginWorkerActivity extends Omit<PluginWorkerActivityMetadata, "id" | "status"> {
 	status: "queued" | "running";
-	/** Opaque activity/abort identity, not a chat or a durable job. */
 	id: string;
 	taskId: string;
 	pluginId: string;
@@ -21,7 +19,6 @@ function registry(): Map<string, Activation> {
 	return global.__lhPluginWorkerActivity ??= new Map();
 }
 
-/** One registration per activation. Old signals/callbacks cannot erase a replacement. */
 export function registerPluginWorkerActivity(deps: {
 	pluginId: string;
 	pluginName: string;
@@ -57,12 +54,10 @@ export function registerPluginWorkerActivity(deps: {
 	};
 }
 
-/** Read-only projection across active services; no filesystem or task subscriptions. */
 export function pluginWorkerActivities(): PluginWorkerActivity[] {
 	return [...registry().values()].flatMap(activation => [...activation.rows.values()].map(row => structuredClone(row)));
 }
 
-/** Only the currently active service may receive END. Storage/cancellation errors propagate. */
 export function abortPluginWorkerActivity(id: string): boolean {
 	const separator = id.indexOf(":");
 	if (separator < 1) return false;

@@ -49,29 +49,19 @@ import { streamOnce, toolTextResult } from "./pi-run.ts";
 
 export interface VisualMakerInput {
 	brief: string;
-	/** The learner image to annotate, already bounded for storage. */
 	image?: LearnerImage;
-	/** A page of the learner's PDF to crop a figure from and annotate. */
 	pdf?: PdfFigureSource;
 }
 
-/** The placeholder href the model gives the learner's picture. */
 export { LEARNER_IMAGE_HREF };
 
 export interface VisualMakerOptions {
-	/** Test seam: scripted engine; production uses the visualMaker role. */
 	engine?: PiEngine;
 	headless?: HeadlessApi;
-	/** Optional assistant-turn cap; omitted = no turn-count limit. */
 	maxIterations?: number;
-	/** Live activity-line callback (updates the job record). */
 	onActivity?: (line: string) => void;
-	/** Kills the run mid-model-call (2026-09 real-kill abort semantics). */
 	abortSignal?: AbortSignal;
-	/** Money channel: one call per loop iteration (streamSimple), folded
-	 * into JobRecord.usage. */
 	onUsage?: (usage: Usage) => void;
-	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
 
@@ -148,9 +138,6 @@ const PDF_INSTRUCTIONS = `FINDING THE FIGURE ON A PDF PAGE — the picture you w
 - If the figure the brief names is not on this page, write no SVG: finish with notes saying so and what
   the page shows instead.`;
 
-/** The wire declarations (pi-ai Tool, TypeBox parameters): this loop owns
- *  execution itself — write/edit dispatch inline below, render feeds the
- *  image-in-the-loop message — so the declarations carry no execute. */
 export function createVisualTools(mode: { pdf?: boolean } = {}): Record<string, Tool> {
 	return {
 		...(mode.pdf
@@ -216,12 +203,9 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 	const tools = createVisualTools({ pdf: Boolean(pdf) });
 	const toolDeclarations = Object.values(tools);
 	const engine = opts.engine ?? piEngineFor("visualMaker");
-	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
-	// factory pin to consult (engine.level is the resolved/clamped value).
 	const reasoning = engine.level;
 	const sessionId = randomUUID();
 	const capture = createBackgroundCapture({ role: "visualMaker", runId: sessionId, sourceId: opts.chatId });
-	/** The picture being annotated; in PDF mode crop_page replaces it. */
 	let learnerImage: LearnerImage | PdfFigureImage | undefined = input.image ?? pdf?.pageImage;
 	const systemPrompt = pdf
 		? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}\n\n${PDF_INSTRUCTIONS}`
@@ -265,17 +249,13 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 			},
 		];
 	}
-	/** Render-only embedding; persisted SVGs keep the small placeholder. */
 	const embed = (svg: string): string => learnerImage ? embedLearnerImage(svg, learnerImage) : svg;
 	const render = (svg: string) => headless.renderSvg(embed(svg), learnerImage ? { nativeOnly: true } : undefined);
-	/** Image mode: the problem with an SVG that doesn't place the picture
-	 *  exactly once (null = fine, and always fine without an image). */
 	const placementProblem = (svg: string): string | null => {
 		if (!learnerImage) return null;
 		return annotationPlacementProblem(svg, learnerImage.width, learnerImage.height);
 	};
 	let currentSvg: string | null = null;
-	/** The svg shown in the most recent render (null = never rendered). */
 	let renderedSvg: string | null = null;
 	let finalText = "";
 	let captureError: unknown;
@@ -284,8 +264,6 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 
 	try {
 		for (let iteration = 0; maxIterations === undefined || iteration < maxIterations; iteration++) {
-			// One model call per iteration (streamSimple, no agent loop — this
-			// loop owns tool execution and the image-in-the-loop injection).
 			const result = await streamOnce(
 				streamEngine,
 				systemPrompt,
@@ -297,7 +275,6 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 				opts.chatId ? providerEventObserver(opts.chatId, "job:visualMaker") : undefined,
 				capture,
 			);
-			// Money channel: each iteration is one model call.
 			opts.onUsage?.(result.usage);
 			messages = [...messages, result];
 
@@ -308,9 +285,6 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 					.map((c) => c.text)
 					.join("")
 					.trim();
-				// Doctrine gate: never deliver an unlooked SVG. If the current SVG
-				// changed since its last render (or was never rendered), show it now
-				// and make the model look before accepting the finish.
 				if (currentSvg && renderedSvg !== currentSvg) {
 					let png: Buffer;
 					try {
@@ -341,7 +315,7 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 			}
 
 			const toolResults: ToolResultMessage[] = [];
-			let renderImage: Extract<ProcessImageResult, { ok: true }> | null = null; // appended AFTER the tool results
+			let renderImage: Extract<ProcessImageResult, { ok: true }> | null = null;
 			let cropImage: {
 				image: Extract<ProcessImageResult, { ok: true }>;
 				width: number;
@@ -437,7 +411,7 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 						learnerImage = cropped;
 						currentSvg = null;
 						renderedSvg = null;
-						renderImage = null; // a render from earlier in this batch shows a discarded SVG
+						renderImage = null;
 						if (cropImage) {
 							const { width, height, resultIndex, discardedSvg } = cropImage;
 							const prior = toolResults[resultIndex]!;
@@ -468,7 +442,6 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 					toolResults.push(toolText(call.id, call.name, `ERROR: unknown tool "${call.name}". Use ${known}.`));
 				}
 			}
-			// Message order: assistant tool-calls → tool results → render image.
 			for (const result of toolResults) capture?.toolResult(result);
 			messages = [...messages, ...toolResults];
 			if (cropImage) {
@@ -507,7 +480,6 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 		capture?.finish(captureError);
 	}
 
-	// Iteration limit: deliver the last written SVG only if it was looked at.
 	if (currentSvg && renderedSvg === currentSvg) {
 		return finish(currentSvg, finalText || "Iteration limit reached — delivering the last verified SVG.", learnerImage);
 	}
@@ -518,9 +490,6 @@ function toolText(toolCallId: string, toolName: string, value: string): ToolResu
 	return toolTextResult(toolCallId, toolName, value, value.startsWith("ERROR:") || value.startsWith("RENDER ERROR"));
 }
 
-/** A 3-line numbered context window around the closest fuzzy match for a
- *  failed edit — enough for the model to see what went wrong and retry
- *  (the pi svg_tools snippetAround semantics). */
 function snippetAround(svg: string, target: string): string {
 	const words = target.trim().split(/\s+/).filter(Boolean);
 	if (words.length === 0) return "(empty old_text)";

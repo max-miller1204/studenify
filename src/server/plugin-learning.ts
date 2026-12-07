@@ -11,9 +11,6 @@ export interface PluginLearningDeps {
 	readMetadata(name: "render-settings.json" | "format.json"): unknown;
 }
 
-/** A deliberately thin, read-only facade. Every read is fresh; this is not a
- * transaction spanning several files. Native transcript content is preserved.
- * Raw ledgers use the same version guards and validation as the core store. */
 export function createPluginLearningData(deps: PluginLearningDeps): PluginLearningData {
 	const readers: { [K in keyof PluginGraphFileData]: () => PluginGraphFileData[K] } = {
 		"nodes.jsonl": () => deps.graphStore.readNodes(),

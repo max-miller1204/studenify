@@ -4,16 +4,12 @@ import { ATTACHMENT_PREFIX, isAttachmentId } from "../../core/attachments.ts";
 import { ATTACHMENT_UNAVAILABLE } from "../../core/attachment-limits.ts";
 import { resolveClaimedAttachment, resolveSourcePath } from "./fs-shared.ts";
 
-/** Bound by the server to the chat owning this file operation. */
 export type ResolveAttachment = (id: string) => { name: string; filename?: string; folder?: boolean } | undefined;
 
 interface LearnerFile {
 	filename: string;
 	name: string;
-	/** Safe to persist or display. An uploaded copy keeps its opaque reference. */
 	source: string;
-	/** An upload's storage root (a file, or a folder's directory) and the
-	 * reference that replaces it in anything the agent sees. */
 	attachment?: { roots: string[]; ref: string };
 }
 
@@ -21,8 +17,6 @@ export function isAttachmentSource(source: string | undefined): source is string
 	return source?.startsWith(ATTACHMENT_PREFIX) === true;
 }
 
-/** `attachment:<id>` names an upload; `attachment:<id>/<path>` names an
- * entry inside an uploaded folder. The result may be a file or directory. */
 export function resolveLearnerFile(source: string, lookup?: ResolveAttachment): LearnerFile {
 	if (!isAttachmentSource(source)) {
 		const filename = resolveSourcePath(source);
@@ -57,8 +51,6 @@ export function learnerFileErrorMessage(error: unknown, { source, attachment }: 
 	const message = error instanceof Error ? error.message : String(error);
 	if (!attachment) return message;
 	if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
-		// A missing entry inside a folder that still exists is the agent's
-		// wrong path, not a collected upload.
 		return source !== attachment.ref && attachment.roots.some(root => fs.existsSync(/* turbopackIgnore: true */ root))
 			? `Path not found: ${source}`
 			: ATTACHMENT_UNAVAILABLE;

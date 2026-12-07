@@ -19,7 +19,6 @@ export function chatGPTStreamError(message: string): string {
 	return "ChatGPT request failed. Check your connection and ChatGPT usage, then retry. No API-key fallback was used.";
 }
 
-/** Restrict the body at the final payload seam, even if caller samplingParams add fields. */
 export function chatGPTPayload(raw: unknown, selectedModelId: string): Record<string, unknown> {
 	const payload = raw as Record<string, unknown>;
 	const out: Record<string, unknown> = { model: selectedModelId, store: false, stream: true };
@@ -35,10 +34,7 @@ export function chatGPTPayload(raw: unknown, selectedModelId: string): Record<st
 	return out;
 }
 
-/** Only ChatGPT history is translated. Mixed API-key history keeps its actual identity. */
 export function chatGPTHistory(context: TranscriptContext, logicalModel: Model<Api>): TranscriptContext {
-	// Apply Pi's normal foreign-model signature treatment BEFORE the alias
-	// becomes openai, or real API-key turns could look like subscription turns.
 	const messages = transformMessages(context.messages, logicalModel);
 	return { ...context, messages: messages.map((m) => m.role === "assistant" && m.provider === "chatgpt" ? { ...m, provider: "openai" } : m) };
 }
@@ -66,7 +62,6 @@ export function chatGPTStream(background: () => boolean, lifecycle?: ChatGPTDisp
 				lifecycle?.captured(scope);
 				const credentials = await chatGPTLease(scope, purpose);
 				check();
-				// NEVER dispatch through Models under openai: that would expose ambient API-key fallback.
 				const transport: Model<"openai-responses"> = { ...logicalModel, api: "openai-responses", provider: "openai", baseUrl: "https://api.openai.com/v1", headers: undefined, samplingParams: undefined, compat: { ...logicalModel.compat, supportsDeveloperRole: true } };
 				const delegate = options?.fetch ?? globalThis.fetch;
 				const source = streamSimple(transport, chatGPTHistory(context, logicalModel), {
@@ -103,7 +98,6 @@ export function chatGPTStream(background: () => boolean, lifecycle?: ChatGPTDisp
 				});
 				for await (const event of source) {
 					const message = "partial" in event ? event.partial : event.type === "done" ? event.message : event.error;
-					// Copy the message, not its tool/reasoning blocks: IDs/signatures remain byte-for-byte intact.
 					partial = { ...message, provider: "chatgpt" };
 					if (event.type === "done") {
 						if (!completed || failure) throw new Error(failure || "missing terminal response.completed");

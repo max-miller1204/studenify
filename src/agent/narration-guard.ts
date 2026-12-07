@@ -41,9 +41,6 @@ export function questionLacksDeliveredProse(message: AssistantMessage, toolName:
 
 export function makeNarrationGuard(): ToolCallHooks {
 	let blocked = 0;
-	// The sequential output/question tools run in call order. Credit only a
-	// successful output already executed for THIS response, never a later
-	// call, an older lesson, or a failed/aborted output. State is run-local.
 	const delivered = new WeakSet<AssistantMessage>();
 	return {
 		beforeToolCall: async ({ assistantMessage, toolCall }) => {

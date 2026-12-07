@@ -48,8 +48,6 @@ const grepInput = Type.Object({
 	limit: Type.Optional(Type.Integer({ minimum: 1, description: "Maximum number of matches to return (default: 100)" })),
 });
 
-/** `resolveAttachment` lets `path` name an uploaded folder of the current
- * chat, or a file inside it; results stay relative to it. */
 export function createGrepTool(resolveAttachment?: ResolveAttachment): AgentTool<typeof grepInput> {
 	return {
 		name: "grep",
@@ -69,7 +67,6 @@ export function createGrepTool(resolveAttachment?: ResolveAttachment): AgentTool
 			const contextValue = input.context && input.context > 0 ? input.context : 0;
 			const effectiveLimit = Math.max(1, input.limit ?? DEFAULT_LIMIT);
 
-			// One collection budget for the entire union, not 10s per root.
 			const files: { filePath: string; searchPath: string; isDirectory: boolean }[] = [];
 			const deadline = Date.now() + WALK_TIMEOUT_MS;
 			let timedOut = false;
@@ -96,10 +93,6 @@ export function createGrepTool(resolveAttachment?: ResolveAttachment): AgentTool
 			let matchCount = 0;
 			let limitReached = false;
 			let linesTruncated = false;
-			// The scan phase is bounded too (2026-09-19): the walk's 10s deadline
-			// bounds COLLECTION, but reading every collected file was unbounded —
-			// the grep that outlived its turn by minutes. Same budget, checked per
-			// file; abort lands mid-scan with partial results.
 			const scanDeadline = Date.now() + WALK_TIMEOUT_MS;
 			let scanTimedOut = false;
 
@@ -122,7 +115,7 @@ export function createGrepTool(resolveAttachment?: ResolveAttachment): AgentTool
 				} catch {
 					continue;
 				}
-				if (fileStat.size > MAX_FILE_BYTES) continue; // rg-style silent skip of huge files
+				if (fileStat.size > MAX_FILE_BYTES) continue;
 				if (await isBinaryFile(filePath).catch(() => true)) continue;
 
 				let content: string;
@@ -148,7 +141,6 @@ export function createGrepTool(resolveAttachment?: ResolveAttachment): AgentTool
 						for (let current = start; current <= end; current++) {
 							const { text, wasTruncated } = truncateGrepLine(lines[current - 1] ?? "");
 							if (wasTruncated) linesTruncated = true;
-							// pi's format: ':' for match lines, '-' for context lines.
 							outLines.push(current === i + 1 ? `${rel}:${current}: ${text}` : `${rel}-${current}- ${text}`);
 						}
 					}

@@ -1,18 +1,14 @@
 import type { ChatKind } from "./contracts/chat.ts";
 
-/** Source organization is presentation metadata, never graph/extraction identity.
- * A source has one parent; folders have stable IDs independent of names/paths. */
 export interface SourceFolder {
 	id: string;
 	name: string;
 	parentId: string | null;
 	createdAt: string;
-	/** Original picker-relative directory, retained through renames/moves. */
 	importPath?: string;
 }
 export interface SourcePlacement {
 	folderId: string | null;
-	/** Imported-file display override only; chat titles live in ChatStore. */
 	name?: string;
 }
 export interface SourceOrganization {
@@ -23,7 +19,6 @@ export interface SourceOrganization {
 export interface SourceEntry {
 	id: string;
 	kind: "chat" | "notes" | "missing";
-	/** Read projection only; session records remain the source of truth. */
 	chatKind?: ChatKind;
 	label: string | null;
 	createdAt: string | null;
@@ -33,8 +28,6 @@ export interface SourceDirectory {
 	organization: SourceOrganization;
 	sources: SourceEntry[];
 }
-/** Chains browsing and practice picking share this presentation inventory.
- * Keep the full organization: hidden sessions still own their placements. */
 export function chainSourceDirectory(directory: SourceDirectory): SourceDirectory {
 	return { ...directory, sources: directory.sources.filter((s) => s.chatKind !== "practice") };
 }
@@ -54,7 +47,6 @@ export function folderIsEmpty(state: SourceOrganization, id: string, sourceIds: 
 		&& ![...sourceIds].some((sourceId) => placementOf(state, sourceId)?.folderId === id);
 }
 
-/** Also used to validate drops server-side, including stale/crafted clients. */
 export function canMoveFolder(state: SourceOrganization, id: string, parentId: string | null): boolean {
 	const seen = new Set<string>([id]);
 	for (let next = parentId; next !== null;) {
@@ -67,7 +59,6 @@ export function canMoveFolder(state: SourceOrganization, id: string, parentId: s
 	return true;
 }
 
-/** Reject unsupported/corrupt data rather than overwrite organization on a write. */
 export function parseSourceOrganization(raw: unknown): SourceOrganization {
 	const fail = (): never => { throw new Error("Could not read source organization. Its data is invalid or newer than this app."); };
 	if (!raw || typeof raw !== "object") return fail();
@@ -106,7 +97,6 @@ export function parseOrganizationAction(raw: unknown): OrganizationAction {
 	}
 }
 
-/** Operation-based updates preserve unrelated edits; no whole-state client writes. */
 export function applyOrganizationAction(state: SourceOrganization, action: Exclude<OrganizationAction, { action: "rename-source" }>,
 	sourceIds: ReadonlySet<string>, newFolder: { id: string; createdAt: string }): SourceOrganization {
 	const next = structuredClone(state);
@@ -134,8 +124,6 @@ export function applyOrganizationAction(state: SourceOrganization, action: Exclu
 	return next;
 }
 
-/** Reconstruct only directories needed by eligible files. Associations follow
- * stable folder IDs, not current names/parents; existing placements always win. */
 export function placeImportedSource(state: SourceOrganization, sourceId: string, filePath: string,
 	makeFolder: () => { id: string; createdAt: string }): SourceOrganization {
 	if (placementOf(state, sourceId)) return state;
@@ -143,8 +131,6 @@ export function placeImportedSource(state: SourceOrganization, sourceId: string,
 	const directories = filePath.split("/").slice(0, -1);
 	let parentId: string | null = null;
 	let start = 0;
-	// Reuse the deepest association first. Its original ancestors might have
-	// been moved/deleted; do not recreate now-unused empty ancestors.
 	for (let i = directories.length - 1; i >= 0; i--) {
 		const existing = next.folders.find((f) => f.importPath === directories.slice(0, i + 1).join("/"));
 		if (existing) { parentId = existing.id; start = i + 1; break; }

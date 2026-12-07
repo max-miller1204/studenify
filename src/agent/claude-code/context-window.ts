@@ -2,10 +2,6 @@ import { randomUUID } from "node:crypto";
 
 const INITIALIZE_TIMEOUT_MS = 5_000;
 
-/** A best-effort, local-only CLI control query. Wire contract matches the
- * official SDK0.3.259 source; this does not import or execute the SDK.
- * Summary deliberately avoids the default full mode's token-count requests.
- * CLI maxTokens is an effective/auto-compaction budget, not a nominal model max. */
 export class ContextWindowProbe {
 	private readonly initializeId = randomUUID();
 	private summaryId: string | undefined;
@@ -26,8 +22,6 @@ export class ContextWindowProbe {
 		this.request(this.initializeId, { subtype: "initialize" });
 	}
 
-	/** Consume control replies separately from model/tool output, including
-	 * late/foreign replies while a native question tool is already waiting. */
 	handle(value: unknown): boolean {
 		if (!value || typeof value !== "object" || !("type" in value) || value.type !== "control_response") return false;
 		if (this.closed || !("response" in value) || !value.response || typeof value.response !== "object") return true;
@@ -43,9 +37,6 @@ export class ContextWindowProbe {
 		return true;
 	}
 
-	/** Retry when the CLI has begun a model response: pre-first-turn metadata
-	 * is not guaranteed by the protocol. Refresh also follows later responses
-	 * within the same held process, without opening a second process. */
 	refresh(): void {
 		if (!this.initialized || this.closed) return;
 		this.summaryId = randomUUID();
@@ -60,8 +51,6 @@ export class ContextWindowProbe {
 		clearTimeout(this.timer);
 		this.initialized = query;
 		if (query) this.refresh();
-		// Never wait for metadata to run the actual user request. No support,
-		// no response, or malformed metadata simply leaves the window unknown.
 		this.sendPrompt();
 	}
 
