@@ -48,8 +48,6 @@ async function fixture(strict: boolean, run: (f: {
 	function Boundary() {
 		const state = useChatSession({ chatId: "fixture", initialMessages: record, initiallyInFlight: false });
 		current = state;
-		// The production Chat effect's stable identity: reconnecting effects
-		// must request fresh authority even for the same retained question.
 		const identity = pendingPluginQuestionOf(state.canonicalMessages)?.questionId ?? null;
 		useEffect(() => { if (identity) void state.reconcile(); }, [identity, state.reconcile]);
 		return <output>{state.reconciliation}:{state.pluginQuestionAvailability?.status ?? "unknown"}</output>;

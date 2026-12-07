@@ -21,15 +21,6 @@ afterEach(() => {
 	else Reflect.deleteProperty(globalThis, "sessionStorage");
 });
 
-/**
- * The sessionless draft view (/chat/new, owner 2026-09-13): "+ New session"
- * opens the draft — NOTHING is created until the first message is sent, and
- * that message becomes the session's title. These pins hold the two seams:
- * startDraftSession (the create-on-send contract) and DraftShell (the
- * visible surface: composer blob + stats bar + the fresh-chat empty state).
- */
-
-/** A fetch double: records calls, answers /api/chats with a canned id. */
 function fakeFetch(id: string) {
 	const calls: { url: string; method: string; body: unknown }[] = [];
 	const f = (async (url: string, init?: RequestInit) => {
@@ -111,18 +102,11 @@ describe("DraftShell — the sessionless surface", () => {
 				onSend={() => {}}
 			/>,
 		);
-		// The chat composer, ready for the first message.
 		assert.ok(html.includes('data-testid="composer"'));
-		// The draft's model control binds the strong slot — the
-		// new-session default (per-session models, owner 2026-09-28).
 		assert.ok(html.includes('data-testid="stats-model"'));
-		// No CTA by default: a configured surface stays quiet.
 		assert.ok(!html.includes('data-testid="setup-cta"'));
-		// The same empty state a fresh chat shows.
 		assert.ok(html.includes("The teacher will open by probing what you already know."));
-		// The pointer-events pattern (953b22b): the wrapper stays inert…
 		assert.ok(html.includes("pointer-events-none"));
-		// …and the blob re-enables it.
 		assert.ok(/rounded-2xl[^>]*pointer-events-auto|pointer-events-auto[^>]*rounded-2xl/.test(html));
 	});
 
@@ -140,11 +124,9 @@ describe("DraftShell — the sessionless surface", () => {
 				}
 			/>,
 		);
-		// The same affordance home carries, above the draft shell's blob.
 		assert.ok(html.includes('data-testid="setup-cta"'));
 		assert.match(html, />Set up your models<\/button>/);
 		assert.doesNotMatch(html, /chats start after/);
-		// Above the composer: the CTA's markup precedes the blob's.
 		const cta = html.indexOf('data-testid="setup-cta"');
 		const blob = html.search(/rounded-2xl[^>]*pointer-events-auto|pointer-events-auto[^>]*rounded-2xl/);
 		assert.ok(cta !== -1 && blob !== -1 && cta < blob, "CTA above the blob");
@@ -189,7 +171,6 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 			/>,
 		);
 		assert.match(html, />Pick nodes<\/button>/);
-		// picked: count + Clear, the home register verbatim
 		const picked = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -202,7 +183,6 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 		);
 		assert.match(picked, /1 node selected/);
 		assert.match(picked, /Clear/);
-		// teach mode with nothing picked renders nothing (home's law)
 		const teach = renderToStaticMarkup(
 			<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} mode="teach" />,
 		);

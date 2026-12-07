@@ -1,12 +1,3 @@
-/**
- * #358 round 2: a session deleted from the keyboard through the real Delete
- * dialog hands focus to its neighbour, whatever order the dialog's focus
- * return and the list's re-render run in. The list is wired as sidebar.tsx
- * wires it: the row is focused before the dialog opens (so it is the
- * dialog's opener), the neighbour hand-off is armed then, cancelled when the
- * dialog closes without deleting, and both it and the focus keeper run in
- * the list's layout effect.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -42,7 +33,6 @@ function Sidebarish() {
 	React.useEffect(() => keeper.attach(document), [keeper]);
 	React.useLayoutEffect(() => { handoff.afterRender(); keeper.afterRender(search.current); });
 	const opener = React.useRef<HTMLElement | null>(null);
-	// The session menu's Delete… (sidebar.tsx): the row is the dialog's opener.
 	startDelete = (id) => {
 		const row = document.querySelector<HTMLElement>(`[data-session-id="${id}"]`)!;
 		row.focus({ preventScroll: true });
@@ -71,7 +61,6 @@ async function mount() {
 	const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 	Object.assign(globalThis, globals);
 	const restoreModalDom = installModalDom(dom);
-	// A browser's blur(): focus leaves for the page (the modal fixture has focus() only).
 	const prototype = dom.window.HTMLElement.prototype;
 	const originalBlur = prototype.blur;
 	prototype.blur = function () { if (dom.document.activeElement === this) (dom.document.body as unknown as HTMLElement).focus(); };
@@ -82,7 +71,6 @@ async function mount() {
 	};
 	root = createRoot(document.querySelector("#root")!);
 	await act(async () => root!.render(<InteractionLayersProvider><Sidebarish /></InteractionLayersProvider>));
-	// The keyboard is in use (the Menu key, then Enter on Delete…).
 	document.body.dispatchEvent(Object.assign(new dom.window.Event("keydown", { bubbles: true }), { key: "Enter" }));
 }
 const byTest = (id: string) => { const node = document.querySelector<HTMLElement>(`[data-testid='${id}']`); assert(node, `missing ${id}`); return node; };
@@ -90,7 +78,6 @@ const focusedName = () => {
 	const el = document.activeElement as HTMLElement | null;
 	return el && el !== document.body && el.isConnected ? el.getAttribute("data-session-id") ?? el.getAttribute("data-testid") : null;
 };
-/** A pointer press on `node`, then its click. */
 const pointerClick = (node: HTMLElement) => act(async () => {
 	node.dispatchEvent(Object.assign(new window.Event("pointerdown", { bubbles: true }), { button: 0 }));
 	node.click();
@@ -109,7 +96,6 @@ it("a confirmed Delete from the keyboard gives focus to the next row", async () 
 	assert.equal(document.querySelector('[data-testid="delete-session-dialog"]'), null, "the dialog closed");
 	assert.equal(document.querySelector('[data-session-id="b"]'), null, "the row went");
 	assert.equal(focusedName(), "c");
-	// The last row: the previous one.
 	await act(async () => startDelete("c"));
 	await settle();
 	await act(async () => byTest("delete-confirm").click());

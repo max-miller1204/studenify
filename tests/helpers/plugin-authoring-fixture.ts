@@ -1,8 +1,6 @@
-/** Seed canonical reference material, without dependencies/builds/data, in isolated curator fixtures. */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/** Code examples can contain [index](argument) syntax that is not a Markdown link. */
 export function markdownProse(text: string): string {
 	let fence: { marker: string; length: number } | undefined;
 	return text.split("\n").map(line => {
@@ -38,7 +36,5 @@ export function seedAuthoringReferenceFixture(root: string) {
 	for (const id of ["hello-plugin", "managed-agent", "teaching-extension"]) fs.cpSync(path.join(source, "examples/plugins", id, "dist"), path.join(root, "examples/plugins", id, "dist"), { recursive: true });
 	fs.cpSync(path.join(source, "docs/plugin-api"), path.join(root, "docs/plugin-api"), { recursive: true });
 	fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
-	// The real generator and compiler have independent coverage tests. Curator fixtures
-	// exercise archive/source admission and link integrity, not repeated compiler builds.
 	fs.writeFileSync(path.join(root, "scripts/build-plugin-api-reference.mjs"), `import fs from 'node:fs';import path from 'node:path';fs.cpSync(path.resolve('docs/plugin-api'),process.argv[3],{recursive:true});`);
 }

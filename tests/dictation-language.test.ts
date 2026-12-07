@@ -15,7 +15,6 @@ describe("Nova-3 dictation language contract", () => {
 		for (const code of ["en", "fr", "ru", "sv", "pl", "en-GB", "pt-BR", "zh-Hant", "ar-EG", "multi"]) {
 			assert.ok(isDictationLanguage(code), code);
 		}
-		// Xhosa and Zulu are documented for multi, not monolingual Nova-3.
 		for (const code of ["xh", "zu", "en-CA", "auto", "xx", "pl&model=other", null, 3]) {
 			assert.equal(isDictationLanguage(code), false, String(code));
 		}

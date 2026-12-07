@@ -1,7 +1,5 @@
 import type { parseHTML } from "linkedom";
 
-/** Browser APIs used by the low-level modal primitives, absent in linkedom.
- * Focus is observable without introducing browser Tab navigation. */
 export function installModalDom(dom: ReturnType<typeof parseHTML>) {
 	let active: Element | null = dom.document.body;
 	const activeDescriptor = Object.getOwnPropertyDescriptor(dom.document, "activeElement");
@@ -9,19 +7,12 @@ export function installModalDom(dom: ReturnType<typeof parseHTML>) {
 	const prototype = dom.window.HTMLElement.prototype;
 	const originalFocus = prototype.focus, originalSetAttribute = prototype.setAttribute;
 	const legacyEvents = ["attachEvent", "detachEvent"].map(key => [key, Object.getOwnPropertyDescriptor(prototype, key)] as const);
-	// React is imported before this synthetic DOM exists, so its legacy
-	// input-event fallback is active in these Node tests only.
 	Object.assign(prototype, { attachEvent() {}, detachEvent() {} });
 	prototype.focus = function () {
-		// Native focus refuses inert/hidden/disabled targets. In particular,
-		// a covered parent's still-cleaning-up focus listener cannot steal
-		// focus back from its newly mounted child in the same commit.
 		if (this.closest("[inert], [hidden]") || this.matches(":disabled")) return;
 		active = this;
 		this.dispatchEvent(new dom.window.Event("focusin", { bubbles: true }));
 	};
-	// Chromium normalizes HTML attribute names; linkedom otherwise retains
-	// React's ariaHidden casing and makes visibility checks inaccurate.
 	prototype.setAttribute = function (name: string, value: string) { originalSetAttribute.call(this, name.toLowerCase(), value); };
 	const style = (element: HTMLElement) => ({
 		display: element.style.display || "block", visibility: element.style.visibility || "visible",

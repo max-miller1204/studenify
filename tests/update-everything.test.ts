@@ -1,9 +1,3 @@
-/**
- * Update everything (roadmap item 23 PR 2, docs/specs/desktop-server-list.md):
- * electron/update-everything.cjs with a fake updater, server and dialogs, plus
- * the remote bridge's sender check (electron/update-everything-ipc.cjs) and
- * the remote preload's surface. No Electron, network or real updates.
- */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -24,13 +18,9 @@ type Prompt = { message: string; detail: string; buttons: string[]; signal?: Abo
 
 function fixture({ server = V71, offered = V72 as string | null, answers = [0, 0] as Array<number | "wait">, saved = null as unknown, downloadFails = false, appNotes = [] as unknown[], duringDownload = () => {},
 	countdown = null as AbortController | null, expectReconnect = V72 as string | null, appVersion = V71,
-	// Main's own dialog (askInApp): each answer in turn, true for Update; "wait" leaves it open until answer().
 	inApp = [true] as Array<boolean | "wait" | { update: boolean; keyboard: boolean }>,
-	// The page: "ready" says it shows the capsule at once, "manual" waits for the test, "none" never does (a page from before PR 7).
 	page: pageMode = "ready" as "ready" | "manual" | "none",
-	// The app's feed can't be read (pin() throws), and its updater is off (a dev or unpackaged build).
 	feedDown = false, updaterDisabled = false,
-	// Runs while main's dialog is open.
 	duringAsk = () => {} } = {}) {
 	const reconnects: string[] = [];
 	const asked: Array<{ plan: unknown; win: unknown }> = [];
@@ -45,17 +35,12 @@ function fixture({ server = V71, offered = V72 as string | null, answers = [0, 0
 	const results: unknown[] = [];
 	let clock = 1_000_000;
 	let stored = saved;
-	// The server's answers, step by step: /api/updates, then the restart.
 	const remote = {
 		running: server, committed: true, instance: "old", status: "up-to-date", notice: null as unknown, message: null as string | null,
 		health: server as string | null, installReply: null as Reply | null, onInstall: () => {}, items: [{ kind: "turn" }, { kind: "job" }],
 		down: false, proxy502: false, installFails: 0, attempts: 0, tick: undefined as (() => void) | undefined,
 		pinned: null as unknown, selected: ORIGIN, win: { id: 1 } as object, unpaired: false,
-		// The server's page in that window: its loads (deps.page). A reconnect reloads it by
-		// default, and `holdLoad` keeps the new page from committing until loadPage().
 		reloads: true, holdLoad: false,
-		// POSTs that get no answer: the transport gives up after its 15 s timeout (requestServer's),
-		// and `startsAnyway` says whether the server got it before the answer was lost.
 		postTimeouts: 0, startsAnyway: true,
 	};
 	const page = { generation: 0, settled: 0, closed: false, watchers: new Set<() => void>(), clocks: 0 };
@@ -75,7 +60,6 @@ function fixture({ server = V71, offered = V72 as string | null, answers = [0, 0
 			download: () => log.push("download"),
 			pin: async () => { log.push("pin"); if (feedDown) throw new Error("ENOTFOUND"); return offered; },
 			downloadPinned: async (v: string) => { duringDownload(); if (downloadFails) throw new Error("sha512 checksum mismatch"); log.push(`download ${v}`); },
-			// The app-only retry: exactly v, whatever the feed's newest is.
 			downloadExact: async (v: string) => { duringDownload(); log.push(`exact ${v}`); },
 			installPinned: (v: string) => {
 				if (remote.installFails > 0) { remote.installFails--; log.push(`install ${v} failed`); throw new Error("Could not locate update bundle"); }
@@ -105,19 +89,17 @@ function fixture({ server = V71, offered = V72 as string | null, answers = [0, 0
 					throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
 				}
 				if (!remote.installReply) {
-					// As the server does: a fresh attempt id unless one for this version is going on.
 					const pinned = remote.pinned as { version: string; error: string | null } | null;
 					if (!pinned || pinned.error || pinned.version !== V72) remote.pinned = { version: V72, error: null, id: `attempt-${++remote.attempts}` };
 				}
 				const reply = remote.installReply ?? { status: 202, body: { instance: remote.instance, runningVersion: remote.running, pinned: remote.pinned } };
 				if (reply instanceof Error) throw reply;
 				remote.onInstall();
-				remote.onInstall = () => {}; // asking again is harmless, as on the server
+				remote.onInstall = () => {};
 				return Response.json(reply.body, { status: reply.status ?? 202 });
 			}
 			if (remote.down) throw new Error("ECONNREFUSED");
 			if (remote.unpaired && pathname === "/api/updates") return Response.json({ error: "unpaired" }, { status: 401 });
-			// Tailscale Serve (or any HTTPS proxy) answers 502 while the server is down.
 			if (remote.proxy502) return new Response("Bad Gateway", { status: 502 });
 			if (pathname === "/api/health") return Response.json({ ok: true, version: remote.health });
 			if (pathname === "/api/updates/running") return Response.json({ items: remote.items });
@@ -132,8 +114,6 @@ function fixture({ server = V71, offered = V72 as string | null, answers = [0, 0
 		tell: async (notice: { message: string; detail: string }) => { notices.push(notice); finished(); },
 		progress: (origin: string, text: string) => { assert.equal(origin, ORIGIN, "the run covers only its own server"); progress.push(text); },
 		fail: (origin: string, problem: { kind: string; message: string }) => { failures.push(problem.message); kinds.push(problem.kind); finished(); },
-		// As main's endUpdate: async (it claims the version in the page first), then the reload
-		// commits and loads a moment after it resolves.
 		reconnect: async (origin: string, version: string) => {
 			if (expectReconnect !== null) assert.equal(version, expectReconnect, "Later shows the version the server is now on");
 			reconnects.push(version);
@@ -160,12 +140,10 @@ function fixture({ server = V71, offered = V72 as string | null, answers = [0, 0
 		},
 		sleep: async (ms: number) => { clock += ms; remote.tick?.(); await new Promise((resolve) => setImmediate(resolve)); },
 	});
-	/** The page in the window says it shows the capsule (window.lh.desktopUpdate.ready()). */
 	function ready() { ue.ready({ win: remote.win, generation: page.generation }); }
 	return {
 		ue, log, prompts, notices, failures, kinds, progress, requests, results, remote, done, reconnects, asked, page, ready,
 		answer: (update: boolean) => answerDialog(update), advance: (ms: number) => { clock += ms; }, now: () => clock,
-		/** The held reload commits and loads. */
 		loadPage: () => { if (pendingLoad) { pendingLoad = false; loadPage(); } },
 		closeWindow: () => { page.closed = true; notify(); },
 	};
@@ -335,7 +313,6 @@ test("after a switch to another server the relaunch reopens the open one, and th
 test("a launcher rejection, a rollback and the 32-minute limit fail the server step", async () => {
 	const rejected = fixture();
 	rejected.remote.onInstall = () => {
-		// An older error state alone is not this run's failure; `pinned` is.
 		rejected.remote.status = "error";
 		rejected.remote.message = "Couldn’t check for updates.";
 		rejected.remote.tick = () => { rejected.remote.pinned = { ...(rejected.remote.pinned as object), error: "Not enough disk space to back up your data." }; };
@@ -370,7 +347,6 @@ test("status passes the offered version's release notes through to the remote pa
 	appState = { status: "downloading", version: V72, downloadPercent: 40, releaseNotes: notes, omittedReleaseCount: 0 };
 	assert.deepEqual(ue.status().releaseNotes, notes);
 	assert.equal(ue.status().downloadPercent, 40);
-	// A state without notes (an updater snapshot before any offer, or a malformed count) reads as none.
 	appState = { status: "up-to-date", version: null, omittedReleaseCount: -2 };
 	assert.deepEqual(ue.status(), { version: V71, target: null, phase: "up-to-date", error: null, downloadPercent: null, releaseNotes: [], omittedReleaseCount: 0, run: null, result: null, serverOnly: true });
 	appState = { status: "available", version: V72, releaseNotes: "not a list", omittedReleaseCount: 1.5 };
@@ -448,7 +424,6 @@ test("status reports the run, and a second click while the dialog is open is ign
 });
 
 const until = async (condition: () => boolean) => {
-	// The countdown's own (shortened) timer is real, so wait in short real steps.
 	for (let i = 0; i < 500 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 1));
 	assert.ok(condition(), "timed out waiting");
 };
@@ -500,8 +475,6 @@ test("after a relaunch the retry installs the pinned version, even once the feed
 	assert.equal(f.requests.length, 0, "no server request at all");
 	assert.deepEqual(f.results[0], { savedAt: 1_000_000, server: ORIGIN, updated: ORIGIN, from: V71, target: V72, retried: true }, "marked as a Try Again");
 
-	// That install fails too (Squirrel.Mac, NSIS or the AppImage reopening the old app):
-	// the next launch reports it instead of offering Try Again again.
 	const relaunched = fixture({ saved: f.results[0], answers: [0] });
 	const next = relaunched.ue.takeLaunch()!;
 	assert.deepEqual(next, { server: ORIGIN, retry: null, retryFailed: { target: V72, server: ORIGIN, updated: ORIGIN } });
@@ -511,7 +484,6 @@ test("after a relaunch the retry installs the pinned version, even once the feed
 	assert.deepEqual(relaunched.log, []);
 	assert.equal(relaunched.ue.takeLaunch(), null, "and the offer is gone");
 
-	// A first-time miss still offers it, through the same launch hook.
 	const first = fixture({ saved, answers: [1] });
 	await first.ue.afterLaunch(first.ue.takeLaunch());
 	assert.equal(first.prompts[0]!.message, "The app update didn’t finish.");
@@ -656,7 +628,6 @@ test("the bridge answers only the remote window's main frame at its origin, and 
 	assert.equal(await handle(own, "take-result"), null);
 	assert.deepEqual(calls, ["status", "install", "installApp", "everything", "retry", "ready true 3", "later", "dismiss", "takeResult"], "ready() says which window and page load it came from");
 	calls.length = 0;
-	// Hostile arguments from the page, including the dialog choice an earlier draft took: all refused.
 	const PLAN_ID = "123e4567-e89b-42d3-a456-426614174000";
 	const hostile: unknown[][] = [
 		["install", { planId: PLAN_ID }],
@@ -702,8 +673,6 @@ test("the remote preload exposes only window.lh.desktopUpdate and window.lh.chat
 	assert.deepEqual(Object.keys(lh), ["desktopUpdate", "chatgptSignIn"]);
 	const methods = ["getStatus", "check", "download", "install", "installApp", "everything", "ready", "later", "retry", "dismiss", "takeResult"];
 	assert.deepEqual(Object.keys(lh.desktopUpdate), ["getStatus", "onStatus", ...methods.slice(1)]);
-	// Main's pushes reach the page's callback as the status object alone, never the IPC event, and
-	// stop at the unsubscribe; a callback that isn't a function subscribes nothing.
 	const onStatus = lh.desktopUpdate.onStatus as (callback: unknown) => () => void;
 	const seen: unknown[] = [];
 	const unsubscribe = onStatus((status: unknown) => seen.push(status));
@@ -716,7 +685,6 @@ test("the remote preload exposes only window.lh.desktopUpdate and window.lh.chat
 	onStatus("not a function")();
 	onStatus({ planId: "x" })();
 	assert.equal(channel.size, 0);
-	// Asking for a dialog needs the user's own click or key press in the page.
 	const activation = { isActive: false };
 	const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 	Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userActivation: activation } });
@@ -763,14 +731,11 @@ test("a run names the server it updates from its confirmation to its end, so the
 });
 
 
-// ─── Revision PR 7: main's own dialog, the page's capsule ─────────────────────
-
 type View = { version: string; rows: unknown[]; skipped: unknown[]; running: number; disabledReason: string | null };
 type RunView = { phase: string; localVersion: string | null; restartAt: number | null; awaitingPage: boolean; keyboard: boolean; machines: Array<{ label: string; status: string; startedAt: number; failure: string | null }> };
 const runOf = (f: ReturnType<typeof fixture>) => (f.ue.status() as { run: RunView | null }).run;
 const resultOf = (f: ReturnType<typeof fixture>) => (f.ue.status() as { result: number | null }).result;
 const viewOf = (f: ReturnType<typeof fixture>, at = 0) => f.asked[at]!.plan as View;
-/** A failed run kept for the capsule: the server rolled back. */
 async function failedRun(options: Parameters<typeof fixture>[0] = {}) {
 	const f = fixture({ expectReconnect: null, ...options });
 	f.remote.onInstall = () => {
@@ -787,7 +752,6 @@ test("only main's own dialog starts a run: the page's calls alone never do, a re
 	const f = fixture({ inApp: ["wait"] });
 	const opening = f.ue.everything();
 	await until(() => f.asked.length === 1);
-	// The page keeps calling while the dialog is open (a compromised page, a user typing).
 	assert.deepEqual(await f.ue.everything(), { error: { title: "Update everything", detail: "Update everything is already running." } });
 	assert.deepEqual(await f.ue.retry(), { error: { title: "Update everything", detail: "Update everything is already running." } }, "busy, said in the page's toast");
 	f.ready();
@@ -813,7 +777,6 @@ test("after a Cancel the page can't ask again at once: a script can't keep putti
 	f.advance(ASK_COOLDOWN_MS);
 	assert.deepEqual(await f.ue.everything(), { started: false, keyboard: false, dialog: true });
 	assert.equal(f.asked.length, 2, "it asks again later");
-	// The native confirmation's Cancel counts too.
 	const native = fixture({ answers: [1] });
 	await native.ue.install();
 	await native.ue.install();
@@ -844,7 +807,6 @@ test("main's dialog shows the plan: the server first, This app last, its running
 	assert.equal(viewOf(appOnly).running, 0, "an app restart stops no server work: no running list (owner, PR 3)");
 	assert.match((await fixture({ server: V73 }).ue.everything() as { error: { detail: string } }).error.detail, /runs 0\.6\.1-nightly\.20261118\.73, newer than this app’s update/);
 	assert.equal((await fixture({ offered: null }).ue.everything() as { error: { title: string } }).error.title, "LearnHarness is up to date.");
-	// A server that can't update itself is skipped; Update can't start anything even if pressed.
 	const manual = fixture({ inApp: [true] });
 	manual.remote.status = "disabled";
 	manual.remote.message = "Installed with Docker: update the image.";
@@ -858,7 +820,7 @@ test("a dialog belongs to its window: one closed and opened again on the same se
 	const f = fixture({ inApp: ["wait"] });
 	const opening = f.ue.everything();
 	await until(() => f.asked.length === 1);
-	f.remote.win = { id: 2 }; // the same server, a new window
+	f.remote.win = { id: 2 };
 	f.answer(true);
 	assert.deepEqual(await opening, { started: false, keyboard: false, dialog: true });
 	assert.equal(runOf(f), null);
@@ -879,7 +841,6 @@ test("one dialog at a time, the run reserved before any wait, and a hold release
 	f.ue.later();
 	await until(() => f.ue.server() === null);
 
-	// Retry reserves too: a second Retry, or the everything control, waits for its dialog.
 	const kept = await failedRun({ inApp: [true, "wait"] });
 	const retrying = kept.ue.retry();
 	assert.deepEqual(await kept.ue.retry(), { error: { title: "Update everything", detail: "Update everything is already running." } });
@@ -918,7 +879,6 @@ test("Retry updates only the failed server, as T3 does: this app stays as it is"
 	assert.equal(f.log.some((entry) => entry.startsWith("install")), false, "no app restart");
 	assert.deepEqual(f.ue.takeResult(), { localVersion: null, updatedServers: 1, failures: [] });
 
-	// Back on the target by the time of Retry: done, no dialog.
 	const back = await failedRun();
 	back.remote.running = V72;
 	back.remote.notice = null;
@@ -1025,7 +985,6 @@ test("a failure stays in the capsule on its own server; a second failure is a ne
 	assert.equal(runOf(f), null);
 	assert.notEqual(first, null);
 
-	// A quick Retry that fails again gets its own result number, so its toast isn't lost.
 	const again = await failedRun({ inApp: [true, true] });
 	const before = resultOf(again);
 	again.remote.installReply = { status: 409, body: { error: "Another update is running." } };
@@ -1058,7 +1017,6 @@ test("an in-page run whose server never comes back shows the problem in the serv
 	assert.equal(runOf(f), null);
 });
 
-/** An in-page run whose server is covered while it restarts, then shown again (reconnect). */
 function coveredRun(options: Parameters<typeof fixture>[0] = {}) {
 	const f = fixture(options);
 	f.remote.onInstall = () => {
@@ -1075,7 +1033,6 @@ test("after the cover, only the reloaded page can say it shows the countdown, an
 	await until(() => runOf(f)?.phase === "countdown");
 	assert.deepEqual(f.reconnects, [V72]);
 	assert.equal(f.page.clocks, 0, "the wait's clock waits for the new page to load");
-	// The page from before the reload still polls and answers: not the page that will show it.
 	f.ready();
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(runOf(f)!.restartAt, null, "the old page's answer doesn't count");
@@ -1151,7 +1108,6 @@ test("a run started from a key says so, also once it failed, so the page main re
 });
 
 test("the result toast waits for the page main reloads: the page it replaces can't take it", async () => {
-	// Retry: the server back on the target, the page reloaded under the cover's end.
 	const f = await failedRun({ inApp: [true, true] });
 	f.remote.notice = null;
 	f.remote.status = "idle";
@@ -1175,7 +1131,6 @@ test("the result toast waits for the page main reloads: the page it replaces can
 	assert.deepEqual(f.ue.takeResult(now), { localVersion: null, updatedServers: 1, failures: [] }, "the page that stays shows it");
 	assert.equal(f.ue.takeResult(now), null, "once");
 
-	// A rollback: its failure toast also waits for the reloaded page.
 	const rolled = fixture({ expectReconnect: null, page: "manual" });
 	rolled.remote.holdLoad = true;
 	rolled.remote.onInstall = () => {
@@ -1190,15 +1145,11 @@ test("the result toast waits for the page main reloads: the page it replaces can
 	rolled.loadPage();
 	await until(() => rolled.page.generation > gone.generation);
 	assert.deepEqual(rolled.ue.takeResult({ win: rolled.remote.win, generation: rolled.page.generation })!.failures, [`max-desktop: max-desktop couldn’t start ${V72} and went back to ${V71}. Your app wasn’t changed.`]);
-	// Another window (a switch, a reopen) is a page that stays.
 	assert.equal(f.ue.takeResult({ win: { id: 9 }, generation: 0 }), null, "nothing left there");
 });
 
 
-// ─── Only the server is behind ───────────────────────────────────────────────
-
 test("with no newer app version, the dialog plans the server alone, at this app's own version", async () => {
-	// The app is on V72 with nothing newer to install; its server is still on V71.
 	const f = fixture({ appVersion: V72, offered: null, server: V71, inApp: [false] });
 	assert.deepEqual(await f.ue.everything(), { started: false, keyboard: false, dialog: true });
 	assert.deepEqual(viewOf(f), { version: V72, rows: [{ label: "max-desktop", app: "server", running: 2 }], running: 2, skipped: [], disabledReason: null }, "no This app row: it restarts nothing");
@@ -1213,7 +1164,6 @@ test("with no newer app version, the dialog plans the server alone, at this app'
 	assert.deepEqual(viewOf(offline).rows, [{ label: "max-desktop", app: "server", running: 2 }]);
 	assert.equal(viewOf(offline).version, V72);
 
-	// An offered app version that is not newer than this app is no update either.
 	const stale = fixture({ appVersion: V72, offered: V71, inApp: [false] });
 	await stale.ue.everything();
 	assert.equal(viewOf(stale).version, V72);
@@ -1235,7 +1185,6 @@ test("with nothing to move there is no dialog: a server on this app's version or
 		assert.equal(f.asked.length, 0);
 		assert.equal(f.ue.running(), false, "nothing is reserved");
 	}
-	// A development build has no exact version to ask the server for.
 	const dev = fixture({ appVersion: "0.0.0-dev", offered: null, server: V71, inApp: [true] });
 	assert.equal((await dev.ue.everything() as { error: { title: string } }).error.title, "LearnHarness is up to date.");
 	assert.equal(dev.asked.length, 0);
@@ -1290,7 +1239,6 @@ test("a server newer than this app says so in terms of the app, not an update, o
 });
 
 test("an app whose updater is off, or on another release track than its server, plans nothing", async () => {
-	// A dev build or an unpackaged app: no release of its own to move a server to.
 	const dev = fixture({ appVersion: V72, offered: null, server: V71, updaterDisabled: true, inApp: [true] });
 	assert.equal((await dev.ue.everything() as { error: { title: string } }).error.title, "LearnHarness is up to date.");
 	assert.equal(dev.asked.length, 0);
@@ -1314,7 +1262,6 @@ test("the run says whether it restarts this app, also while its dialog is open: 
 	const seen: Array<[string, boolean]> = [];
 	const only: ReturnType<typeof fixture> = fixture({ appVersion: V72, offered: null, server: V71, inApp: [true], duringAsk: () => seen.push(["dialog", only.ue.restartsApp()]) });
 	assert.equal(only.ue.restartsApp(), true, "nothing going: nothing to say");
-	// The server is asked while the run is going; asserting there would be swallowed by the run's own catch.
 	only.remote.onInstall = () => { seen.push(["run", only.ue.restartsApp()]); only.remote.running = V72; only.remote.health = V72; only.remote.instance = "new"; };
 	await only.ue.everything();
 	await until(() => runOf(only) === null && resultOf(only) !== null);
@@ -1339,18 +1286,15 @@ test("the status says this app plans a server-only run only with its updater on 
 test("preview and nightly are separate tracks: neither is moved to the other's version, in both directions", async () => {
 	const PREVIEW = "0.7.0-preview.20261119.5";
 	const NIGHTLY = "0.7.0-nightly.20261118.71";
-	// A nightly app, nothing newer, against an older-looking preview server, and the reverse.
 	for (const [app, server] of [[NIGHTLY, "0.6.9-preview.20261001.1"], [PREVIEW, "0.6.9-nightly.20261001.1"], [PREVIEW, NIGHTLY], [NIGHTLY, "0.7.0-preview.20261101.2"]]) {
 		const f = fixture({ appVersion: app, offered: null, server, inApp: [true] });
 		assert.equal((await f.ue.everything() as { error: { title: string } }).error.title, "LearnHarness is up to date.", `${app} against ${server}`);
 		assert.equal(f.asked.length, 0);
 		assert.equal(f.requests.some((request) => request.path === "/api/updates/install-version"), false);
 	}
-	// Within a track it still moves.
 	const same = fixture({ appVersion: PREVIEW, offered: null, server: "0.7.0-preview.20261101.2", inApp: [false] });
 	await same.ue.everything();
 	assert.deepEqual(viewOf(same).rows, [{ label: "max-desktop", app: "server", running: 2 }]);
-	// With an app update of its own, a server on another track is left out: this app alone.
 	const updated = fixture({ appVersion: NIGHTLY, offered: "0.7.0-nightly.20261120.80", server: "0.7.0-preview.20261101.2", inApp: [false] });
 	await updated.ue.everything();
 	assert.deepEqual(viewOf(updated).rows, [{ label: "This app", app: "this-app", running: 0 }]);
@@ -1366,12 +1310,10 @@ test("Retry never says updated for a server on no exact version or another track
 		assert.match(answer.error!.detail, new RegExp(`runs ${running.replace(/\./g, "\\.")}, which this app can’t update to`));
 		assert.equal(f.ue.takeResult()?.updatedServers ?? 0, 0, `${running}: never reported as updated`);
 	}
-	// On the target, it is done.
 	const back = await failedRun({ appVersion: V72, offered: null, server: V71, inApp: [true] });
 	back.remote.running = V72;
 	back.remote.notice = null;
 	assert.deepEqual(await back.ue.retry(), { started: false });
-	// The older page's install(): "dev" is not behind, so the confirmation names this app alone.
 	const old = fixture({ appVersion: V71, offered: V72, server: "dev", answers: [1] });
 	await old.ue.install();
 	assert.equal(old.prompts[0]!.message, `Restart LearnHarness to update to ${V72}?`, "no server update is promised");

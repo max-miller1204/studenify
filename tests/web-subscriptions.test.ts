@@ -84,7 +84,6 @@ test("HTTP controls reject cross-origin, simple-form and private credential oper
 	assert.equal((await subscriptionControlsResponse(huge)).status, 413);
 	const origin = "http://192.168.1.10:3000";
 	const postHeaders = { host: new URL(origin).host, origin, "sec-fetch-site": "same-origin", "x-learnharness-subscriptions": "1", "content-type": "application/json" };
-	// Advertised oversized bodies return 413 immediately without cancelling or reading the stream.
 	for (const makeCancel of [
 		() => () => new Promise<void>(() => {}),
 		() => () => Promise.reject(new Error("cancel failed")),
@@ -106,7 +105,6 @@ test("HTTP controls reject cross-origin, simple-form and private credential oper
 		assert.equal(cancelCalled, false, "oversized content-length does not cancel the body");
 		assert.equal(headerOversized.bodyUsed, false);
 	}
-	// Streamed overflow awaits reader.cancel() before returning 413.
 	{
 		let streamed = false;
 		let cancelCalled = false;
@@ -131,7 +129,6 @@ test("HTTP controls reject cross-origin, simple-form and private credential oper
 		resolveCancel();
 		assert.equal((await pendingResponse).status, 413);
 	}
-	// Streamed overflow whose reader.cancel() rejects falls into the route's outer 400 catch.
 	{
 		let streamed = false;
 		let cancelCalled = false;
@@ -149,7 +146,6 @@ test("HTTP controls reject cross-origin, simple-form and private credential oper
 		assert.equal((await subscriptionControlsResponse(streamRejectCancel)).status, 400);
 		assert.equal(cancelCalled, true);
 	}
-	// UTF-8 BOM-prefixed JSON bodies are rejected as malformed JSON rather than reaching dispatch.
 	const bomPayload = new Uint8Array([0xef, 0xbb, 0xbf, ...Buffer.from(JSON.stringify({ providerId: "chatgpt", op: "login" }))]);
 	const bomRequest = new Request(`${origin}/api/subscriptions`, { method: "POST", headers: postHeaders, body: bomPayload });
 	assert.equal((await subscriptionControlsResponse(bomRequest)).status, 400);
@@ -177,7 +173,6 @@ test("sign-in tab navigation: a missing Sec-Fetch-Site is accepted only on plain
 		assert.equal(sameOriginNavigation(tab(origin), origin), false, `${origin} must send Fetch Metadata`);
 		assert.equal(sameOriginNavigation(tab(origin, "same-origin"), origin), true);
 	}
-	// End to end over the real route: a LAN tab without Fetch Metadata reaches OpenAI once; a cross-site one is refused.
 	const lan = "http://192.168.1.10:3000";
 	const started = await subscriptionControlsResponse(request({ providerId: "chatgpt", op: "login" }, lan));
 	const { browserAction } = await started.json() as { browserAction: string };
@@ -294,7 +289,6 @@ test("the desktop's login gets its attempt id, and a cancel naming an old attemp
 	assert.equal(await pending(), true, "a cancel for another attempt leaves this one");
 	await control({ op: "cancel", attemptId: first.attemptId });
 	assert.equal(await pending(), false, "its own cancel ends it");
-	// A web sign-in (a phone's paste-back) started since then is not the desktop's.
 	const web = await control({ op: "login" }, false);
 	assert.equal(web.attemptId, undefined, "only the desktop relay's login reply carries one");
 	assert.equal(await pending(), true);

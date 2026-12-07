@@ -41,7 +41,6 @@ async function fixture(t: TestContext, pdfConverter = convertPdf) {
 		fetch: async (url, init) => {
 			const match = /^\/api\/plugins\/([^/]+)\/documents\/markdown$/.exec(String(url));
 			assert.ok(match, "only the document endpoint is called, never graph/import or generation");
-			// A signed-in page: the document route checks the login itself.
 			const headers = new Headers(init?.headers); headers.set("authorization", `Bearer ${mintToken()}`);
 			const response = await route.POST(new Request(`http://localhost${url}`, { ...init, headers }), { params: Promise.resolve({ id: decodeURIComponent(match[1]!) }) });
 			statuses.push(response.status); return response;

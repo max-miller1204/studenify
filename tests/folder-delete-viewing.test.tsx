@@ -1,10 +1,3 @@
-/**
- * The folder Delete keeps the session Delete's "delete while viewing" rules
- * (docs/specs/polish-first-load.md, item 4): every session in the folder
- * holds its view's reads while the request is in flight, and an open session
- * that went is dropped at once and left with a replace, so Back never reopens
- * a session that no longer exists.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,7 +24,6 @@ afterEach(async () => {
 });
 
 const tick = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-/** What a held read of `id` does within a moment: "now" (no hold), "ran" (released) or "held". */
 async function readOf(id: string): Promise<"now" | "ran" | "held"> {
 	const hold = sessionReadHold(id);
 	if (!hold) return "now";

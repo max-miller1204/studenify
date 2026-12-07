@@ -18,7 +18,6 @@ Object.assign(globalThis, { window: dom.window, document: dom.document, Element:
 const restoreModalDom = installModalDom(dom);
 after(restoreModalDom);
 
-// linkedom has no capture phase: keydown capture listeners on the window run first here, as in a browser.
 const windowKeyCapture = new Set<EventListenerOrEventListenerObject>();
 const isCapture = (options?: boolean | AddEventListenerOptions | EventListenerOptions) => options === true || (typeof options === "object" && !!options.capture);
 const addWindowListener = dom.window.addEventListener.bind(dom.window);
@@ -60,7 +59,6 @@ async function mount(element: React.ReactElement) {
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid='${id}']`);
 const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid='${id}']`)];
 const titles = () => all("toast-title").map((node) => node.textContent);
-/** Focus is in a toast on the page (a dismissed one's detached button doesn't count). */
 const focusInToast = () => { const active = document.activeElement as HTMLElement | null; return !!active?.isConnected && !!active.closest("[data-toast-item]"); };
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 
@@ -95,7 +93,6 @@ describe("the toast primitive (T3's ui/toast.tsx)", () => {
 		await mount(<Toaster />);
 		await act(async () => { toastManager.add({ title: "Stays a moment", timeout: 40 }); toastManager.add({ title: "Clicked away" }); });
 		const close = all("toast-close")[1]!;
-		// A click focuses the button, then removes it (removal fires no blur).
 		await act(async () => { close.focus(); close.click(); });
 		assert.deepEqual(titles(), ["Stays a moment"]);
 		assert.ok(!focusInToast(), "focus didn't move into the other toast");
@@ -109,7 +106,6 @@ describe("the toast primitive (T3's ui/toast.tsx)", () => {
 		await act(async () => { pill.focus(); });
 		await act(async () => { toastManager.add({ title: "Clicked away" }); });
 		const close = q("toast-close")!;
-		// Chromium: mousedown focuses the pressed button unless its default is prevented, then click.
 		await act(async () => {
 			const down = new dom.window.Event("mousedown", { bubbles: true, cancelable: true });
 			close.dispatchEvent(down);
@@ -260,7 +256,6 @@ describe("the toast primitive (T3's ui/toast.tsx)", () => {
 			assert.deepEqual(titles(), []);
 			assert.ok(document.activeElement === before, "the last one gone: focus goes back to where it was");
 			assert.deepEqual(reached, [], "Tab, Shift+Tab, Escape and F6 never reached the app's shortcuts");
-			// Tab past the end leaves for where focus was.
 			await act(async () => { toastManager.add({ title: "Again" }); });
 			await key(before, "F6");
 			await key(all("toast")[0]!, "Tab");

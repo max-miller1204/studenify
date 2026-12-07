@@ -1,13 +1,3 @@
-/**
- * The modules that mount app-wide providers stay off runtime import cycles.
- * In the production server bundle, a cycle through async modules can let a
- * page render a provider before its module has finished initializing: the
- * 0.7.0 sync's first signed-in /chat/new returned 500 with "Cannot access
- * 'R' before initialization" in SettingsDialogProvider, because the
- * settings dialog's prompt editor reached the chat, which reached the
- * sidebar, which mounts the dialog. Type-only imports are erased and don't
- * count.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,7 +8,7 @@ const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.tsx"]
 
 function resolve(from: string, spec: string): string | null {
 	const base = spec.startsWith("@/") ? path.join(root, spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
-	if (!base) return null; // a package
+	if (!base) return null;
 	for (const extension of EXTENSIONS) {
 		const file = base + extension;
 		if (fs.existsSync(file) && fs.statSync(file).isFile()) return file;
@@ -48,7 +38,6 @@ function imports(file: string): Set<string> {
 	return found;
 }
 
-/** One import path from `file` back to itself, or null. */
 function cycleThrough(file: string): string[] | null {
 	const previous = new Map<string, string | null>();
 	const queue: string[] = [];

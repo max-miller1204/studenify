@@ -535,14 +535,11 @@ for (const holdSave of [false, true]) test(`real main/control bridge: immediate 
   const callback = new URL(authorize.searchParams.get("redirect_uri")!); callback.search = new URLSearchParams({ state: authorize.searchParams.get("state")!, code: "fixture-code", client_id: "oaiapp_ui_fixture" }).toString();
   await act(async () => {
    completionArmed = true;
-   // Callback acknowledgment is not verified login, nor is login completion
-   // the subsequent consent save. Wait for the actual control reply.
    const waiting = completedWithin(consentCompleted.promise, "verified sign-in and global draft persistence");
    let settled = false; void waiting.then(() => { settled = true; }, () => { settled = true; });
    const response = await originalFetch(callback); assert.equal(response.status, 200); await response.text();
    if (holdSave) {
     await completedWithin(saveEntered.promise, "held global draft save");
-    // Regression only: the OLD loop returns with the save still held.
     for (let i = 0; i < 100 && (saved.allowBackgroundUse !== false || (await service.status()).pending); i++) await new Promise((r) => setImmediate(r));
     assert.equal((await service.status()).pending, false, "verification finished before the consent save");
     assert.equal(saved.allowBackgroundUse, undefined, "the old assertion would run before the global draft was saved");
@@ -571,8 +568,6 @@ test("browser-only sign-in is disabled; foreground toolbar has no plan badge or 
  assert(!document.body.textContent?.includes("Using ChatGPT plan")); assert(!document.body.textContent?.includes("Enable background use"));
 });
 
-// Paste-back (docs/specs/chatgpt-remote-signin.md).
-// React loads before this DOM exists, so its legacy input fallback reads the focused field on keyup.
 async function typeInto(input: HTMLInputElement, value: string) {
  const view = window as unknown as { getSelection?: () => unknown }, original = view.getSelection;
  view.getSelection = () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0 });
@@ -700,7 +695,6 @@ test("web page on a loopback host folds paste-back", async () => {
  }
 });
 
-// Polish (docs/specs/chatgpt-signin-polish.md).
 function withClipboard(readText: (() => Promise<string>) | undefined, secure: boolean) {
  const view = window as unknown as { isSecureContext?: boolean }, hadSecure = Object.getOwnPropertyDescriptor(view, "isSecureContext");
  const hadClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -711,7 +705,6 @@ function withClipboard(readText: (() => Promise<string>) | undefined, secure: bo
   if (hadClipboard) Object.defineProperty(navigator, "clipboard", hadClipboard); else delete (navigator as unknown as { clipboard?: unknown }).clipboard;
  };
 }
-/** The web bridge over a fake /api/subscriptions, on a page at `hostname`. */
 function webPage(hostname: string) {
  const original = Object.getOwnPropertyDescriptor(window, "location"), originalOpen = window.open;
  Object.defineProperty(window, "location", { configurable: true, value: { hostname } });
@@ -844,7 +837,6 @@ test("Settings in the desktop app's window onto a server signs in through the de
  } finally { page.restore(); }
 });
 
-/** Mounts with a server-events source the test can fire "subscriptions-changed" on. */
 async function mountWithEvents() {
  let changed = () => {};
  const source: NotifySource = { onEvent: (name, cb) => { if (name === "subscriptions-changed") changed = () => cb("{}"); }, onOpen() {}, close() {} };
@@ -873,8 +865,6 @@ test("paste-back is hidden only while this page's own desktop sign-in runs; it r
   assert(document.body.textContent?.includes("Waiting for browser sign-in"));
   assert(!document.querySelector('[data-testid="chatgpt-paste-reveal"]'), "no paste-back while the bridge's own attempt runs");
   assert(!document.querySelector('[data-testid="chatgpt-paste"]'));
-  // The desktop's attempt fails while another device's sign-in waits on the server: the open
-  // dialog shows why, and paste-back for that attempt, at once.
   await act(async () => { finish({ error: "Couldn’t reserve the local ChatGPT callback port." }); await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.equal(document.querySelector('[data-testid="chatgpt-account-dialog"] [role="alert"]')?.textContent, "Couldn’t reserve the local ChatGPT callback port.");
   assert.equal(byTest("chatgpt-paste-reveal").textContent, CHATGPT_PASTE_COPY.reveal, "no reopening Settings needed");
@@ -913,7 +903,6 @@ test("Cancel of this page's desktop sign-in, with another device's sign-in now p
  let finish!: (result: { ok: true } | { error: string }) => void;
  window.lh = { chatgptSignIn: {
   start: () => new Promise((resolve) => { finish = resolve; }),
-  // The desktop ends its own attempt (scoped); meanwhile a phone started one, so the server still waits.
   cancel: async () => { finish({ error: "ChatGPT sign-in ended. Try again." }); pending = true; return { ok: true, ended: true }; },
  } };
  try {

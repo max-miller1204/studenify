@@ -1,19 +1,3 @@
-/**
- * Stand-in for the claude CLI in tests. Reads the stream-json input from
- * stdin, then replays the scenario file named by FAKE_CLAUDE_SCENARIO line by
- * line. Lines with a "fake" key are directives instead of output:
- *   {"fake":"hold"}                          stay alive until killed, like the CLI waiting on a held MCP call
- *   {"fake":"exit","code":1,"stderr":"..."}  write stderr and exit with that code
- *   {"fake":"call","id":"toolu_...","name":"read","arguments":{...}}  call the MCP bridge and wait for its result
- *   {"fake":"start-call",...}                start the same request without waiting for its result
- *   {"fake":"cancel-call","id":"toolu_..."} cancel an individual pending MCP request
- *   {"fake":"checkpoint"}                   notify the parent after previous sends finish
- *   {"fake":"sleep","ms":200}                pause, so a started MCP request reaches the bridge before the next line
- *   {"fake":"wait-for-message"}              pause until the test releases the child over IPC
- *   {"fake":"ignore-term"}                   ignore SIGTERM to exercise kill escalation
- *   {"fake":"reply"}                         stream one assistant message whose text is every result so far, joined by " | "
- * FAKE_CLAUDE_STDIN, when set, receives the stdin it read.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { on } from "node:events";
 import { createInterface } from "node:readline";

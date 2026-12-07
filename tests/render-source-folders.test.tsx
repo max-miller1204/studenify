@@ -57,7 +57,6 @@ it("collapsed folders have no dangling rail; an open folder's rail runs to its b
 	assert.doesNotMatch(html, /data-testid="folder-head-separator-f2"/);
 	const nested = render({ expandedClusters: new Set(["f1", "f2"]) });
 	assert.match(nested, /data-testid="folder-head-separator-f2"[^>]*style="left:73px"/);
-	// Sources' chain rails keep the checkbox bracket (chains carry no rules).
 	assert.match(render({ nodes, chains: [{ id: "c1", premises: ["a"], conclusion: "b", provenance: [{ chatId: "notes", messageId: "m" }], createdAt: "2026-10-29" }], expandedClusters: new Set(["f1", "f2", "notes"]) }), /data-testid="cluster-thread-notes"[^>]*bottom-\[8px\]/);
 });
 it("shared presentation preserves deep folder rows, direct controls and native guide/column geometry", () => {

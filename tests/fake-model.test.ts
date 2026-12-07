@@ -1,10 +1,3 @@
-/**
- * The e2e fake model: tests/e2e/support/fake-model.ts. A `times`
- * rule counts only once its scripted reply is sent, so an injected failure
- * (http500, broken-stream, hang) or a request that closes before its delayed
- * reply leaves the rule for the retry.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -47,7 +40,6 @@ const reply = async (text: string) => {
 	assert.equal(res.status, 200);
 	return ((await res.json()) as { choices: Array<{ message: { content: string } }> }).choices[0]?.message.content;
 };
-// The fake model logs each request once it has picked a rule for it.
 const logged = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0);
 const until = async (ok: () => boolean | Promise<boolean>, what: string) => {
 	for (const end = Date.now() + 5000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 10))) {
@@ -55,7 +47,6 @@ const until = async (ok: () => boolean | Promise<boolean>, what: string) => {
 	}
 	assert.fail(`timed out waiting for ${what}`);
 };
-// `delayMs` holds back streamed replies only.
 const streamed = async (text: string) => {
 	const res = await ask(text, { stream: true });
 	assert.equal(res.status, 200);
@@ -102,8 +93,6 @@ describe("fake model times-limited rules", () => {
 		await until(() => logged() > seen, "the first request to be picked");
 		stop.abort();
 		await assert.rejects(pending);
-		// Until the server sees the close, the rule is still held and a retry
-		// gets the fallback; once it does, the retry gets the scripted reply.
 		await until(async () => (await streamed("slow")) === "zz-slow", "the held rule to be released");
 		assert.equal(await streamed("slow"), "zz-fallback");
 	});

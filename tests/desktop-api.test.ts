@@ -30,7 +30,7 @@ test("desktop session header goes only on trusted app main-frame requests to the
 	for (const mutation of [
 		{ url: "https://thirdparty.invalid/api/settings" },
 		{ url: "http://127.0.0.1:12346/api/settings" },
-		{ frame: { url: `${origin}/chat/new` } }, // forged frame identity
+		{ frame: { url: `${origin}/chat/new` } },
 		{ frame: { url: "about:srcdoc", parent: mainFrame } },
 		{ frame: null },
 		{ webContentsId: 6 },
@@ -77,7 +77,6 @@ test("the per-launch secret trades for one desktop session; wrong or missing sec
 		assert.equal(proxy(new NextRequest(`${origin}/api/settings`, { headers: { authorization: `Bearer ${first.access_token}` } })).status, 401, "the replaced session no longer works");
 		assert.equal(proxy(new NextRequest(`${origin}/api/settings`, { headers: { authorization: `Bearer ${second.access_token}` } })).headers.get("x-middleware-next"), "1");
 		assert.equal(proxy(new NextRequest(`${origin}/api/settings`, { headers: { "x-learnharness-desktop": secret } })).status, 401, "the raw secret is not a credential");
-		// The shell's own client against the real handler.
 		const viaShell = await exchangeDesktopSession(origin, secret, { fetchImpl: (_url: string, init: RequestInit) => tokenExchange(new Request(`${origin}/oauth/token`, init)), attempts: 1, os: "darwin" });
 		assert.equal(typeof viaShell, "string");
 		await assert.rejects(exchangeDesktopSession(origin, "wrong", { fetchImpl: (_url: string, init: RequestInit) => tokenExchange(new Request(`${origin}/oauth/token`, init)), attempts: 1 }));

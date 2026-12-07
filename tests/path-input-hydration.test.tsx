@@ -1,9 +1,3 @@
-/**
- * Issue #366: the composer is editable from the server render, so text typed
- * before hydration must survive it. The server's markup is hydrated after a
- * native edit that no listener saw, and the field must keep the edit and tell
- * its owner.
- */
 import React, { act } from "react";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
@@ -16,7 +10,6 @@ import { readPathInput, readPathSelection } from "../components/path-input-dom.t
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 
-/** Server-render `serverValue`, let the "user" edit the live field, then hydrate with `clientValue`. */
 async function hydrate(serverValue: string, typed: string | null, clientValue = serverValue, singleLine = false, caret?: number, extra?: React.ReactNode, composing = false, provisional?: string) {
 	const html = renderToString(<><PathInput value={serverValue} onValueChange={() => assert.fail("SSR cannot emit changes")} singleLine={singleLine} />{extra}</>);
 	const { window: win, document: doc } = parseHTML(`<html><body><div id='root'>${html}</div></body></html>`);
@@ -34,7 +27,7 @@ async function hydrate(serverValue: string, typed: string | null, clientValue = 
 	Object.assign(doc, { getSelection: () => (caret === undefined ? null : selection) });
 	if (typed !== null) {
 		const text = doc.createTextNode(typed);
-		field.replaceChildren(text); // typed before any listener existed
+		field.replaceChildren(text);
 		if (caret !== undefined) selection.setBaseAndExtent(text, caret, text, caret);
 	}
 	if (composing) new Function("document", PATH_INPUT_BOOT_SCRIPT)(doc);
@@ -138,7 +131,7 @@ test("an owner that restores a saved draft after mount leaves a pre-hydration ed
 });
 
 test("a server value with CRLF is not an edit: HTML parsing turns it into LF", async () => {
-	const f = await hydrate("one\r\ntwo", "one\ntwo"); // what a browser's parser leaves in the field
+	const f = await hydrate("one\r\ntwo", "one\ntwo");
 	assert.deepEqual(f.changes, []);
 });
 
@@ -149,12 +142,11 @@ test("the caret keeps its place in the text typed before hydration", async () =>
 });
 
 test("a single-line field remaps the caret past a line break typed before hydration", async () => {
-	const f = await hydrate("", "ab\ncd", "", true, 4); // 4 is after "ab\nc"
+	const f = await hydrate("", "ab\ncd", "", true, 4);
 	assert.equal(readPathInput(f.live), "abcd");
 	assert.deepEqual(readPathSelection(f.live), { anchor: 3, focus: 3 }, "the caret stays between c and d");
 });
 
-/** A sibling after the field: its mount layout effect runs after the field's and before any passive effect. */
 function EditAtMount({ text }: { text: string }) {
 	React.useLayoutEffect(() => {
 		const field = document.querySelector("[data-file-path-input]") as HTMLElement;

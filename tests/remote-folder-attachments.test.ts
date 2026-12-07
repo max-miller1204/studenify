@@ -85,7 +85,6 @@ test("the composer skips hidden and OS junk entries and reports them", () => {
 	assert.equal(skippedFolderNotice(folder.name, folder.skippedCount, folder.skippedNames),
 		"Skipped 6 hidden or system files in Notes: .git/, .DS_Store, sub/Thumbs.db, __MACOSX/, DESKTOP.INI");
 	assert.equal(skippedFolderNotice("X", 9, ["1", "2", "3", "4", "5", "6", "7"]), "Skipped 9 hidden or system files in X: 1, 2, 3, 4, 5 and 2 more");
-	// Old phone browsers accept the folder input but return plain files.
 	assert.deepEqual(folderFromFiles([blob("a.md"), blob("b.md")]), { error: "This browser can't attach folders. Attach individual files instead." });
 });
 
@@ -119,7 +118,6 @@ test("the server validates the whole manifest before creating any upload", async
 	const big = await reserveFolder({ draftId }, "Notes", Array.from({ length: 6 }, (_, index) => file(`f${index}.bin`, 45 * MiB)));
 	assert.equal(big.status, 413);
 	assert.deepEqual(pendingEntries(), before);
-	// Hidden entries from another client are accepted; only unsafe paths are refused.
 	const hidden = await reserveFolder({ draftId }, "Notes", [file(".git/HEAD")]);
 	assert.equal(hidden.status, 201);
 	const { id } = await hidden.json();
@@ -137,12 +135,10 @@ test("a folder uploads, renews only missing files, keeps its layout and can be b
 	assert.equal((await renew(grant.id, other.token)).status, 404);
 	const renewed = await (await renew(grant.id)).json();
 	assert.deepEqual(renewed.files.map((entry: { path: string }) => entry.path), ["week1/data/table.csv", "README.txt"]);
-	// The old grant for a renewed file is no longer valid.
 	assert.equal((await put(grant.files[1].uploadUrl, "a,b,c")).status, 403);
 	assert.equal((await put(renewed.files[0].uploadUrl, "a,b,c")).status, 204);
 	assert.equal((await put(renewed.files[1].uploadUrl, "readme")).status, 204);
 
-	// A folder's file can't be sent or removed on its own.
 	const member = new URL(grant.files[0].uploadUrl, base).searchParams.get("id")!;
 	assert.throws(() => claimAttachments([member], owner.session.id, { chatId: chat.id }, [], () => assert.fail("no save")), /unavailable/);
 	assert.equal((await discardAttachmentRequest(request(`/api/attachments/${member}`, "DELETE"), Promise.resolve({ id: member }))).status, 404);
@@ -183,7 +179,6 @@ test("a folder uploads, renews only missing files, keeps its layout and can be b
 	await assert.rejects(() => createLsTool(lookup).execute("folder-test", { path: stored }), /protected location/);
 	setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
-	// Deleting the chat collects the whole tree.
 	scheduleAttachmentRemoval([{ id: grant.id, name: "Course notes" }]);
 	chatStore.deleteChat(chat.id);
 	sweepAttachments();

@@ -1,11 +1,3 @@
-/**
- * POST /api/custom-provider — the connect policy around manually typed model
- * ids. Two rules earn a route test (the pure pieces live in
- * custom-endpoint.test.ts):
- *   1. Typed ids make a FAILED probe survivable, but never a rejected key.
- *   2. A failed probe never shrinks the snapshot it already stored: that prune
- *      would take the model metadata and the user's pins with it.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -33,7 +25,6 @@ before(async () => {
 });
 
 const BASE = "http://h/v1";
-/** A connected endpoint with two discovered models, a pin on each, one typed id. */
 const CONNECTED = {
 	version: 1,
 	customProvider: {
@@ -135,8 +126,6 @@ describe("POST /api/custom-provider — typed ids and a failed probe", () => {
 		const get = await route.GET(new Request("http://localhost/api/custom-provider")).json();
 		assert.deepEqual(get.models, models);
 		assert.deepEqual(get.overrides, CONNECTED.customProvider.overrides);
-		// Build from the persisted snapshot: pins win per field, while the
-		// unpinned fields use rediscovered values and manual-only ids stay at defaults.
 		const { buildOpenAiCompatibleProvider } = await import("../src/server/custom-provider.ts");
 		const registered = buildOpenAiCompatibleProvider({ baseUrl: BASE, models: cp.models!, overrides: cp.overrides }).getModels();
 		assert.deepEqual(registered.map((model) => [model.id, model.contextWindow, model.maxTokens]), [

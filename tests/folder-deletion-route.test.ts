@@ -5,9 +5,6 @@ import path from "node:path";
 import { after, beforeEach, it } from "node:test";
 import { folderDeletionScope, type GraphNode } from "../src/core/index.ts";
 
-// The sidebar's folder Delete (owner, 2026-11-18): the folder, its
-// subfolders and every session inside go; imported notes inside move to the
-// deleted folder's parent; the traces choice applies to every session.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-folder-deletion-"));
 process.env.LH_DATA_DIR = root; process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}\n");
@@ -135,7 +132,6 @@ it("requires a scope and protects the no-confirmation path for a folder that gai
 it("rechecks after yielding for extraction wind-down, before starting destructive writes", async () => {
 	const { teach, practice, kept } = setup();
 	const pending = deleteFolderWithSessions("outer", "delete-nodes", scopeOf("outer"));
-	// The initial guard ran synchronously. Mutate before the continuation resumes.
 	sourceDirectory.change({ action: "move", kind: "source", id: kept.id, parentId: "inner" });
 	await assert.rejects(pending, { status: 409, code: "folder_scope_changed" });
 	assert.ok([teach, practice, kept].every((chat) => stores.chatStore.getChat(chat.id)));
@@ -144,7 +140,6 @@ it("rechecks after yielding for extraction wind-down, before starting destructiv
 
 it("a Delete that fails partway names the sessions it already removed", async () => {
 	const { teach, practice, kept } = setup();
-	// The store swallows an unlink failure on the second session (chats.ts deleteIdleChatRecord).
 	const deleteChat = stores.chatStore.deleteChat.bind(stores.chatStore);
 	let calls = 0;
 	stores.chatStore.deleteChat = ((id: string) => (++calls === 2 ? false : deleteChat(id))) as typeof stores.chatStore.deleteChat;

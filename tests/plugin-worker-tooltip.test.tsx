@@ -6,8 +6,6 @@ import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { installModalDom } from "./modal-dom.ts";
 
-// Popper chooses its browser layout effect at import time, just as in the
-// existing passive-tooltip fixture. Each test still gets its own isolated DOM.
 const bootstrap = parseHTML("<html><body></body></html>");
 const bootstrapSaved = new Map(["window", "document"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 Object.assign(globalThis, { window: bootstrap.window, document: bootstrap.document });

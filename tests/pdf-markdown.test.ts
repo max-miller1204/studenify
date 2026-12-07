@@ -1,7 +1,3 @@
-/**
- * pdf-markdown — the rule-based PDF → Markdown converter, against hand-built PDFs whose layout each
- * test spells out (tests/helpers/tiny-pdf.ts) plus the committed 3-page fixture.
- */
 import assert from "node:assert/strict";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import * as fs from "node:fs";
@@ -25,7 +21,6 @@ function markdownOf(page: PdfPage | undefined): string {
 	return page.markdown;
 }
 
-/** Lines stacked down the page at a fixed step, like typeset text. */
 function stack(texts: string[], opts: { x?: number; y: number; size?: number; step?: number }): Run[] {
 	return texts.map((text, i) => ({ text, x: opts.x ?? 72, y: opts.y - i * (opts.step ?? 12), size: opts.size ?? 10 }));
 }
@@ -216,7 +211,6 @@ describe("pdf-markdown — reading order", () => {
 		assert.ok(md.indexOf("Left column second line") < md.indexOf("Right column first line"), md);
 	});
 
-	/** One page row per baseline, the way the datasheet cover writes its two columns. */
 	const sideBySide = (left: string[], right: string[], rightX = 320) =>
 		left.flatMap((text, i) => [{ text, x: 72, y: 700 - i * 14 }, { text: right[i]!, x: rightX, y: 700 - i * 14 }]);
 

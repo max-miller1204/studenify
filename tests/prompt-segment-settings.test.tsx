@@ -19,7 +19,7 @@ it("edits one segment with recoverable Settings writes and refreshes without Pro
 	Reflect.deleteProperty(Promise, "withResolvers");
 	t.after(() => { if (nativeDeferred) Object.defineProperty(Promise, "withResolvers", nativeDeferred); });
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
-	Object.assign(dom.document, { oninput: null }); // Allow React's native input event path in LinkeDOM.
+	Object.assign(dom.document, { oninput: null });
 	const textarea = dom.window.HTMLTextAreaElement.prototype;
 	Object.defineProperty(textarea, "defaultValue", { configurable: true, get() { return this.textContent; }, set(text) { this.textContent = text; } });
 	const path = "practice/10-doctrine.md";
@@ -33,7 +33,6 @@ it("edits one segment with recoverable Settings writes and refreshes without Pro
 	let heldAgentAck: (() => void) | undefined;
 	const writes: string[] = [];
 	const agentWrites: AgentSettings[] = [];
-	// Node's native Response.json() reader itself uses Promise.withResolvers.
 	const replyJson = (data: unknown, status = 200) => {
 		const body = JSON.stringify(data);
 		return { status, ok: status >= 200 && status < 300, json: async () => JSON.parse(body) };
@@ -172,7 +171,7 @@ it("edits one segment with recoverable Settings writes and refreshes without Pro
 		await click(row(), "Edit override");
 		assert.equal(field().value, revisedText);
 		const count = agentWrites.length;
-		failActivation = true; // The old redundant post-delete PUT would've failed here.
+		failActivation = true;
 		await click(dialog()!, "Delete override");
 		assert.match(dialog()!.querySelector('[role="alert"]')!.textContent ?? "", /Settings is still saving/);
 		assert.equal(overrideText, revisedText, "a pending full-record ACK prevents dispatch");

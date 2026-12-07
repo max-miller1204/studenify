@@ -11,19 +11,8 @@ import { blockLayout, chartMeasure, edgePathD, topoFor } from "../src/core/plan-
 import { PlanMarginalia } from "../components/plan-window.tsx";
 import { derivePlanStatuses, derivedNodeStatus, type PlanBlockData, type PlanTree } from "../src/core/contracts.ts";
 
-/**
- * THE PLAN DIAGRAM GOLDEN (mobile follow-up 1): the web and desktop plan
- * diagram, laid out with the chart measure (the server render, and the phone,
- * which can't measure), from the layout shared with the phone. Any difference
- * in node positions, line breaks, edge paths, statuses or the rendered markup
- * (pinned by hash) of the block, the live popup and the marginalia fails here.
- * Recorded again for upstream 0.7.0's measured plan labels (an intended
- * change); record again (PLAN_GOLDEN_RECORD=1) only for an intended visual
- * change.
- */
 const GOLDEN = path.join(import.meta.dirname, "fixtures/plan-diagram-golden.json");
 const render = (node: ReactNode) => renderMarkup(<InteractionLayersProvider>{node}</InteractionLayersProvider>);
-/** Markup is pinned by hash (the geometry above it is pinned in full). */
 const markup = (node: ReactNode) => {
 	const html = render(node);
 	return { length: html.length, sha256: createHash("sha256").update(html).digest("hex") };
@@ -45,7 +34,6 @@ const PLANS: Record<string, PlanTree> = {
 		edges: [{ from: "sets", to: "union" }, { from: "sets", to: "power" }, { from: "union", to: "venn" }, { from: "power", to: "venn" }],
 		version: 2,
 	},
-	// Long words, a dangling edge and an isolated node: the defensive paths.
 	ragged: {
 		nodes: [
 			{ id: "x", title: "Supercalifragilisticexpialidociousness and friends" },
@@ -56,7 +44,6 @@ const PLANS: Record<string, PlanTree> = {
 		edges: [{ from: "x", to: "y" }, { from: "y", to: "z" }, { from: "x", to: "z" }, { from: "ghost", to: "x" }],
 		version: 3,
 	},
-	// The owner's real linear-algebra plan (tests/plan-window.test.tsx): cross-column edges.
 	linearAlgebra: {
 		nodes: [
 			{ id: "vector-space-axioms", title: "What a vector space is" },
@@ -97,7 +84,6 @@ const PLANS: Record<string, PlanTree> = {
 	},
 };
 
-/** The lesson so far: the plan_init, then one tagged check per node taught. */
 function lesson(tree: PlanTree, taught: readonly string[]): PopupMessage[] {
 	return [
 		{ id: "m1", role: "user", parts: [] },
@@ -106,7 +92,6 @@ function lesson(tree: PlanTree, taught: readonly string[]): PopupMessage[] {
 	] as PopupMessage[];
 }
 
-/** Progress steps per plan: nothing taught, then each node in turn. */
 function progressions(tree: PlanTree): string[][] {
 	const order = topoFor(tree.nodes, tree.edges).order.map(({ id }) => id);
 	return order.map((_, i) => order.slice(0, i)).concat([order]);

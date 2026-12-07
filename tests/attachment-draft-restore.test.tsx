@@ -19,7 +19,6 @@ import { beginSessionDelete } from "../components/session-deletion.ts";
 import { ATTACHMENT_DRAFT_KEY_PREFIX, dropStoredAttachments, forgetStoredAttachments, readStoredAttachments, storeAttachment } from "../lib/attachment-drafts.ts";
 
 const values = new Map<string, string>();
-/** Most characters the fake storage holds. */
 let quota = Infinity;
 const storage = {
 	get length() { return values.size; },
@@ -36,16 +35,13 @@ const stored = (id: string) => values.has(keyOf(id)) ? (JSON.parse(values.get(ke
 
 interface Call { method: string; url: string; keepalive?: boolean; body?: string }
 
-/** What a real fetch does: a request waiting on `held` ends when its signal aborts. */
 const heldUntilAborted = (held: Promise<void> | null, signal?: AbortSignal | null) => held === null ? Promise.resolve() : new Promise<void>((resolve, reject) => {
 	void held.then(resolve);
 	const abort = () => reject(new DOMException("The operation was aborted", "AbortError"));
 	if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort);
 });
 let calls: Call[] = [];
-/** The status the server answers for a stored upload's id (404 when absent). */
 let statusOf: Map<string, number>;
-/** Uploads started and not yet finished or aborted. */
 let transfers: Scripted[] = [];
 let capabilities: string[] = [];
 let grants = 0;
@@ -53,16 +49,11 @@ let retiredReservations = 0;
 let plain404 = false;
 let holdReservation: Promise<void> | undefined;
 let statusFailure = false;
-/** While set, the server's answer to a status check waits for it. */
 let holdStatus: Promise<void> | null = null;
-/** Status checks for these ids wait for their promise. */
 let holdIds = new Map<string, Promise<void>>();
-/** While set, the server-info answer waits for it; infoFailure makes it fail. */
 let holdInfo: Promise<void> | null = null;
 let infoFailure = false;
-/** The status the server-info route answers. */
 let infoStatus = 200;
-/** Answers to the next DELETEs, in order (204 after they run out). */
 let deleteAnswers: number[] = [];
 let statusSignals: (AbortSignal | undefined)[] = [];
 
@@ -142,7 +133,6 @@ beforeEach(async () => {
 		latest = draft;
 		return <DraftAttachmentChips draft={draft} />;
 	}
-	// Each visit remounts the session's composer, as app/chat/[id]/page.tsx keys Chat by session.
 	render = async id => { await act(async () => { root.render(<Session key={id} id={id} />); }); await settle(); };
 	cleanup = async () => {
 		await act(async () => { root.unmount(); });
@@ -170,14 +160,13 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 
 		await render("b");
 		assert.deepEqual(chips(), [], "B never shows A's attachment");
-		await render("a"); // Back
+		await render("a");
 		assert.deepEqual(chips(), ["notes.pdf"]);
 		assert.equal(grants, 1, "restored, not uploaded again");
 		assert.ok(calls.some(call => call.method === "GET" && call.url === `/api/attachments/${id}?chatId=a`), "the server was asked");
 		const send = await latest.prepare("hello");
 		assert.deepEqual(send?.attachmentUploadIds, [id]);
 
-		// Sending clears it, as the text draft is.
 		await act(async () => { latest.accept(send!); });
 		assert.deepEqual(chips(), []);
 		assert.deepEqual(stored("a"), []);
@@ -194,7 +183,6 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 		await render("a");
 		assert.deepEqual(chips(), ["Notes · 3 files"]);
 		assert.deepEqual((await latest.prepare("x"))?.attachmentUploadIds, [id]);
-		// 3 restored files + 98 more is over the message's 100.
 		await attach(...Array.from({ length: 98 }, (_, index) => pdf(`extra${index}.pdf`)));
 		assert.match(latest.validation ?? "", /100/);
 		assert.equal(latest.files.length, 1);
@@ -217,7 +205,6 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 		assert.deepEqual(chips(), ["done.pdf"]);
 		assert.equal(grants, before, "nothing uploads again");
 		assert.equal(transfers.length, 0);
-		// The learner can send what is there, with exactly the finished upload.
 		assert.equal((await latest.prepare("go"))?.attachmentUploadIds.length, 1);
 	});
 
@@ -226,7 +213,7 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 		await attach(pdf());
 		const transfer = transfers[0]!;
 		await render("b");
-		await act(async () => { transfer.finish(); }); // a late completion of the aborted transfer
+		await act(async () => { transfer.finish(); });
 		await settle();
 		assert.deepEqual(stored("a"), []);
 		await render("a");
@@ -239,7 +226,7 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 		await finishUploads();
 		const [gone, kept] = latest.files.map(row => row.grant!.id);
 		await render("b");
-		statusOf.delete(gone!); // expired or swept meanwhile
+		statusOf.delete(gone!);
 		await render("a");
 		assert.deepEqual(chips(), ["kept.pdf"]);
 		assert.equal(latest.validation, undefined, "no error is shown");
@@ -258,7 +245,7 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 		const pending = latest.prepare("x", () => outcome.push("unavailable")).then(result => outcome.push(String(result)));
 		await settle();
 		assert.deepEqual(outcome, [], "still waiting for the server");
-		release(); // the server has no such upload: 404
+		release();
 		await act(async () => { await pending; });
 		assert.deepEqual(outcome, ["unavailable", "null"], "the send stopped; it never went without the file");
 		assert.deepEqual(chips(), []);
@@ -304,9 +291,9 @@ describe("an unsent attachment survives leaving the session and pressing Back (#
 		const first = latest;
 		const send = await first.prepare("hello");
 		await render("b");
-		await render("a"); // Back before the send's response arrived: the chip is restored
+		await render("a");
 		assert.deepEqual(chips(), ["notes.pdf"]);
-		await act(async () => { first.accept(send!); }); // the earlier visit's send was accepted
+		await act(async () => { first.accept(send!); });
 		assert.deepEqual(chips(), []);
 		assert.deepEqual(stored("a"), []);
 	});
@@ -412,9 +399,9 @@ describe("round 1 review of #410", () => {
 			let release!: () => void;
 			holdIds.set(gone.id, new Promise(resolve => { release = resolve; }));
 			await render(chatId);
-			const selected = latest.current(); // what the learner saw when pressing Send
+			const selected = latest.current();
 			assert.equal(selected.length, name === "one chip" ? 1 : 2, name);
-			statusOf.delete(gone.id); // the server no longer has it
+			statusOf.delete(gone.id);
 			let unavailable = 0;
 			const sending = latest.prepare("same draft", () => { unavailable++; }, selected);
 			await act(async () => { release(); });
@@ -463,7 +450,7 @@ describe("round 1 review of #410", () => {
 		await render("deleted-late");
 		await attach(pdf());
 		const id = latest.files[0]!.grant!.id;
-		beginSessionDelete("deleted-late")(true); // confirmed; the view hasn't unmounted yet
+		beginSessionDelete("deleted-late")(true);
 		await finishUploads();
 		assert.equal(values.has(keyOf("deleted-late")), false, "no key is written for a deleted session");
 		assert.deepEqual(readStoredAttachments("deleted-late"), []);
@@ -485,7 +472,7 @@ describe("round 1 review of #410", () => {
 
 	it("expired keys are cleared before a write, so they cannot fill the quota that refuses it", () => {
 		values.set(keyOf("long-gone"), JSON.stringify({ rows: [row("old.pdf", { at: Date.now() - 30 * 60 * 60_000, name: "x".repeat(200) })] }));
-		quota = values.get(keyOf("long-gone"))!.length + 50; // room for the new key only once the old one is gone
+		quota = values.get(keyOf("long-gone"))!.length + 50;
 		const fresh = row("fresh.pdf");
 		storeAttachment("roomy", fresh);
 		assert.deepEqual(readStoredAttachments("roomy").map(each => each.id), [fresh.id]);
@@ -493,7 +480,7 @@ describe("round 1 review of #410", () => {
 
 	it("leaving the session aborts a status check still in flight", async () => {
 		keep("slow-check", row("notes.pdf"));
-		holdStatus = new Promise(() => {}); // never answers
+		holdStatus = new Promise(() => {});
 		await render("slow-check");
 		assert.equal(statusSignals.length, 1);
 		assert.equal(statusSignals[0]?.aborted, false);
@@ -527,13 +514,13 @@ describe("stored attachment state reads tolerantly (AGENTS.md)", () => {
 			null, 7, "x", [],
 			good({ id: "not-a-uuid" }), good({ id: 5 }), good({ name: "" }), good({ name: 5 }), good({ name: "n".repeat(256) }),
 			good({ at: "yesterday" }), good({ at: null }), good({ at: Number.NaN }),
-			good({ at: Date.now() - 25 * 60 * 60_000 }), // past the server's 24 hours
+			good({ at: Date.now() - 25 * 60 * 60_000 }),
 			good({ mimeType: 3 }), good({ size: -1 }), good({ size: 1.5 }), good({ size: "9" }),
 			good({ mimeType: undefined, size: undefined, files: [] }),
 			good({ mimeType: undefined, size: undefined, files: "a" }),
 			good({ mimeType: undefined, size: undefined, files: [{ path: 1, mimeType: "a", size: 1 }] }),
 			good({ mimeType: undefined, size: undefined, files: [null] }),
-			keep, // a duplicate id
+			keep,
 		] });
 		assert.deepEqual(readStoredAttachments("a").map(row => row.name), ["keep.pdf", "Folder"]);
 	});

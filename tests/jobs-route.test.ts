@@ -1,9 +1,3 @@
-/**
- * GET /api/jobs, the lesson-view-v1 route (docs/specs/mobile-beta.md): the
- * phone's helper cards read `{ jobs, turnInFlight }` for one chat. Each job
- * is status only (docs/specs/jobs-payload.md): the route never sends
- * `result`, `input`, `usage`, `delivery` or `plugin.input`.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -13,7 +7,6 @@ import type { JobsResponse } from "../src/client-protocol/index.ts";
 import type { JobUsage } from "../src/core/contracts.ts";
 import { isModelsRefusal, modelsNotConfigured } from "../src/core/settings.ts";
 
-// The seam, before any config-loading import.
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-jobs-route-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
@@ -90,7 +83,6 @@ describe("GET /api/jobs", () => {
 		assert.equal("plugin" in failedView!, false);
 		assert.equal(finishedView!.status, "done");
 
-		// The store still holds every full record.
 		assert.deepEqual(stored.get(finished.id)!.result, { html: big("result") });
 		assert.deepEqual(stored.get(finished.id)!.input, { prompt: big("input") });
 		assert.deepEqual(stored.get(finished.id)!.usage, JSON.parse(JSON.stringify(usage)));
@@ -99,11 +91,9 @@ describe("GET /api/jobs", () => {
 	});
 
 	it("still reaches the recovery sweep", async () => {
-		// The sweep is off under NODE_ENV=test; lift that for this one read.
 		const chat = chatStore.createChat("Sweep fixture");
 		const orphan = jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "call_orphan" });
 		const respawned: string[] = [];
-		// Save the real hook and throttle so later tests see them unchanged.
 		const global = globalThis as { __lhWakePipeline?: { lastSweepAt: number; respawn?: (jobId: string) => void } };
 		const savedRespawn = global.__lhWakePipeline?.respawn;
 		const savedSweepAt = global.__lhWakePipeline?.lastSweepAt ?? 0;

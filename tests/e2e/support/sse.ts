@@ -1,21 +1,6 @@
-/**
- * Server-sent-event streams for the protocol tests: raw `fetch`, frames with their
- * `event:` names, separate connection and read budgets, aborts on timeout, and a bag that
- * closes every stream a test opened.
- */
 export type Frame = { event?: string; data: string };
 export const parse = (data: string): any => { try { return JSON.parse(data); } catch { return undefined; } };
 
-/**
- * Opens an SSE stream. `fetch` resolves once the response head arrives, and the app has
- * subscribed by then, so a caller that awaits this has missed nothing sent after it. (A
- * dev server sends the head with the stream's first frame, which an idle `/api/events` only
- * has at its 25 s heartbeat; the budget covers that, and a test can provoke a frame.) Two
- * separate budgets apply: `connectMs` for the head (the request is aborted when it does not
- * come), and the `readMs` of each `until` or `drain` call for the frames, which starts when
- * that call does. A read that runs out aborts the request and throws. Frames keep their
- * `event:` names. Streams are closed by their test, in a `finally` (see `StreamBag`).
- */
 export const openStream = async (baseUrl: string, path: string, headers: Record<string, string>, controller = new AbortController(), connectMs = 45_000) => {
 	const connectTimer = setTimeout(() => controller.abort(new Error(`no response head from ${path} within ${connectMs} ms`)), connectMs);
 	let response: Response;
@@ -24,7 +9,6 @@ export const openStream = async (baseUrl: string, path: string, headers: Record<
 	const reader = response.body?.getReader();
 	let eof = !reader;
 	let failure: unknown;
-	// One free-running reader, so frames are taken off the connection as they arrive.
 	void (async () => {
 		if (!reader) return;
 		const decoder = new TextDecoder();
@@ -59,9 +43,7 @@ export const openStream = async (baseUrl: string, path: string, headers: Record<
 		status: response.status,
 		contentType: response.headers.get("content-type") ?? "",
 		frames,
-		/** Waits for a predicate over the frames so far. */
 		until: (done: (frames: Frame[]) => boolean, what: string, readMs = 30_000) => wait(() => done(frames), readMs, what),
-		/** Reads to the end of the stream (EOF); a stream that does not end within `readMs` fails. */
 		drain: (readMs = 30_000) => wait(() => eof, readMs, "the end of the stream"),
 		close() {
 			controller.abort();
@@ -70,12 +52,10 @@ export const openStream = async (baseUrl: string, path: string, headers: Record<
 	};
 };
 export type Stream = Awaited<ReturnType<typeof openStream>>;
-/** The streams a test opened, all closed in its `finally`. */
 export class StreamBag {
 	private controllers: AbortController[] = [];
 	private open: Stream[] = [];
 	async add(baseUrl: string, path: string, headers: Record<string, string>, connectMs?: number) {
-		// Registered before the head arrives, so closing the bag also ends a request still waiting for it.
 		const controller = new AbortController();
 		this.controllers.push(controller);
 		const stream = await openStream(baseUrl, path, headers, controller, connectMs);
@@ -87,7 +67,6 @@ export class StreamBag {
 		for (const stream of this.open.splice(0)) stream.close();
 	}
 }
-/** The status of a stream request alone: the head, then the connection is dropped. */
 export const streamStatus = async (baseUrl: string, path: string, headers: Record<string, string>) => {
 	const stream = await openStream(baseUrl, path, headers);
 	try { return stream.status; } finally { stream.close(); }

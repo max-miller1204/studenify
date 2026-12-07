@@ -1,10 +1,3 @@
-/**
- * The theme wave end to end over the real route handlers and the real
- * disk adapters (framework-free Request/Response, the prompt-overrides
- * precedent): picking a preset, importing and removing a custom theme,
- * and exporting. This file OWNS its temp LH_DATA_DIR (set before any
- * config-loading import — config.ts reads it at module load).
- */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 
@@ -43,7 +36,6 @@ const post = (body: unknown) => postTheme(new Request("http://x/api/themes", jso
 const del = (id: string) => deleteTheme(new Request(`http://x/api/themes/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
 const list = async () => ((await (await getThemes()).json()) as { themes: Theme[] }).themes;
 
-/** The Settings section exactly as the app mounts it after a reload. */
 function renderSection(): string {
 	const { appearance, theme } = readThemeBoot();
 	return renderToStaticMarkup(
@@ -74,7 +66,6 @@ const ayu = {
 describe("picking a preset recolors the app and keeps my overrides", () => {
 	it("the background override survives the switch and paints over Latte", async () => {
 		writeSettingsRecord({ version: 1, appearance: { background: "#101010" } });
-		// The theme grid composes the whole section with the new id.
 		const res = await put("appearance", { ...readSettingsRecord()!.appearance, theme: "catppuccin-latte" });
 		assert.equal(res.status, 200);
 		const stored = readSettingsRecord()!.appearance!;

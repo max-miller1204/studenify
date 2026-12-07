@@ -128,7 +128,7 @@ test("abort during reserved-permit handoff releases exactly once and skips cance
 	const signal = new AbortController();
 	const a = f.call(signal.signal), b = f.call();
 	const results = [a.result(), b.result()];
-	signal.abort(); // first permit reserved, source microtask has not executed
+	signal.abort();
 	await tick(); assert.equal(f.sources.length, 1);
 	assert.equal(globals[key]?.active, 1);
 	assert.equal((await results[0]!).stopReason, "aborted");
@@ -199,7 +199,6 @@ test("terminal and result observers can await a child at capacity one (release-b
 	assert.equal((await stream(model, context).result()).stopReason, "toolUse");
 });
 
-/** Same lazy result convention as production PluginStream. */
 class PullStream extends AssistantMessageEventStream {
 	started = false;
 	pulls = 0;
@@ -214,7 +213,7 @@ class PullStream extends AssistantMessageEventStream {
 		})();
 	}
 	override result(): Promise<AssistantMessage> {
-		if (!this.started) void (async () => { for await (const _event of this) { /* native convention */ } })();
+		if (!this.started) void (async () => { for await (const _event of this) { } })();
 		return super.result();
 	}
 }
@@ -396,7 +395,7 @@ test("caller abort during synchronous source construction preserves native abort
 		const stream = workerRequestStream((_model, _context, options) => {
 			const source = new AssistantMessageEventStream();
 			options!.signal!.addEventListener("abort", () => finish(source, actual), { once: true });
-			caller.abort(); // Native abort terminal exists before the factory returns.
+			caller.abort();
 			return source;
 		})(model, context, { signal: caller.signal });
 		if (!resultOnly) {
@@ -440,7 +439,7 @@ test("uncooperative next()/return() cannot strand wrapper return/result or leak 
 				return: () => new Promise(() => {}),
 			};
 		}
-		override end(): void { /* Deliberately ignores native cancellation. */ }
+		override end(): void { }
 	}
 	const stream = workerRequestStream((_model, _context, options) => {
 		const signal = options!.signal!;
@@ -451,12 +450,11 @@ test("uncooperative next()/return() cannot strand wrapper return/result or leak 
 	})(model, context);
 	const iterator = stream[Symbol.asyncIterator](), pending = iterator.next();
 	await started;
-	await iterator.return?.(); // Neither the source next() nor return() settles.
+	await iterator.return?.();
 	await pending;
 	assert.equal((await stream.result()).stopReason, "aborted");
 	assert.equal(globals[key]?.active, 0);
 	assert.equal(added, 1); assert.equal(removed, 1);
-	// A late rejection must already have a handler after the cancellation race.
 	rejectLate(new Error("late ignored provider failure")); await tick();
 	const child = workerRequestStream(() => { const source = new AssistantMessageEventStream(); finish(source); return source; })(model, context);
 	assert.equal((await child.result()).stopReason, "stop");

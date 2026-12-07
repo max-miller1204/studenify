@@ -23,7 +23,6 @@ import type { ChatListItem } from "../src/core/contracts.ts";
 
 const dom = parseHTML("<html><body></body></html>");
 let focused: Element | undefined;
-// A browser's focus(): the element becomes active and focusin bubbles from it.
 dom.window.HTMLElement.prototype.focus = function () {
 	focused = this;
 	this.dispatchEvent(new dom.window.Event("focusin", { bubbles: true }));
@@ -33,7 +32,6 @@ Object.defineProperty(dom.document, "activeElement", { configurable: true, get: 
 Object.assign(globalThis, {
 	window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node,
 	HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, HTMLButtonElement: dom.window.HTMLButtonElement,
-	// What MenuShell and the interaction layers use (as tests/modal-dom.ts provides them).
 	Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, MutationObserver: dom.window.MutationObserver,
 	requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 0),
 	cancelAnimationFrame: (id: number) => clearTimeout(id),
@@ -50,9 +48,6 @@ let host: HTMLDivElement | undefined;
 const opened: string[] = [];
 const menus: string[] = [];
 
-/** The sidebar's list as sidebar.tsx wires it: the search's Tab enters the
- *  rows (or the walked one), the rows container walks them and keeps the
- *  rows' own keys (see the source check below). */
 function List({ hiddenRow = false, walked = null as string | null }) {
 	const search = React.useRef<HTMLInputElement>(null);
 	const list = React.useRef<HTMLDivElement>(null);
@@ -87,7 +82,6 @@ afterEach(async () => { await act(async () => { root?.unmount(); }); root = unde
 
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
 const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-session-id="${id}"]`)!;
-// What really has focus: a removed element counts as the page (body).
 const focusedName = () => {
 	const el = document.activeElement as HTMLElement | null;
 	return el && el !== document.body ? el.getAttribute("data-session-id") ?? el.getAttribute("data-testid") : null;
@@ -220,9 +214,6 @@ async function contextmenu(target: Element) {
 	await act(async () => { target.dispatchEvent(event); });
 	return event.defaultPrevented;
 }
-// The app tracks the latest input in the window's capture phase, before any
-// handler can stop it; linkedom has no capture order, so the tests say which
-// input came last.
 trackInputModality(dom.document as unknown as EventTarget);
 const usingKeyboard = () => { dom.document.body.dispatchEvent(keyEvent("keydown", "a")); };
 function usingPointer(target: Element = dom.document.body, button = 0) {
@@ -280,9 +271,6 @@ describe("session rows from the keyboard", () => {
 
 	it("a Tab an open plugin question dock claimed, or one typed during IME composition, stays theirs (#358 review)", async () => {
 		await mount();
-		// The dock's capture listener, as interaction-layers.tsx runs it on the
-		// window before the target (linkedom has no capture order, so the test
-		// runs it first itself).
 		const cycled: string[] = [];
 		ownPluginQuestionKeys({ eligible: () => true, contains: () => false, key: () => "pass", submit: () => {}, cycle: (key) => { cycled.push(key); } });
 		const claimedTab = async (target: Element) => {
@@ -307,10 +295,6 @@ describe("session rows from the keyboard", () => {
 
 	it("plain Enter, Space and arrows on a row never reach an open question dock's document listener (#358 review)", async () => {
 		await mount();
-		// The built-in quiz dock listens on the document in the bubble phase
-		// (question-dock.tsx), and Next.js hydrates the whole document, so React's
-		// root listener is on that same node. Here the root is `host`: the dock's
-		// listener goes on it too, registered after React's, as in the app.
 		const dock: string[] = [];
 		const onDock = (e: Event) => { dock.push((e as KeyboardEvent).key); };
 		host!.addEventListener("keydown", onDock);
@@ -319,7 +303,6 @@ describe("session rows from the keyboard", () => {
 				assert.equal(await press(rowOf("c1"), key), false, `${JSON.stringify(key)} keeps the button's native default`);
 			}
 			assert.deepEqual(dock, [], "the dock saw none of the row's keys, so a quiz can't be submitted from a row");
-			// The review's path: Tab from the search, then Tab: the list's, not the dock's.
 			focused = byId("session-search");
 			await press(byId("session-search"), "Tab");
 			await press(byId("sidebar-folder-f1"), "Tab");
@@ -330,8 +313,6 @@ describe("session rows from the keyboard", () => {
 			await press(byId("session-search"), "ArrowDown");
 			assert.deepEqual(dock, ["b", "Enter", "ArrowDown"], "modified keys and keys from fields still go on");
 			dock.length = 0;
-			// Shift+Enter and Shift+Space press the row too: the quiz dock submits on
-			// Shift+Enter, so they stay the row's (#358 prove). Shift+arrows go on.
 			for (const key of ["Enter", " ", "ArrowDown"]) await press(rowOf("c1"), key, { shiftKey: true });
 			assert.deepEqual(dock, ["ArrowDown"], "only Shift+ArrowDown reached the dock");
 			const shiftEnter = { key: "Enter", shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, target: rowOf("c1"), stopPropagation() {}, preventDefault() {} };
@@ -364,20 +345,17 @@ describe("session rows from the keyboard", () => {
 	});
 
 	it("the browser's own contextmenu after a menu key (Windows sends it on keyup) is cancelled once; a later right-click works (#358 review)", async () => {
-		await tick(1100); // guards from the earlier menu-key presses end on their own
+		await tick(1100);
 		await mount();
 		await press(rowOf("c1"), "ContextMenu");
 		assert.deepEqual(menus, ["c1"]);
 		await act(async () => { rowOf("c1").dispatchEvent(keyEvent("keyup", "ContextMenu")); });
-		// (That ours isn't asked again needs the browser's capture order: the
-		// Chrome drive checks it. linkedom runs the document listener last.)
 		assert.equal(await contextmenu(rowOf("c1")), true, "the browser's menu after the key is cancelled");
 		assert.equal(await contextmenu(rowOf("c1")), false, "only once");
 		await tick(150);
 		const before = menus.length;
 		assert.equal(await contextmenu(rowOf("c1")), false, "a right-click afterwards isn't touched");
 		assert.equal(menus.length, before + 1, "and opens the menu as usual");
-		// No contextmenu ever comes (Linux, macOS): the guard ends on its own.
 		swallowNextContextMenu(dom.document as unknown as EventTarget, { maxMs: 20 });
 		await tick(40);
 		assert.equal(await contextmenu(rowOf("c2")), false);
@@ -405,29 +383,24 @@ describe("session rows from the keyboard", () => {
 			document.body.appendChild(menu);
 			return { menu, item };
 		};
-		// Closed from the keyboard (Esc, or Enter on an item): the menu unmounts, focus returns to the row.
 		let { menu, item } = menuFor();
 		focused = item;
 		usingKeyboard();
 		closeMenuToRow("session-context-menu", rowOf("c1"), () => { menu.remove(); focused = undefined; });
 		await tick();
 		assert.equal(focusedName(), "c1");
-		// Closed by a click on blank space, however it was opened: the page keeps
-		// focus, so the next Enter can't open the row (#358 prove: the close type decides).
 		({ menu, item } = menuFor());
 		focused = item;
 		usingPointer();
 		closeMenuToRow("session-context-menu", rowOf("c1"), () => { menu.remove(); focused = undefined; });
 		await tick();
 		assert.equal(focusedName(), null);
-		// A click elsewhere moved focus first: it stays there.
 		({ menu, item } = menuFor());
 		focused = byId("session-search");
 		usingKeyboard();
 		closeMenuToRow("session-context-menu", rowOf("c1"), () => menu.remove());
 		await tick();
 		assert.equal(focusedName(), "session-search");
-		// Focus in the menu, but the close put it somewhere real: not taken back.
 		({ menu, item } = menuFor());
 		focused = item;
 		closeMenuToRow("session-context-menu", rowOf("c1"), () => { menu.remove(); focused = byId("rename-field"); });
@@ -438,27 +411,22 @@ describe("session rows from the keyboard", () => {
 	it("Rename and New subfolder give focus back to their row only when they end from the keyboard (#358 prove)", async () => {
 		await mount();
 		const session = '[data-session-id="c1"]', folderRow = 'button[data-testid="sidebar-folder-f1"]';
-		// Rename ended with Enter or Esc, however it began: the row.
 		usingKeyboard(); focused = undefined;
 		focusWhenLost(session);
 		await tick();
 		assert.equal(focusedName(), "c1");
-		// Rename ended by a click on blank space, even one begun with the Menu key: the page keeps focus.
 		usingPointer(); focused = undefined;
 		focusWhenLost(session);
 		await tick();
 		assert.equal(focusedName(), null);
-		// New subfolder's field left from the keyboard: the folder row.
 		usingKeyboard(); focused = undefined;
 		focusWhenLost(folderRow);
 		await tick();
 		assert.equal(focusedName(), "sidebar-folder-f1");
-		// New subfolder's field left by a click on blank space: the page keeps focus.
 		usingPointer(); focused = undefined;
 		focusWhenLost(folderRow);
 		await tick();
 		assert.equal(focusedName(), null);
-		// The field left for somewhere real (Tab to the search box): kept.
 		usingKeyboard(); focused = byId("session-search");
 		focusWhenLost(folderRow);
 		await tick();
@@ -466,8 +434,6 @@ describe("session rows from the keyboard", () => {
 	});
 });
 
-/** A real MenuShell closed the ways the sidebar's menus close: an item, Esc
- *  and a click away, each through closeMenuToRow as sidebar.tsx does. */
 function MenuHarness() {
 	const anchor = React.useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = React.useState(false);
@@ -505,7 +471,7 @@ describe("a real MenuShell gives focus back to its row when the keyboard opened 
 		});
 		await tick();
 		assert.ok(document.querySelector('[data-testid="test-menu"]'), "the menu is open");
-		byId("item").focus(); // the keyboard is in the menu
+		byId("item").focus();
 	};
 	const closed = () => document.querySelector('[data-testid="test-menu"]') === null;
 
@@ -561,7 +527,6 @@ describe("a real MenuShell gives focus back to its row when the keyboard opened 
 	});
 });
 
-/** Rows as a live list: `ids` changes as the server's list does. */
 function LiveList({ ids, hidden = false }: { ids: string[]; hidden?: boolean }) {
 	const search = React.useRef<HTMLInputElement>(null);
 	const list = React.useRef<HTMLDivElement>(null);
@@ -588,7 +553,7 @@ describe("focus survives the list changing under it (#358 review)", () => {
 		await render(<LiveList ids={["a", "b", "c"]} />);
 		usingKeyboard();
 		rowOf("b").focus();
-		await show(["a", "c"]); // b deleted from another client
+		await show(["a", "c"]);
 		assert.equal(focusedName(), "c", "the next row");
 		await show(["a"]);
 		assert.equal(focusedName(), "a", "c was last: the previous row");
@@ -600,15 +565,15 @@ describe("focus survives the list changing under it (#358 review)", () => {
 		await render(<LiveList ids={["a", "b", "c"]} />);
 		usingKeyboard();
 		rowOf("c").focus();
-		focused = undefined; // a browser blurs the moved node
-		await show(["c", "a", "b"]); // c got activity and moved to the top
+		focused = undefined;
+		await show(["c", "a", "b"]);
 		assert.equal(focusedName(), "c");
 		await act(async () => { dom.document.body.dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true })); });
-		focused = undefined; // the click landed on blank space
+		focused = undefined;
 		await show(["c", "b", "a"]);
 		assert.equal(focusedName(), null, "not pulled back after a click");
 		byId("session-search").focus();
-		focused = undefined; // Esc in the search leaves it
+		focused = undefined;
 		await show(["a", "b", "c"]);
 		assert.equal(focusedName(), null, "focus last on the search: no row takes it");
 	});
@@ -617,16 +582,16 @@ describe("focus survives the list changing under it (#358 review)", () => {
 		await render(<LiveList ids={["a", "b", "c"]} />);
 		usingKeyboard();
 		rowOf("b").focus();
-		await show(["x", "y", "a", "b", "c"]); // two newer sessions above
+		await show(["x", "y", "a", "b", "c"]);
 		assert.equal(focusedName(), "b");
-		await show(["x", "y", "a", "c"]); // b deleted
+		await show(["x", "y", "a", "c"]);
 		assert.equal(focusedName(), "c", "the row after b, not the one at b's first place");
 	});
 
 	it("a row a click focused isn't kept (#358 round 2)", async () => {
 		await render(<LiveList ids={["a", "b", "c"]} />);
 		usingPointer(rowOf("b"));
-		rowOf("b").focus(); // the browser focuses a clicked button
+		rowOf("b").focus();
 		await show(["a", "c"]);
 		assert.equal(focusedName(), null, "no row takes focus for a click");
 	});
@@ -638,7 +603,7 @@ describe("focus survives the list changing under it (#358 review)", () => {
 		byId("composer").focus();
 		await show(["a", "c"]);
 		assert.equal(focusedName(), "composer");
-		focused = undefined; // the composer let go of focus
+		focused = undefined;
 		await show(["a"]);
 		assert.equal(focusedName(), null, "focus last in the composer: no row takes it");
 	});
@@ -654,9 +619,6 @@ describe("focus survives the list changing under it (#358 review)", () => {
 	});
 });
 
-/** A list whose row is deleted through a dialog, the neighbour hand-off wired
- *  as sidebar.tsx wires it (afterRender in the list's layout effect). An id
- *  "folder:<id>" is a folder row. */
 const handoff = createNeighborHandoff(() => document.querySelector('[data-testid="session-rows"]'));
 function NeighborList({ ids }: { ids: string[] }) {
 	React.useLayoutEffect(() => { handoff.afterRender(); });
@@ -678,11 +640,11 @@ describe("a row deleted from the keyboard hands focus to its neighbour (#358 rou
 	it("the next row still there, else the previous one, on the render that removes it", async () => {
 		await render(<NeighborList ids={["a", "b", "c"]} />);
 		handoff.arm(rowOf("b"));
-		byId("dialog-confirm").focus(); // the dialog takes focus
-		usingKeyboard(); // Enter on Delete
+		byId("dialog-confirm").focus();
+		usingKeyboard();
 		await show(["a", "b", "c"]);
 		assert.equal(focusedName(), "dialog-confirm", "nothing moves while the row is still there");
-		focused = undefined; // the dialog closed with the delete
+		focused = undefined;
 		await show(["a", "c"]);
 		assert.equal(focusedName(), "c");
 		handoff.arm(rowOf("c"));
@@ -728,20 +690,20 @@ describe("a row deleted from the keyboard hands focus to its neighbour (#358 rou
 
 	it("a dialog closed with the pointer lets go of the row its focus return lands on; closed from the keyboard, it keeps it (#358 prove)", async () => {
 		await render(<NeighborList ids={["a", "b", "c"]} />);
-		usingPointer(byId("dialog-confirm")); // Cancel clicked
+		usingPointer(byId("dialog-confirm"));
 		releaseRowAfterPointerClose(rowOf("b"), dom.document as unknown as Document);
-		rowOf("b").focus(); // the dialog gives focus back to its opener
+		rowOf("b").focus();
 		assert.equal(focusedName(), null, "let go: focus stays where the pointer put it");
 		rowOf("b").focus();
 		assert.equal(focusedName(), "b", "only that one return: a later focus stays");
-		usingKeyboard(); // Esc
+		usingKeyboard();
 		releaseRowAfterPointerClose(rowOf("b"), dom.document as unknown as Document);
 		focused = undefined;
 		rowOf("b").focus();
 		assert.equal(focusedName(), "b");
 		usingPointer(byId("dialog-confirm"));
 		releaseRowAfterPointerClose(rowOf("b"), dom.document as unknown as Document);
-		usingPointer(rowOf("b")); // the learner clicks the row before any return
+		usingPointer(rowOf("b"));
 		rowOf("b").focus();
 		assert.equal(focusedName(), "b", "a new input ends the watch");
 	});

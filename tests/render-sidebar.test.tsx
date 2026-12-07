@@ -1,13 +1,3 @@
-/**
- * Session-row render tests — the picker's status language (owner,
- * minimal-color round): ONE indicator, the braille spinner, present ONLY
- * while a teach turn is in flight; every other state (idle, question
- * pending) renders nothing — phases only advance, so phase-as-signal was
- * decoration, and question-pending is the dominant RESTING state (the
- * meta line's text carries it). Pure function of the list item, so SSR of
- * <SessionRow> pins every visible state. Same tsx classic-JSX shim as
- * render-cards.test.tsx.
- */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 
@@ -78,8 +68,6 @@ describe("SessionRow", () => {
 	});
 
 	it("the meta line: state replaces the count when the state is the useful fact", () => {
-		// Local noon: timeAgo renders the local date, so a fixed UTC instant
-		// lands on 2026-01-01 west of UTC.
 		const awaiting = render(item({ pendingQuestion: true, updatedAt: new Date(2026, 0, 2, 12).toISOString() }));
 		assert.ok(awaiting.includes("Waiting for input · 2026-01-02"), "awaiting meta keeps the existing date");
 		assert.ok(!awaiting.includes("messages"), "count yields to the state");
@@ -88,8 +76,6 @@ describe("SessionRow", () => {
 		const working = render(item({ busy: true }));
 		assert.ok(working.includes("Working…"), "working meta");
 
-		// Owner, typography round 5: the message count is dropped — it
-		// informed no decision. Idle meta is just how long ago.
 		const idle = render(item({ title: "Partial derivatives", messageCount: 7 }));
 		assert.ok(idle.includes("Partial derivatives"));
 		assert.ok(!idle.includes("messages"), "the count is gone (flip-flop: one line in sessionMeta)");
@@ -127,7 +113,6 @@ describe("timeAgo", () => {
 		assert.equal(timeAgo("2026-01-02T11:55:00.000Z", now), "5m ago");
 		assert.equal(timeAgo("2026-01-02T09:00:00.000Z", now), "3h ago");
 		assert.equal(timeAgo("2025-12-31T12:00:00.000Z", now), "2d ago");
-		// Local noon, so the local date is 2025-06-02 in every time zone.
 		const old = new Date(2025, 5, 2, 12).toISOString();
 		assert.equal(timeAgo(old, now), "2025-06-02", "beyond a week: ISO — unambiguous, sortable");
 	});

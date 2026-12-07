@@ -1,6 +1,3 @@
-/** Offline regressions: new raw side exchanges enter main history once,
- * after selected-request admission, without waiting for helper completion or
- * changing earlier context. Late activity stays queued for the next request. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -144,10 +141,6 @@ describe("reasoning option × side-request composition", () => {
 			let reads = 0; let agent: ReturnType<typeof createTeacherAgent>;
 			const validations: Array<{ hasLearner: boolean; references: number; off: number; on: number }> = [];
 			const contexts: TranscriptContext[] = [];
-			// FauxCore synthesizes nonzero prompt usage even when a response asks
-			// for zero. Use a genuinely zero-usage synthetic stream here so an
-			// internal tool call cannot hide the retained post-marker reasoning
-			// behind a newer usage anchor and accidentally make ON/OFF identical.
 			const streamFn: PiEngine["streamFn"] = (_model, context) => {
 				contexts.push(structuredClone(context));
 				const stream = createAssistantMessageEventStream();

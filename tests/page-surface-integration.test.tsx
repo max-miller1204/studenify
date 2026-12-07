@@ -25,8 +25,6 @@ const pages: Page[] = [
 	{ name: "Unavailable plugin view", path: "/plugins/fixture/missing", node: <PluginViewScreen pluginId="fixture" viewId="missing" />, floating: false, content: 'a[href="/"]' },
 ];
 
-/** Real page components and real surface host; only browser geometry/fetch are
- * synthetic. No application directory, model, audio or graph IO is performed. */
 async function withPage(page: Page, run: (f: {
 	document: Document;
 	controller: InteractionLayersController;
@@ -132,8 +130,6 @@ for (const page of pages) it(`${page.name}: covers page content but not native c
 		assert.equal(Number(frame.style.zIndex), 100 + layer!.order);
 		if (page.floating) {
 			assert.equal(Number(header.style.zIndex), Number(frame.style.zIndex));
-			// A later main-pane picker retains the higher shared rank. The
-			// floating chrome must not rise above unrelated foreground views.
 			const picker = f.document.createElement("div"); f.document.querySelector("[data-page-main]")!.append(picker);
 			let unregister!: () => void;
 			await act(async () => { unregister = f.controller.register({ id: "later-pane-picker", kind: "view", rootRef: { current: picker } }); });

@@ -97,7 +97,6 @@ test("sdkOnly relinks the lockfile's file: packages that a restored cache lost",
 		const directory = linkedPlugin(root, plugin, { ...API_LINK, "node_modules/other": { version: "1.0.0" } });
 		mkdirSync(path.join(directory, "node_modules", "other"), { recursive: true });
 		writeFileSync(path.join(directory, "node_modules", "other", "package.json"), "{}");
-		// What a Windows cache restore leaves: a plain folder instead of the link.
 		mkdirSync(path.join(directory, "node_modules", "learnharness-plugin-api"), { recursive: true });
 		setupPlugins(root, { sdkOnly: true, run: () => {} });
 		assertLinkedToSdk(directory);
@@ -135,7 +134,6 @@ test("contributor and CI entry points prepare plugins before typechecking or bui
 	assert.equal(pkg.scripts["plugins:setup"], "node scripts/setup-plugins.mjs");
 	const yaml = require("js-yaml") as { load(source: string): unknown };
 	type Step = { uses?: string; run?: string; if?: string };
-	// The nightly desktop jobs install cold: npm ci, then plugin setup, then the build.
 	const nightly = yaml.load(readFileSync(path.join(root, ".github", "workflows", "nightly-desktop.yml"), "utf8")) as { jobs: Record<string, { steps: Step[] }> };
 	for (const [id, job] of Object.entries(nightly.jobs)) {
 		const gate = job.steps.findIndex(step => /^npm run (typecheck|build)$/.test(step.run ?? ""));
@@ -144,8 +142,6 @@ test("contributor and CI entry points prepare plugins before typechecking or bui
 		const setup = job.steps.findIndex(step => step.run === "npm run plugins:setup");
 		assert.ok(install >= 0 && install < setup && setup < gate, `nightly-desktop.yml ${id}: clean-checkout gates require plugin setup first`);
 	}
-	// ci.yml installs through setup-deps: a fresh install runs plugin setup after
-	// npm ci, and a cache hit still regenerates the SDK types.
 	const action = yaml.load(readFileSync(path.join(root, ".github", "actions", "setup-deps", "action.yml"), "utf8")) as { runs: { steps: Step[] } };
 	const install = action.runs.steps.find(step => step.run?.includes("npm ci"));
 	assert.ok(install?.run && install.run.indexOf("npm ci") < install.run.indexOf("npm run plugins:setup"), "setup-deps: npm ci, then plugin setup");

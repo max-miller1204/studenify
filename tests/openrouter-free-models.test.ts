@@ -56,8 +56,6 @@ describe("bundled OpenRouter free catalog (offline, no live discovery)", { concu
 			assert.throws(() => piEngineForSpec({ provider: "openrouter", id }), /isn't available right now/);
 		}
 		assert.equal(callCost({ inputTokens: 1, outputTokens: 1 }, "openrouter:removed/no-such-model"), null);
-		// A model Pi's catalog retired keeps its recorded price for usage already spent
-		// (src/server/retired-models.ts), but never runs.
 		assert.equal(callCost({ inputTokens: 1, outputTokens: 1 }, "openrouter:openai/gpt-3.5-turbo"), (0.5 + 1.5) / 1_000_000);
 	});
 });

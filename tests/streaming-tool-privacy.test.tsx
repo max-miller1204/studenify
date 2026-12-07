@@ -1,8 +1,3 @@
-/**
- * What a tool call shows before its result is final: only a tool's declared, primitive
- * input fields, and never the arguments of a problem or plugin tool, which can carry the
- * hidden solution and tests (#388).
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -29,8 +24,6 @@ describe("a successful plugin pose before its result joins the record", () => {
 	] as unknown as LhMessage[];
 
 	it("is recognised from the result its execution stored, so no generic card draws its input", () => {
-		// tool_execution_end for the pose has landed; the slow grep is still running and turn_end,
-		// which appends the tool results to the record, has not.
 		const executions = new Map<string, LiveExecution>([["pose", {
 			isError: false, output: { pluginProblem: snapshot },
 			result: { content: [{ type: "text", text: "Problem posed" }], details: { pluginProblem: snapshot }, isError: false },

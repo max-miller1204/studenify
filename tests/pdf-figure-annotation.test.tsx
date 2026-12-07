@@ -1,15 +1,3 @@
-/**
- * Annotating a figure on a page of the learner's PDF — deterministic, zero network:
- *
- *   1. crop rendering (real pdfjs + Skia): only the crop is rasterized, sized
- *      by fitLongSide, and bad crops are refused
- *   2. pixel boxes → page fractions (clamping, the minimum size)
- *   3. visual with pdf: the dispatch-time gate and the raw input on the job
- *   4. the maker in PDF mode (fake model + fake source): sees the page, crops,
- *      annotates the crop; re-crops discard the SVG; whole page; not found
- *   5. the job runner end to end on a real PDF: only the final crop is stored
- */
-
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -55,10 +43,7 @@ after(() => {
 	visualModelOverride.current = undefined;
 });
 
-// ─── fixtures ────────────────────────────────────────────────────────────────
-
 const RED: [number, number, number] = [1, 0, 0];
-/** A US-letter page (612×792 pt) whose bottom-right quarter is a red block. */
 const QUARTER_PAGE = { rects: [{ x: 306, y: 0, width: 306, height: 396, rgb: RED }] };
 
 function file(name: string, bytes: Uint8Array | string): string {
@@ -67,7 +52,6 @@ function file(name: string, bytes: Uint8Array | string): string {
 	return p;
 }
 
-/** A two-page deck: page 1 blank, page 2 with the red quarter. */
 function deck(name: string): string {
 	return file(name, tinyPdf([{}, QUARTER_PAGE]));
 }
@@ -94,7 +78,6 @@ function decode(png: Buffer | string): { width: number; height: number; at(x: nu
 const isRed = ([r, g, b]: [number, number, number]) => r > 200 && g < 60 && b < 60;
 const isWhite = ([r, g, b]: [number, number, number]) => r > 230 && g > 230 && b > 230;
 
-/** A solid raster (a different color gives a different snapshot). */
 function raster(width: number, height: number, color = "#1144cc"): Buffer {
 	const canvas = createCanvas(width, height);
 	const context = canvas.getContext("2d");
@@ -103,7 +86,6 @@ function raster(width: number, height: number, color = "#1144cc"): Buffer {
 	return canvas.toBuffer("image/png");
 }
 
-/** A faux engine that snapshots every provider-facing context. */
 function scripted(steps: FauxResponseStep[]) {
 	const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
 	faux.setResponses(steps);
@@ -158,7 +140,6 @@ function fakeHeadless(): HeadlessApi & { svgCalls: string[] } {
 const marked = (width: number, height: number) =>
 	`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image href="${LEARNER_IMAGE_HREF}" x="0" y="0" width="${width}" height="${height}"/><circle cx="10" cy="10" r="6" fill="none" stroke="red" stroke-width="2"/></svg>`;
 
-/** A hand-made source: an 80×60 "page" whose crops are solid rasters of the crop's size. */
 async function fakeSource(page = 3) {
 	const sourcePath = "/learner/Courses/lec5.pdf";
 	const pageImage: PdfFigureImage = { ...(await learnerImageFromBytes(raster(80, 60, "#ffffff"), sourcePath)), page };
@@ -185,8 +166,6 @@ async function fakeSource(page = 3) {
 	};
 	return { source, crops, made };
 }
-
-// ─── 1. crop rendering ───────────────────────────────────────────────────────
 
 describe("PDF crop rendering (real pdfjs + Skia)", () => {
 	const pdf = file("quarter.pdf", tinyPdf([QUARTER_PAGE]));
@@ -240,7 +219,6 @@ describe("job-owned PDF page", () => {
 		try {
 			const { width, height } = source.pageImage;
 			assert.ok(width > height);
-			// /Rotate 90 moves the PDF's bottom-right block to display bottom-left.
 			const preview = decode(source.pageImage.data);
 			assert.ok(isRed(preview.at(Math.floor(width / 4), Math.floor(3 * height / 4))));
 			assert.ok(isWhite(preview.at(Math.floor(3 * width / 4), Math.floor(height / 4))));
@@ -277,8 +255,6 @@ describe("job-owned PDF page", () => {
 	});
 });
 
-// ─── 2. pixel box → page fractions ──────────────────────────────────────────
-
 describe("cropFraction", () => {
 	it("turns a pixel box into page fractions", () => {
 		assert.deepEqual(cropFraction({ x: 200, y: 150, width: 400, height: 300 }, 800, 600), { x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
@@ -296,8 +272,6 @@ describe("cropFraction", () => {
 		assert.throws(() => cropFraction({ x: Number.NaN, y: 0, width: 100, height: 100 }, 800, 600), /must be numbers/);
 	});
 });
-
-// ─── 3. visual with pdf: dispatch ────────────────────────────────────────────
 
 describe("visual with a PDF page: dispatch", () => {
 	function fakeJobs() {
@@ -392,8 +366,6 @@ describe("visual with a PDF page: dispatch", () => {
 		await assert.rejects(checkPdfPage("lh-no-such-deck.pdf", 1), (err: Error) => err.message.includes(path.join(os.homedir(), "lh-no-such-deck.pdf")));
 	});
 });
-
-// ─── 4. the maker in PDF mode ────────────────────────────────────────────────
 
 describe("visual maker with a PDF page (fake model + fake source)", () => {
 	it("shows the page, crops the figure, and annotates the crop", async () => {
@@ -530,8 +502,6 @@ describe("visual maker with a PDF page (fake model + fake source)", () => {
 	});
 });
 
-// ─── 5. the job runner on a real PDF ─────────────────────────────────────────
-
 describe("visual job runner with a PDF page", () => {
 	function testRunner() {
 		const steers: SteerMessage[] = [];
@@ -570,8 +540,6 @@ describe("visual job runner with a PDF page", () => {
 		headlessOverride.current = fakeHeadless();
 		visualModelOverride.current = scripted([
 			() => {
-				// The model has the red preview by this point. Replace its file
-				// with a two-page blank PDF before the tool asks for a fresh crop.
 				fs.writeFileSync(p, tinyPdf([{}, {}]));
 				return fauxAssistantMessage([fauxToolCall("crop_page", box, { id: "c1" })], { stopReason: "toolUse" });
 			},

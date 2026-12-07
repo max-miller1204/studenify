@@ -64,7 +64,6 @@ function fixture() {
 		const event = new dom.window.Event("keydown", { bubbles: true, cancelable: true });
 		Object.assign(event, { key, ...extra });
 		await act(async () => {
-			// linkedom lacks window capture: invoke the provider's exact step.
 			controller?.captureKeyDown(event as unknown as KeyboardEvent);
 			target.dispatchEvent(event);
 		});

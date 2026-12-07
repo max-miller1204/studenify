@@ -1,5 +1,3 @@
-/** Static native SVG rendering, bounded render-only repairs, strict annotation
- * input, and native failures that never dispatch a browser or system Chrome. */
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import childProcess from "node:child_process";
@@ -91,9 +89,6 @@ describe("native renderSvg (resvg only)", () => {
 	});
 
 	it("viewBox-only SVG gets the 900px-wide default", async () => {
-		// No width attr anywhere (svgViewport grabs the FIRST width= in the
-		// document — children included — a pre-existing quirk kept for
-		// parity; use a circle so the default branch is exercised).
 		const svg =
 			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><circle cx="150" cy="100" r="90" fill="#aa5533"/></svg>';
 		const png = await realHeadless.renderSvg(svg);
@@ -118,7 +113,6 @@ describe("native renderSvg (resvg only)", () => {
 		const png = await realHeadless.renderSvg(svg);
 		const f = pngFacts(png);
 		assert.equal(f.w, 300);
-		// A blank 300x100 white PNG is ~300 bytes; glyphs push it well past.
 		assert.ok(png.length > 1000, `text rendered (png ${png.length} bytes > 1000)`);
 	});
 });

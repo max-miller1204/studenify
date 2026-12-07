@@ -1,13 +1,3 @@
-/**
- * Chat replies and the reasoning panel render model output. A remote image
- * there loads as soon as it renders, so ![x](https://host/?d=...) would send
- * data out with no click. Both renderers block remote images. (data: images
- * were already blocked by Streamdown's sanitize step; the app's image and
- * SVG cards don't render through markdown.)
- *
- * Classic JSX transform under tsx: React must be a global (see
- * render-markdown.test.tsx).
- */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 

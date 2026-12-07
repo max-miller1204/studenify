@@ -1,12 +1,3 @@
-/**
- * A subscription outage is not missing setup. Over desktop IPC, with the reply
- * shapes the Electron owners send: a native snapshot request answered
- * `ok: false`, and a ChatGPT `models` reply whose status carries
- * `catalogError` with an empty catalog. While the latest check (ordered by
- * when it started) failed and the runtime is still connected, every path that
- * runs the model answers a retryable 503 subscription_unreachable. A snapshot
- * that says "not connected", or a lost runtime, is the 422 setup refusal.
- */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -46,7 +37,6 @@ const COPILOT = "github-copilot-subscription";
 const COPILOT_MODEL = piModels().getModels("github-copilot")[0]!.id;
 const GPT = piModels().getModel("openai", "gpt-5")!.id;
 
-// ── the desktop owner, over IPC ─────────────────────────────────────────────
 type Ask = { channel: string; id: string; op: string };
 type Native = "fails" | "connected" | "disconnected" | "hold";
 let native: Native = "fails";
@@ -55,10 +45,7 @@ let holdChatGPT = false;
 let revision = 0;
 const held: Ask[] = [];
 let snapshotAsks = 0;
-let slowNative = false; // answer native asks a macrotask later, as real IPC does
-// The ChatGPT owner as Electron runs it: each models() answer comes a macrotask
-// later and is preceded by a state push (electron/chatgpt.cjs pushes after every
-// failed load and on recovery, before the reply).
+let slowNative = false;
 let electronChatGPT = false;
 let modelAsks = 0;
 const ipc = (message: unknown) => (process.emit as (event: string, value: unknown) => boolean)("message", message);
@@ -74,8 +61,6 @@ function answer(ask: Ask) {
 		if (mode === "fails") return ipc({ channel: ask.channel, id: ask.id, op: ask.op, ok: false, error: "Subscription connection failed." });
 		return ipc({ channel: ask.channel, id: ask.id, op: ask.op, ok: true, value: nativeSnapshot(mode === "connected") });
 	}
-	// The ChatGPT owner never throws for a catalog failure: it answers with
-	// the error in its status and an empty catalog (electron/chatgpt.cjs models()).
 	if (electronChatGPT && ask.op === "models") ipc({ channel: ask.channel, kind: "state", stamp: stamp(), status: chatGPTStatus(), invalidate: "none" });
 	ipc({ channel: ask.channel, id: ask.id, op: ask.op, ok: true, value: { ...stamp(), status: chatGPTStatus(), accountId: "fixture", models: catalogError ? [] : [{ id: GPT, name: "Fixture" }] } });
 }
@@ -105,7 +90,6 @@ after(() => {
 beforeEach(() => { slowNative = false; electronChatGPT = false; native = "fails"; catalogError = "The ChatGPT model list could not be loaded."; holdChatGPT = false; held.length = 0; });
 const until = async (ready: () => boolean) => { while (!ready()) await new Promise((resolve) => setImmediate(resolve)); };
 
-// ── the paths ───────────────────────────────────────────────────────────────
 const pinned = (provider: string, id: string) => {
 	const chat = chatStore.createChat(`outage ${provider}`);
 	chatStore.saveSettings(chat.id, { model: { provider, id } });
@@ -213,8 +197,6 @@ test("a ChatGPT steer during a catalog outage parks on 403 even with cached back
 	assert.equal(response.status, 403);
 });
 
-// The job runner and extraction pipeline get the same gate chat-handler wires.
-// The engine resolves against the live catalog like production's, then runs scripted.
 const jobRunner = (engine: PiEngine, steers: unknown[], spec = { provider: COPILOT, id: COPILOT_MODEL }) => createJobRunner({
 	chatStore, jobStore, deliver: async (steer) => { steers.push(steer); },
 	engineFor: () => { piEngineForSpec(spec); return engine; },
@@ -241,7 +223,7 @@ test("a job spawn during a native outage waits with no setup refusal; a confirme
 	assert.equal(jobStore.getJob(refused)!.error, undefined, "the dock and dispatch card have no setup refusal to show");
 
 	native = "disconnected";
-	await refreshConnectionCatalog(COPILOT); // the snapshot says "not connected": the parked job wakes
+	await refreshConnectionCatalog(COPILOT);
 	await parked;
 	assert.equal(jobStore.getJob(refused)!.error, providerKeyMissing(COPILOT, ["cheap"]).error);
 	assert.equal(isProviderKeyRefusal(jobStore.getJob(refused)!.error), true, "a real disconnect is setup");
@@ -252,7 +234,7 @@ test("a job spawn during a native outage waits with no setup refusal; a confirme
 	const waiting = jobRunner(copilotEngine("The brief after the outage."), steers).runJob(recovered);
 	await until(() => jobStore.getJob(recovered)!.activity?.startsWith("waiting:") === true);
 	native = "connected";
-	await refreshConnectionCatalog(COPILOT); // any check that sees the connection wakes it
+	await refreshConnectionCatalog(COPILOT);
 	await waiting;
 	const done = jobStore.getJob(recovered)!;
 	assert.equal(done.status, "done");
@@ -268,7 +250,6 @@ test("an extraction run during an outage defers (retryable), a confirmed disconn
 			assert.deepEqual(error.envelope, subscriptionUnreachable(COPILOT));
 			return true;
 		});
-		// The failed check emptied the catalog: still an outage, not a gone model.
 		await assert.rejects(extraction.runExtraction(chatId), SubscriptionUnreachableError);
 		native = "disconnected";
 		await assert.rejects(extraction.runExtraction(chatId), ProviderKeyMissingError);
@@ -286,7 +267,7 @@ test("two jobs waiting on the same native outage never wake each other", async (
 	const runs = [jobRunner(copilotEngine("First brief."), steers).runJob(first), jobRunner(copilotEngine("Second brief."), steers).runJob(second)];
 	const waiting = (id: string) => jobStore.getJob(id)!.activity?.startsWith("waiting:") === true;
 	await until(() => waiting(first) && waiting(second));
-	await refreshConnectionCatalog(COPILOT); // another failed check, from a send or the picker
+	await refreshConnectionCatalog(COPILOT);
 	const asked = snapshotAsks;
 	await new Promise((resolve) => setTimeout(resolve, 100));
 	assert.equal(snapshotAsks, asked, "a repeat failed check notifies no one, so no wake refreshes again");
@@ -306,7 +287,7 @@ test("two jobs waiting on a ChatGPT outage never wake each other, though the own
 	const runs = [chatGPTJob(first, "First brief.", steers), chatGPTJob(second, "Second brief.", steers)];
 	const waiting = (id: string) => jobStore.getJob(id)!.activity === "waiting: ChatGPT could not be reached";
 	await until(() => waiting(first) && waiting(second));
-	await refreshConnectionCatalog("chatgpt"); // another failed load, from a send or the picker
+	await refreshConnectionCatalog("chatgpt");
 	const asked = modelAsks;
 	await new Promise((resolve) => setTimeout(resolve, 100));
 	assert.equal(modelAsks, asked, "a push that says nothing new notifies no one");
@@ -326,7 +307,7 @@ test("on ChatGPT recovery the owner's push wakes both waiting jobs before its re
 	const runs = [chatGPTJob(first, "First brief.", steers), chatGPTJob(second, "Second brief.", steers)];
 	await until(() => [first, second].every((id) => jobStore.getJob(id)!.activity?.startsWith("waiting:") === true));
 	catalogError = null;
-	void refreshConnectionCatalog("chatgpt"); // its recovery push wakes both jobs; their refreshes supersede each other
+	void refreshConnectionCatalog("chatgpt");
 	await Promise.all(runs);
 	for (const id of [first, second]) {
 		const job = jobStore.getJob(id)!;
@@ -364,7 +345,7 @@ test("a second manual extraction while the first waits on its connection check i
 		const extract = () => manualExtract(new Request("http://test/api/graph/coverage/extract", { method: "POST", body: JSON.stringify({ chatId }) }));
 		native = "hold";
 		assert.equal((await extract()).status, 202);
-		await until(() => held.length === 1); // the first run waits on its snapshot check
+		await until(() => held.length === 1);
 		assert.equal((await extract()).status, 409, "the waiting run is in flight");
 		assert.equal(held.length, 1, "the duplicate started no second check");
 		native = "connected";
@@ -377,7 +358,6 @@ test("a second manual extraction while the first waits on its connection check i
 	}
 });
 
-// Last: the desktop connection closes for the rest of this process.
 test("a lost desktop connection is the 422 setup refusal, not a lasting outage", async () => {
 	const chatId = pinned(COPILOT, COPILOT_MODEL);
 	await expect(send(chatId), 503, subscriptionUnreachable(COPILOT));

@@ -1,11 +1,3 @@
-/**
- * The packaged Windows app needs shiki and @shikijs/* at the top level of
- * package-lock.json. The NSIS installer turns Next's .next/node_modules/shiki-<hash>
- * link into a plain copy, and from that copy a package nested under
- * node_modules/@streamdown/code/node_modules cannot be resolved, so every page
- * answers 500. A lock regeneration can silently move them back.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";

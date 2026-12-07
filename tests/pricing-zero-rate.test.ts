@@ -1,5 +1,3 @@
-/** Zero-rate catalog entries: a free model keeps the $0.00 it cost when the call
- *  ran, and a paid plan with no per-token dollar rate is unknown, never $0.00. */
 import assert from "node:assert/strict";
 import test from "node:test";
 import { captureCallUsage, type DispatchedModel } from "../src/agent/pricing.ts";
@@ -35,7 +33,6 @@ test("a call on a zero-rate free model stores $0.00 and keeps it when the catalo
 	}
 });
 
-// Free-tier hosted APIs: NVIDIA's hosted catalog and Mistral's Labs models.
 test("free-tier hosted models store $0.00 and keep it when the catalog later prices them", () => {
 	for (const id of ["nvidia:moonshotai/kimi-k2.6", "nvidia:google/gemma-3-12b-it", "mistral:labs-devstral-small-2512", "mistral:labs-leanstral-1-5-1"]) {
 		const colon = id.indexOf(":");
@@ -50,7 +47,6 @@ test("free-tier hosted models store $0.00 and keep it when the catalog later pri
 			assert.equal(callCost(call, id), 0, `${id} stays $0.00 after the catalog prices it`);
 		});
 	}
-	// A retired free-tier entry keeps its $0.00 too.
 	assert.equal(callCost({ inputTokens: 100, outputTokens: 100 }, "nvidia:meta/llama-3.2-11b-vision-instruct"), 0);
 });
 
@@ -65,8 +61,6 @@ test("a zero-rate model the catalog does not list is not frozen at $0.00", () =>
 	assert.equal(captureCallUsage(usage, unlisted).costUsd, undefined);
 });
 
-// Literal ids: each of these ships all-zero rates and is not positively free, so
-// it stores nothing and reads as unknown, whatever list or pattern the code uses.
 const unknownCost = [
 	"qwen-token-plan:qwen3.7-max",
 	"qwen-token-plan-individual:qwen3.7-max",

@@ -9,18 +9,12 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-/** localStorage as one tab sees it. The browser keeps it per key; a tab's
- *  view can lag behind another tab's writes until `catchUp()` (a storage
- *  event's delivery). Writes go through to the shared store per key. */
 class TabStorage {
 	view = new Map<string, string>();
 	failGet = false;
 	failSet = false;
-	/** Keys whose reads throw. */
 	failKeys = new Set<string>();
-	/** Storage's quota, in characters of keys and values: a write that needs more is refused. */
 	quota: number | null = null;
-	/** Runs before each read (another tab writing in between). */
 	beforeGet: ((key: string) => void) | null = null;
 	constructor(readonly shared: Map<string, string>) { this.catchUp(); }
 	catchUp() { this.view = new Map(this.shared); }
@@ -48,15 +42,13 @@ const win = {
 
 const drafts = await import("../lib/composer-drafts.ts");
 const { COMPOSER_DRAFT_KEY_PREFIX, MAX_COMPOSER_DRAFTS, clearComposerDraftIfSent, flushComposerDrafts, readComposerDraft, writeComposerDraft } = drafts;
-// A second tab: its own copy of the module (its own unsaved drafts and timer).
-const secondCopy: string = "../lib/composer-drafts.ts?tab=b"; // a query string loads a separate module instance
+const secondCopy: string = "../lib/composer-drafts.ts?tab=b";
 const otherTab = (await import(secondCopy)) as typeof drafts;
 const { beginSessionDelete, beginSessionDeletes } = await import("../components/session-deletion.ts");
 
 const keyOf = (id: string) => COMPOSER_DRAFT_KEY_PREFIX + id;
 const stored = (id: string) => { const raw = shared.get(keyOf(id)); return raw === undefined ? undefined : (JSON.parse(raw) as { text: string; at: number }); };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-/** Run `fn` as the tab whose storage view is `tab`. */
 function asTab<T>(tab: TabStorage, fn: () => T): T {
 	const before = win.localStorage;
 	win.localStorage = tab as unknown as Storage;
@@ -164,7 +156,7 @@ describe("composer drafts per session", () => {
 		assert.equal(ids().length, MAX_COMPOSER_DRAFTS);
 		assert.ok(!ids().includes("unsaved_0") && ids().includes(`unsaved_${MAX_COMPOSER_DRAFTS + 4}`), "the newest unsaved drafts were kept");
 		shared.clear(); tabA.catchUp();
-		win.localStorage = null as unknown as Storage; // no storage at all
+		win.localStorage = null as unknown as Storage;
 		writeComposerDraft("chat_x", "");
 		put("chat_x", "saved by another tab meanwhile", 1); tabA.catchUp();
 		win.localStorage = tabA as unknown as Storage;
@@ -186,7 +178,7 @@ describe("composer drafts per session", () => {
 		put("chat_b", "B's saved draft", 1);
 		shared.set("some-other-app-key", "x".repeat(200));
 		tabA.catchUp();
-		tabA.quota = tabA.used() + 20; // full: no new draft fits
+		tabA.quota = tabA.used() + 20;
 		const long = "a long draft typed in A ".repeat(20);
 		writeComposerDraft("chat_a", long);
 		flushComposerDrafts();
@@ -194,7 +186,7 @@ describe("composer drafts per session", () => {
 		assert.equal(stored("chat_a"), undefined);
 		assert.equal(readComposerDraft("chat_a"), long, "A's draft waits in memory");
 		tabA.quota = null;
-		tabA.failSet = true; // a SecurityError on every write
+		tabA.failSet = true;
 		writeComposerDraft("chat_a", `${long}, more`);
 		flushComposerDrafts();
 		assert.equal(stored("chat_b")?.text, "B's saved draft", "B survives a refused write of any kind");
@@ -209,7 +201,7 @@ describe("composer drafts per session", () => {
 		for (let i = 0; i < MAX_COMPOSER_DRAFTS; i++) put(`other_${i}`, `other ${i}`, 100 + i);
 		tabA.catchUp();
 		assert.equal(ids().length, MAX_COMPOSER_DRAFTS + 1);
-		tabA.quota = tabA.used(); // full: the write is refused
+		tabA.quota = tabA.used();
 		writeComposerDraft("chat_a", "typed in A");
 		flushComposerDrafts();
 		assert.equal(stored("chat_b")?.text, "B's saved draft, the oldest", "B survives");
@@ -226,10 +218,9 @@ describe("composer drafts per session", () => {
 		assert.ok(!ids().includes("corrupt_1") && !ids().includes("corrupt_2"), "unreadable ones count as oldest");
 		assert.ok(ids().includes("old_0") && ids().includes("chat_new"));
 		assert.equal(ids().length, MAX_COMPOSER_DRAFTS);
-		// old_0 is the oldest, but another tab saves it again between the scan and the eviction.
 		let reads = 0;
 		tabA.beforeGet = (key) => {
-			if (key !== keyOf("old_0") || ++reads !== 3) return; // after both scans: right before its eviction
+			if (key !== keyOf("old_0") || ++reads !== 3) return;
 			put("old_0", "saved again in another tab", 999_999_999_999_999); tabA.catchUp();
 		};
 		writeComposerDraft("chat_newer", "one more");
@@ -255,13 +246,11 @@ describe("composer drafts per session", () => {
 			tabA.catchUp();
 			assert.equal(readComposerDraft("chat_a"), "", what);
 		}
-		// Ids that are Object.prototype's names are just keys.
 		for (const id of ["__proto__", "constructor"]) writeComposerDraft(id, `draft for ${id}`);
 		flushComposerDrafts();
 		assert.equal(readComposerDraft("__proto__"), "draft for __proto__");
 		assert.equal(readComposerDraft("constructor"), "draft for constructor");
 		assert.equal(Object.getPrototypeOf({}), Object.prototype);
-		// Writing over a corrupt value starts clean.
 		shared.set(keyOf("chat_a"), "{not json"); tabA.catchUp();
 		writeComposerDraft("chat_a", "fresh");
 		flushComposerDrafts();
@@ -290,12 +279,12 @@ describe("composer drafts per session", () => {
 	it(`keep at most ${MAX_COMPOSER_DRAFTS} drafts, never evicting the newest, even with a stopped or stepped-back clock`, () => {
 		const realNow = Date.now;
 		try {
-			Date.now = () => 1_000; // every write in the same millisecond
+			Date.now = () => 1_000;
 			for (let i = 0; i < MAX_COMPOSER_DRAFTS + 5; i++) { writeComposerDraft(`chat_${i}`, `draft ${i}`); flushComposerDrafts(); }
 			let ids = [...shared.keys()].map((key) => key.slice(COMPOSER_DRAFT_KEY_PREFIX.length));
 			assert.equal(ids.length, MAX_COMPOSER_DRAFTS);
 			assert.ok(!ids.includes("chat_0") && ids.includes(`chat_${MAX_COMPOSER_DRAFTS + 4}`), "the oldest went, the newest stayed");
-			Date.now = () => 5; // the clock stepped back
+			Date.now = () => 5;
 			writeComposerDraft("chat_late", "written after the clock stepped back");
 			flushComposerDrafts();
 			ids = [...shared.keys()].map((key) => key.slice(COMPOSER_DRAFT_KEY_PREFIX.length));
@@ -308,7 +297,6 @@ describe("composer drafts per session", () => {
 
 	it("never lose another tab's draft for another session, even when this tab's view of storage is behind", () => {
 		const tabB = new TabStorage(shared);
-		// Tab A saves session a's draft; tab B hasn't seen it yet.
 		writeComposerDraft("chat_a", "typed in tab A");
 		flushComposerDrafts();
 		asTab(tabB, () => {
@@ -319,7 +307,6 @@ describe("composer drafts per session", () => {
 		assert.equal(stored("chat_a")?.text, "typed in tab A", "B's save kept A's draft");
 		assert.equal(stored("chat_b")?.text, "typed in tab B");
 		assert.equal(asTab(tabB, () => otherTab.readComposerDraft("chat_a")), "typed in tab A");
-		// The same session from both tabs: the last writer wins.
 		writeComposerDraft("chat_c", "A's version");
 		asTab(tabB, () => otherTab.writeComposerDraft("chat_c", "B's version"));
 		flushComposerDrafts();
@@ -333,8 +320,8 @@ describe("composer drafts per session", () => {
 		flushComposerDrafts();
 		tabB.catchUp();
 		assert.equal(asTab(tabB, () => otherTab.readComposerDraft("chat_a")), "old", "tab B shows it");
-		writeComposerDraft("chat_a", ""); // tab A sends it
-		asTab(tabB, () => otherTab.flushComposerDrafts()); // tab B leaves the session
+		writeComposerDraft("chat_a", "");
+		asTab(tabB, () => otherTab.flushComposerDrafts());
 		assert.equal(stored("chat_a"), undefined);
 	});
 

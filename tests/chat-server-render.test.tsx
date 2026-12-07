@@ -1,11 +1,3 @@
-/**
- * Issue #333: a session page's server render must not throw in React's
- * development build, where every useRef object is sealed (adding a property
- * to one throws). `next dev` answered direct loads of teaching, probe and
- * practice sessions with 500, because the chat view added `changed` to its
- * view-reader refs during render. Rendered here with react-dom/server under
- * the test runner's NODE_ENV (not "production": React's development build).
- */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -24,7 +16,6 @@ import { SettingsDialogProvider } from "../components/settings/settings-dialog.t
 const router = { bfcacheId: "fixture", back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, async prefetch() {} };
 const quiet = () => ({ close() {}, onOpen() {}, onEvent() {} });
 
-/** The providers Next, app/layout.tsx and AppShell put around a session page. */
 function Shell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
 	return (
 		<AppRouterContext.Provider value={router}><PathnameContext.Provider value={pathname}>
@@ -48,10 +39,6 @@ describe("the chat view's server render", () => {
 		assert.equal(sealed, true, "this React build seals ref objects, so the test can catch a property added to one");
 	});
 
-	// The session pages the issue names, as scripts/smoke-file-paths.mjs seeds
-	// them: a teaching session waiting on a quiz, a probe question, and a
-	// practice problem (each mounts its dock and that dock's view reader), plus
-	// an empty session of each kind.
 	const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
 	const assistant = (id: string, content: unknown[]) => ({ id, role: "assistant", api: "anthropic-messages", provider: "anthropic", model: "synthetic", timestamp: 1, stopReason: "toolUse", usage, content });
 	const call = (id: string, name: string, args: unknown) => ({ type: "toolCall", id, name, arguments: args });
@@ -76,11 +63,6 @@ describe("the chat view's server render", () => {
 		});
 	}
 
-	// Issue #335: a failed call that shows its own card (the tool steps and a shared
-	// image) shows that card's Error, not "Retrying…". A call that errored back to
-	// the agent (questions, practice, plugin problems, dispatches, send_to_user) gets
-	// the quiet retry line: its card would draw nothing, a success, or the hidden
-	// answer in its arguments. An aborted call is silent for every tool.
 	const failure = (id: string, toolCallId: string, toolName: string, text: string) => ({ id, role: "toolResult", toolCallId, toolName, content: [{ type: "text", text }], isError: true, timestamp: 2 });
 	const renderCalls = (kind: "teach" | "practice", calls: { id: string; name: string; args: unknown; error?: string }[]) => renderToString(<Shell pathname="/chat/chat_failed"><Chat chatId="chat_failed" title="Failed call" kind={kind} initialMessages={[user, assistant("m_fail", calls.map(c => call(c.id, c.name, c.args))), ...calls.filter(c => c.error !== undefined).map(c => failure(`r_${c.id}`, c.id, c.name, c.error!))] as never} /></Shell>);
 	const renderFailed = (name: string, args: unknown, text: string, kind: "teach" | "practice" = "teach") => renderCalls(kind, [{ id: "call_fail", name, args, error: text }]);
@@ -149,8 +131,6 @@ describe("the chat view's server render", () => {
 		assert.ok(html.includes('data-testid="tool-retry"'));
 		assert.ok(!html.includes(SECRET), "the model solution stays hidden");
 	});
-	// A conclusion the learner stopped has no result: it never claims a verdict or shows a
-	// solution, including a legacy record whose conclude call carries its own solutionReveal.
 	const LEGACY = "LEGACY-SOLUTION-5521";
 	const posed = [assistant("m_pose", [call("call_pose", "problem", hidden)]), result("m_pose_result", "call_pose", "problem")];
 	const renderPractice = (messages: unknown[]) => renderToString(<Shell pathname="/chat/chat_stopped"><Chat chatId="chat_stopped" title="Stopped conclude" kind="practice" initialMessages={[user, ...messages] as never} /></Shell>);
@@ -170,7 +150,6 @@ describe("the chat view's server render", () => {
 		assert.ok(!html.includes(SECRET));
 	});
 	it("still shows a legacy conclude's own solution when its result settled", () => {
-		// A legacy pose committed no solution of its own; the conclude call carried it.
 		const legacyPose = [assistant("m_pose", [call("call_pose", "problem", { statement: "Compute 1 + 1.", mode: "recall" })]), result("m_pose_result", "call_pose", "problem")];
 		const html = renderPractice([...legacyPose, assistant("m_end", [call("call_end", "conclude", { outcome: "solved", verdict: "Done.", solutionReveal: LEGACY })]), result("m_end_result", "call_end", "conclude")]);
 		assert.ok(html.includes('data-testid="conclude-card"'));

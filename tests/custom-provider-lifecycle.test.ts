@@ -1,4 +1,3 @@
-/** Native Pi payloads with synthetic transport and owned scratch files only. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

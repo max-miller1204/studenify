@@ -1,10 +1,3 @@
-/**
- * Issue #332: per-call costUsd captured from the dispatched model at record
- * time so catalog price changes (Pi bump or pi.dev model-list refresh,
- * including mid-flight refreshes) never rewrite historical usage costs, while
- * older records without costUsd keep falling back to live catalog lookup then
- * RETIRED_MODELS without modifying files on disk.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -124,7 +117,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			const chatFile = path.join(scratch, "chats", `${chat.id}.json`);
 			const diskBefore = fs.readFileSync(chatFile, "utf8");
 
-			// Simulate a Pi bump changing the catalog model's rates 10x.
 			model.cost.input *= 10;
 			model.cost.output *= 10;
 			model.cost.cacheRead *= 10;
@@ -132,7 +124,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			const expectedAfter = calculateCost(model, structuredClone(raw)).total;
 			assert.notEqual(expectedAfter, expectedBefore);
 
-			// Every historical surface keeps the original recorded cost.
 			assert.equal(callCost(recordedStep, modelId), expectedBefore);
 			assert.equal(turnCost(chatStore.getChat(chat.id)!.turns![0]!), expectedBefore);
 			assert.equal(sessionCost(chatStore.getChat(chat.id)!).cost, expectedBefore);
@@ -151,7 +142,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(body.pricing.turnCosts.turn_before, expectedBefore);
 			assert.equal(fs.readFileSync(chatFile, "utf8"), diskBefore, "reading history must not rewrite the file");
 
-			// A new call recorded after the price change uses the new catalog price.
 			const afterStep = captureCallUsage(raw, model);
 			assert.equal(afterStep.costUsd, expectedAfter);
 			chatStore.appendTurnUsage(chat.id, {
@@ -204,7 +194,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal((await firstRes.json() as { pricing: { cost: number } }).pricing.cost, initialExpected);
 			assert.equal(fs.readFileSync(chatFile, "utf8"), beforeBytes, "tolerant read never rewrites old files");
 
-			// When catalog price changes, the old record without costUsd follows the live lookup.
 			model.cost.input *= 3;
 			model.cost.output *= 3;
 			const updatedExpected = calculateCost(model, structuredClone(raw)).total;
@@ -249,7 +238,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(recorded.costUsd, 8);
 			const jobUsage = accumulateJobUsage(undefined, transientId, captureJobUsageStep(raw, transient));
 
-			// Model is dropped from the catalog and is not in RETIRED_MODELS.
 			setModelCatalogOverlay(new Map());
 			assert.equal(piModels().getModel("openai", transient.id), undefined);
 			assert.equal(callCost(recorded, transientId), 8, "recorded call keeps its stored cost after retirement");
@@ -285,7 +273,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		const million = piUsage(1_000_000, 1_000_000);
 
 		try {
-			// Refresh #1: models arrive at their initial feed prices.
 			assert.equal(await refreshModelCatalog(), "updated");
 			const model1Refreshed = piModels().getModel("openrouter", refreshedId)!;
 			const model1Returned = piModels().getModel("openrouter", returnedRetiredId)!;
@@ -310,7 +297,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 				steps: [call1Returned],
 			});
 
-			// Refresh #2: pi.dev updates both models' prices.
 			feedRows = [makeRow(refreshedId, 10, 30), makeRow(returnedRetiredId, 8, 20)];
 			assert.equal(await refreshModelCatalog(), "updated");
 
@@ -329,16 +315,13 @@ describe("per-call stored costUsd (issue #332)", () => {
 				steps: [call2Refreshed],
 			});
 
-			// Earlier calls keep Refresh #1 prices; new call uses Refresh #2 price.
 			const pricing = sessionCost(chatStore.getChat(chat.id)!);
 			assert.equal(pricing.turnCosts.t_refresh_1, 4);
 			assert.equal(pricing.turnCosts.t_returned_1, 7);
 			assert.equal(pricing.turnCosts.t_refresh_2, 40);
 			assert.equal(pricing.cost, 51);
 
-			// Old record without costUsd on the returned retired model uses catalog-first (Refresh #2 price).
 			assert.equal(callCost({ inputTokens: 1_000_000, outputTokens: 1_000_000 }, `openrouter:${returnedRetiredId}`), 28);
-			// Old record without costUsd on an unlisted retired model keeps RETIRED_MODELS price ($0.25 + $0.75).
 			assert.equal(callCost({ inputTokens: 1_000_000, outputTokens: 1_000_000 }, "openrouter:openai/gpt-3.5-turbo:batch"), 1);
 		} finally {
 			setModelCatalogOverlay(new Map());
@@ -369,7 +352,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		t.mock.method(globalThis, "fetch", async (url: URL) => Response.json(url.pathname.endsWith("/openrouter") ? feedRows : []));
 		process.env.OPENROUTER_API_KEY = "synthetic-openrouter-key";
 
-		// 20k input + 20k output: $0.08 at $1/$3, $0.18 at $3/$6.
 		const raw = piUsage(20_000, 20_000);
 		const expectedDispatched = 0.08;
 
@@ -380,7 +362,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 
 			const release = deferred();
 
-			// 1. Main chat turn held in flight while catalog refreshes.
 			const chat = chatStore.createChat("inflight-main");
 			chatStore.saveSettings(chat.id, { model: { provider: dispatched.provider, id: dispatched.id } });
 			const req = new Request("http://localhost/api/chat", {
@@ -398,7 +379,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			const turnHandle = runningTurn(chat.id);
 			assert.ok(turnHandle);
 
-			// 2. Sub-agent job held in flight.
 			const job = jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "tc_inflight", input: { question: "q" } });
 			const runner = createJobRunner({
 				chatStore,
@@ -408,12 +388,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			});
 			const jobPromise = runner.runJob(job.id);
 
-			// 3. Plugin worker wired through createPluginInference: attempt 1 is
-			// dispatched before the refresh (calls ping tool), attempt 2 is
-			// dispatched after the refresh (calls submit_result). Because the
-			// worker keeps the base engine across attempts, attempt 2 proves
-			// plugin-workers.ts reads each call's dispatched model from the
-			// WeakMap rather than only using engine.model.
 			const pluginDir = path.join(scratch, "inflight-plugin");
 			const pluginAc = new AbortController();
 			const dispatchedSignal = deferred();
@@ -466,14 +440,12 @@ describe("per-call stored costUsd (issue #332)", () => {
 			const workerTask = workers.start("inflight-worker", { prompt: "go", input: {}, model: { provider: dispatched.provider, id: dispatched.id }, requestId: "req_inflight_1", purpose: "background" });
 			await dispatchedSignal.promise;
 
-			// Refresh the catalog while all three calls are in flight.
 			feedRows = [makeRow(3, 6)];
 			assert.equal(await refreshModelCatalog(), "updated");
 			const updated = piModels().getModel("openrouter", modelSlug)!;
 			const refreshedPrice = calculateCost(updated, structuredClone(raw)).total;
 			assert.ok(Math.abs(refreshedPrice - 0.18) < 1e-12);
 
-			// Release the in-flight calls and await settlement.
 			release.resolve();
 			await piTurnResponse(turnHandle).text();
 			await jobPromise;
@@ -482,7 +454,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(workerStreamCalls, 2);
 			pluginAc.abort();
 
-			// Every in-flight call must store the dispatched price ($0.08), never the refreshed price ($0.18).
 			const savedTurn = chatStore.getChat(chat.id)!.turns!.at(-1)!;
 			assert.equal(savedTurn.steps[0]!.costUsd, expectedDispatched);
 			assert.equal(sessionCost(chatStore.getChat(chat.id)!).cost, expectedDispatched);
@@ -491,14 +462,12 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(savedJob.usage?.calls?.[0]?.costUsd, expectedDispatched);
 			assert.equal(jobCost(savedJob), expectedDispatched);
 
-			// Worker attempt 1 was dispatched before the refresh ($0.08); attempt 2 was dispatched after ($0.18).
 			const savedWorker = workers.get(workerTask.id);
 			assert.equal(savedWorker.usage?.calls?.length, 2);
 			assert.equal(savedWorker.usage?.calls?.[0]?.costUsd, expectedDispatched);
 			assert.equal(savedWorker.usage?.calls?.[1]?.costUsd, refreshedPrice);
 			assert.ok(Math.abs((jobCost({ usage: savedWorker.usage }) ?? 0) - (expectedDispatched + refreshedPrice)) < 1e-12);
 
-			// A fresh call dispatched after the refresh records the refreshed price ($0.18).
 			assert.equal(captureCallUsage(raw, updated).costUsd, refreshedPrice);
 			assert.equal(callCost({ inputTokens: raw.input, outputTokens: raw.output }, modelId), refreshedPrice);
 		} finally {
@@ -514,7 +483,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		const expected = calculateCost(model, structuredClone(raw)).total;
 		const visionModel: Model<Api> = { ...model, input: ["text", "image"] };
 
-		// 1. Main chat turn (handleChatRequest) records costUsd on its turn step.
 		process.env.OPENROUTER_API_KEY = "synthetic-openrouter-key";
 		try {
 			const mainChat = chatStore.createChat("main-turn-cost");
@@ -532,7 +500,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(mainTurn.model, modelId);
 			assert.equal(mainTurn.steps[0]!.costUsd, expected);
 
-			// 2. Sub-agent job runner records costUsd on its job calls.
 			const jobChat = chatStore.createChat("job-runner-cost");
 			const job = jobStore.createJob({ kind: "research", chatId: jobChat.id, toolCallId: "tc_runner", input: { question: "q" } });
 			const runner = createJobRunner({
@@ -549,7 +516,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			delete process.env.OPENROUTER_API_KEY;
 		}
 
-		// 3. Compaction records costUsd on its appended turn.
 		const compactChat = chatStore.createChat("compaction-cost");
 		const big = (label: string) => newUserMessage(`${label}: ${"x".repeat(100 * 1024)}`);
 		chatStore.saveMessages(compactChat.id, [big("a"), big("b"), big("c"), newUserMessage("recent")]);
@@ -564,7 +530,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		}, compactChat.id);
 		assert.equal(chatStore.getChat(compactChat.id)!.turns!.at(-1)!.steps[0]!.costUsd, expected);
 
-		// 4. Side-chat records costUsd on its appended turn.
 		const sideChat = chatStore.createChat("side-cost");
 		const anchorMsg = { ...fauxAssistantMessage("First paragraph of explanation."), id: "msg_side_anchor" };
 		chatStore.saveMessages(sideChat.id, [newUserMessage("teach me"), anchorMsg as never]);
@@ -586,7 +551,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		assert.ok(typeof sideStep.costUsd === "number" && sideStep.costUsd > 0);
 		assert.equal(sideStep.costUsd, callCost({ ...sideStep, costUsd: undefined }, modelId));
 
-		// 5. Real extraction pipeline: chat extraction (extractor + auditor) and notes+image import (imageReader + notesExtractor + auditor).
 		const extChat = chatStore.createChat("real-extraction-chat");
 		const teachMsg = {
 			role: "assistant" as const,
@@ -603,7 +567,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		const chatFindings = { propositions: [{ id: "p1", name: "Monotone convergence", statement: "A bounded monotone sequence converges.", aliases: [], messageId: teachMsg.id }], chains: [] };
 		const notesFindings = { propositions: [{ id: "p2", name: "Light reactions", statement: "Light reactions produce ATP.", aliases: [] }], chains: [] };
 
-		// Also verify an in-flight extraction call freezes its dispatched model price across a catalog refresh.
 		initializeModelCatalog();
 		const route = piModels().getModels("openrouter").find((m) => m.api === "openai-completions")!;
 		const extSlug = "test/extraction-inflight";
@@ -618,7 +581,7 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(await refreshModelCatalog(), "updated");
 			const extDispatched = piModels().getModel("openrouter", extSlug)!;
 			const extRaw = piUsage(50_000, 10_000);
-			const extExpectedBefore = calculateCost(extDispatched, structuredClone(extRaw)).total; // 0.10 + 0.06 = 0.16
+			const extExpectedBefore = calculateCost(extDispatched, structuredClone(extRaw)).total;
 			const extRelease = deferred();
 
 			const chatPipeline = createExtractionPipeline({
@@ -634,7 +597,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 				},
 			});
 			const chatExtractPromise = chatPipeline.runExtraction(extChat.id);
-			// Refresh the catalog while chat extraction is in flight.
 			extFeed = [{ ...extFeed[0]!, cost: { input: 20, output: 60, cacheRead: 0, cacheWrite: 0 } }];
 			assert.equal(await refreshModelCatalog(), "updated");
 			extRelease.resolve();
@@ -648,7 +610,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			delete process.env.OPENROUTER_API_KEY;
 		}
 
-		// Notes + image import exercises imageReader, notesExtractor, and auditor call sites.
 		const samplePng = fs.readFileSync(path.resolve("tests/fixtures/images/sample.png"));
 		const notesPipeline = createExtractionPipeline({
 			chatStore,
@@ -669,7 +630,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		assert.equal(notesRun.stages.extractor.steps[0]!.costUsd, expected);
 		assert.equal(notesRun.stages.auditor.steps[0]!.costUsd, expected);
 
-		// 6. Plugin worker records costUsd in its task usage.
 		const taskDir = path.join(scratch, "plugin-worker-tasks");
 		const ac = new AbortController();
 		const workers = createPluginWorkerService({
@@ -700,7 +660,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		const baseRoute = piModels().getModel("openrouter", "openrouter/auto")!;
 		assert.ok(baseRoute, "bundled $0 router placeholder exists");
 
-		// Drive unpriced providers through the shared job runner recording path.
 		for (const [provider, id] of [
 			["chatgpt", "gpt-5"],
 			["github-copilot-subscription", "gpt-5"],
@@ -723,9 +682,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(callCost({ ...savedCall, costUsd: 0 }, modelId), null, `${modelId} must stay unpriced even with stray costUsd`);
 		}
 
-		// Drive a $0 placeholder model (not known to be free) through real recording
-		// paths (job runner and compaction). Must leave costUsd absent so a later
-		// catalog price can price it at read time instead of freezing $0 forever.
 		const placeholder = baseRoute;
 		const placeholderId = `${placeholder.provider}:${placeholder.id}`;
 		const originalPlaceholderCost = structuredClone(placeholder.cost);
@@ -765,7 +721,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			Object.assign(placeholder.cost, originalPlaceholderCost);
 		}
 
-		// Unknown/faux model with $0 rates omits costUsd and stays unpriced at read time.
 		const unknownModel: Model<Api> = { ...baseRoute, provider: "unknown", id: "model", name: "Unknown", cost: zeroRates };
 		const unknownChat = chatStore.createChat("unknown-zero");
 		const unknownJob = jobStore.createJob({ kind: "research", chatId: unknownChat.id, toolCallId: "tc_unknown", input: { question: "q" } });
@@ -779,7 +734,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 		assert.equal(savedUnknown.usage?.calls?.[0]?.costUsd, undefined, "unknown $0 placeholder must not store costUsd");
 		assert.equal(jobCost(savedUnknown), null, "unknown model without costUsd stays unpriced");
 
-		// Known free API models store costUsd: 0 via real recording paths and stay $0 even if later repriced.
 		for (const freeId of ["openrouter/free", "recursive/flint-v1.0:free"]) {
 			const freeModel = piModels().getModel("openrouter", freeId)!;
 			assert.ok(freeModel, `known free model exists: ${freeId}`);
@@ -803,7 +757,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			}
 		}
 
-		// Free detection uses the model id only (a free path segment or :free/-free//free token), never the display name.
 		for (const freeVariant of ["vendor/free/preview", "free/preview", "vendor/model-free-v2", "vendor/model:free-beta", "beam-free"]) {
 			const model: Model<Api> = { ...baseRoute, id: freeVariant, name: "Preview", cost: zeroRates };
 			assert.equal(captureCallUsage(raw, model).costUsd, 0, `${freeVariant} must record $0 even when display name omits free`);
@@ -817,7 +770,6 @@ describe("per-call stored costUsd (issue #332)", () => {
 			assert.equal(captureCallUsage(raw, model).costUsd, undefined, `${nonFreeVariant.id} (${nonFreeVariant.name}) must not freeze $0`);
 		}
 
-		// Invalid stored costUsd is honestly unpriced (null).
 		for (const bad of [-1, -0.0001, Number.NaN, Number.POSITIVE_INFINITY]) {
 			assert.equal(callCost({ inputTokens: 100, outputTokens: 50, costUsd: bad }, "openai:gpt-5"), null);
 		}

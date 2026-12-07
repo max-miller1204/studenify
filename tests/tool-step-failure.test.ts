@@ -1,9 +1,3 @@
-/**
- * Issue #335: what a failed tool step shows. The input a step shows is only the fields its
- * tool declares (src/core/tool-steps.ts), which must stay equal to the tools' own schemas;
- * a call rejected before it ran and a stopped call are told apart by their error text; a
- * conclusion reveals the problem's solution only when its own result settled cleanly.
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createFindTool } from "../src/agent/tools/find.ts";
@@ -30,7 +24,6 @@ describe("a tool step's declared input fields", () => {
 			show_image: createShowImageTool({ chatId: "c", chatStore: { saveImageSnapshot: () => { throw new Error("unused"); } } as never }) };
 		for (const [name, tool] of Object.entries(tools)) for (const [field, schema] of Object.entries(props(tool))) assert.equal(TOOL_STEP_FIELD_TYPES[field], kind(schema), `${name}.${field}`);
 		for (const fields of Object.values(TOOL_STEP_INPUT_FIELDS)) for (const field of fields) assert.ok(Object.hasOwn(TOOL_STEP_FIELD_TYPES, field), field);
-		// The record keeps what the model sent: a string where the schema says number or boolean.
 		assert.deepEqual(toolStepInput("read", { path: "a.md", offset: "2", limit: "2" }), { path: "a.md", offset: "2", limit: "2" });
 		assert.deepEqual(toolStepInput("grep", { pattern: "p", ignoreCase: "true", literal: "false" }), { pattern: "p", ignoreCase: "true", literal: "false" });
 		assert.deepEqual(toolStepInput("read", { path: { a: 1 }, offset: [2], limit: null }), {});

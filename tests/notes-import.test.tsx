@@ -192,8 +192,6 @@ it("alerts/notices stay plain and escaped", () => {
 	assert.match(notices, /role="status"/); assert.match(notices, /text-muted-foreground/); assert.doesNotMatch(notices, /text-red/);
 });
 
-// ── item 26: grouped code transport and the folder review ──
-
 const inFolder = (path: string, content = "x") => { const f = new File([content], path.split("/").at(-1)!); Object.defineProperty(f, "webkitRelativePath", { value: path }); return f; };
 const settle = async () => { for (let i = 0; i < 20; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
 

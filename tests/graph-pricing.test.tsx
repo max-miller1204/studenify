@@ -14,7 +14,7 @@ const summary = (runs: ExtractionRunUsage[]) => graphCostSummary({ chats: [{ tit
 const headline = (runs: ExtractionRunUsage[]) => renderToStaticMarkup(<GraphCostControl costs={summary(runs)} />);
 
 test("wholly unpriced historical graph costs render unknown, not known-zero dollars", () => {
-	const historical = run([usage()]); // missing long-cache split
+	const historical = run([usage()]);
 	const costs = summary([historical]);
 	assert.equal(costs.totalDollars, 0);
 	assert.equal(costs.unpricedRuns, 1);
@@ -57,7 +57,6 @@ test("a run with a priced extractor and an unpriced image reader shows its known
 	const html = headline([imageRun]);
 	assert.match(html, />\$0\.12 \+ 1 unpriced<\/button>/);
 	assert.doesNotMatch(html, />\u2014<\/button>/);
-	// The panel agrees with the headline: the extraction row keeps its known dollars and its mark.
 	const panel = renderToStaticMarkup(<GraphCostPanel costs={costs} />);
 	assert.match(panel, /Extraction[\s\S]*?\$0\.\d{3}[\s\S]*?\+1 unpriced/);
 	assert.equal((panel.match(/unpriced/g) ?? []).length, 3, "header, one stage row and the run row mark it; the header does not repeat its count");

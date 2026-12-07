@@ -65,7 +65,6 @@ it("the appearance mapping sets the transcript variable only when capped", () =>
 	assert.equal("--lh-transcript-max" in full, false);
 	const capped = appearanceVars(resolveAppearance({ transcriptMaxWidth: 64 }), DEFAULT_THEME);
 	assert.deepEqual(capped, { ...full, "--lh-transcript-max": "64rem" });
-	// The adaptive toggle is behavior, not a stylesheet variable.
 	assert.deepEqual(appearanceVars(resolveAppearance({ adaptiveQuestions: false }), DEFAULT_THEME), full);
 });
 
@@ -80,7 +79,6 @@ it("inline code and inline math never wrap on the session page; a span wider tha
 	for (const decl of ["white-space: nowrap", "display: inline-block", "max-width: 100%", "overflow-x: auto", "baseline-source: first"]) {
 		assert.ok(rule.includes(decl), decl);
 	}
-	// Display math keeps its own sideways scroller; only inline math is scoped.
 	assert.match(css, /\.katex-display \{\s*overflow-x: auto;/);
 });
 

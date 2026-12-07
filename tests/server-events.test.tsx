@@ -1,17 +1,7 @@
-/**
- * THE NOTIFICATION CHANNEL'S CLIENT HALF (push-architecture S3,
- * 2026-10-02): one EventSource per window fanned out through the hub.
- * The provider's ENTIRE effect body is wireSource(source, hub) — a plain
- * function — so these pins drive the real wiring with a fake source, no
- * React and no server: typed dispatch, resync-on-open, error isolation,
- * and close-stops-dispatch. The React glue around it (hooks/context) is
- * an adapter seam like lh:turn-state (untested by precedent).
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createNotifyHub, openEventsChannel, REOPEN_INITIAL_MS, REOPEN_MAX_MS, wireSource, type EventsChannelDeps, type NotifySource } from "../components/server-events.tsx";
 
-/** A source the test drives by hand — recordable, closable, honest. */
 function fakeSource() {
 	const events = new Map<string, Set<(data: string) => void>>();
 	const opens = new Set<() => void>();
@@ -52,7 +42,7 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 		hub.subscribe("turn-settled", (p) => got.push(`settled:${p.chatId}`));
 		src.push("turn-started", { chatId: "chat_wire" });
 		src.push("turn-settled", { chatId: "chat_wire" });
-		src.push("jobs-changed", { chatId: "chat_wire" }); // no subscriber — no-op
+		src.push("jobs-changed", { chatId: "chat_wire" });
 		assert.deepEqual(got, ["chat_wire", "settled:chat_wire"]);
 	});
 
@@ -63,7 +53,7 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 		let resyncs = 0;
 		hub.onResync(() => resyncs++);
 		src.open();
-		src.open(); // the reconnect case: same callback, fired again
+		src.open();
 		assert.equal(resyncs, 2);
 	});
 
@@ -86,7 +76,6 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 		wireSource(src, hub);
 		let calls = 0;
 		hub.subscribe("activity-changed", () => calls++);
-		// dispatch is the seam's own parser — feed it garbage directly
 		hub.dispatch("activity-changed", "{not json");
 		assert.equal(calls, 0);
 	});
@@ -107,7 +96,6 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 	});
 });
 
-/** A stand-in EventSource: listeners by name, a readyState the test sets. */
 class FakeEventSource {
 	readyState = 1;
 	onopen: (() => void) | null = null;
@@ -147,7 +135,7 @@ describe("openEventsChannel (the real EventSource adapter)", () => {
 		c.sources[0]!.onopen?.();
 		assert.equal(resyncs, 1);
 
-		c.sources[0]!.readyState = 2; // CLOSED: EventSource will not retry on its own
+		c.sources[0]!.readyState = 2;
 		c.sources[0]!.fire("error");
 		assert.equal(c.timers.length, 1);
 		assert.equal(c.timers[0]!.ms, REOPEN_INITIAL_MS);
@@ -183,7 +171,6 @@ describe("openEventsChannel (the real EventSource adapter)", () => {
 		c.page.visible?.();
 		assert.equal(c.sources.length, 2, "visible again: a new source right away");
 
-		// A timer that comes due while hidden waits for visibility too.
 		c.sources[1]!.readyState = 2;
 		c.sources[1]!.fire("error");
 		c.page.hidden = true;

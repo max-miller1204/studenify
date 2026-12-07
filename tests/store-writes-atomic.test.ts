@@ -1,13 +1,3 @@
-/**
- * Store rename failures (#403), plus the explicit Windows compatibility
- * policy for previously in-place vs previously atomic writers.
- * For each store, the save is made to fail at the rename:
- * the save must throw and the file on disk must be exactly what it was,
- * with no temp file left. Stores that write in place would never reach
- * the rename, so their saves would succeed and this test would fail. Runs
- * under its own isolated LH_DATA_DIR (set before any config-loading import).
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -35,7 +25,6 @@ after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
 const snapshot = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : null);
 
-/** Seed `file` with one good save, then make the next save's rename fail. */
 function assertAllOrNothing(t: TestContext, file: string, seed: () => void, save: () => void): void {
 	seed();
 	const before = snapshot(file);

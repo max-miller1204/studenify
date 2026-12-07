@@ -52,8 +52,6 @@ async function fixture(options: { missing?: boolean; available?: boolean; ready?
   return { state, draft, render, submit, get editorProps() { return editorProps; }, replaceRegistration(next?: ProblemRendererRegistration) { registration = next; } };
 }
 
-/** Match Chat's real runner reservation -> asynchronous dictation -> capture seam.
- * A synchronous prepare stub cannot expose the reservation's parent re-render. */
 async function preparingFixture() {
   const renderRoot = await dom();
   const draft: PluginProblemDraft = { submission: { status: "empty" }, thinking: "original thinking" };

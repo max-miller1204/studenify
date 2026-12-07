@@ -13,7 +13,6 @@ import {
 	type ColumnSpec,
 } from "../components/question-layout.ts";
 
-/** A text-like column: a fixed amount of "area" wrapped at the width. */
 function textColumn(area: number, opts: Partial<ColumnSpec> = {}): ColumnSpec {
 	return {
 		min: opts.min ?? 368,
@@ -28,7 +27,6 @@ describe("stacked width", () => {
 		assert.equal(stackedWidth(702, 0, 1800), 702);
 		assert.equal(stackedWidth(702, 900, 1800), 900);
 		assert.equal(stackedWidth(702, 2400, 1800), 1800);
-		// A narrow window: the container's own w-full shrink handles it.
 		assert.equal(stackedWidth(702, 900, 500), 702);
 	});
 });
@@ -52,13 +50,10 @@ describe("width grid", () => {
 
 describe("two-column widths", () => {
 	it("finds the lowest height, then narrows each column as far as that height allows", () => {
-		// Answers: short options — their height is flat from the floor.
 		const answer: ColumnSpec = { min: 368, preferredMin: 368, max: 600, height: () => 120 };
-		const question = textColumn(600 * 24 * 20); // 20 lines at 600px
+		const question = textColumn(600 * 24 * 20);
 		const solved = solveColumns(question, answer, 1400)!;
 		assert.ok(solved);
-		// The question takes its useful maximum (lowest height); the answer
-		// side stays at its floor because widening it cannot lower the card.
 		assert.equal(solved.question, 600);
 		assert.equal(solved.answer, 368);
 		assert.equal(solved.height, 480);
@@ -66,10 +61,9 @@ describe("two-column widths", () => {
 
 	it("narrows the question when the answers are the taller side at the optimum", () => {
 		const answer: ColumnSpec = { min: 368, preferredMin: 368, max: 600, height: () => 400 };
-		const question = textColumn(600 * 24 * 10); // 240px at 600, 400px+ only near 368
+		const question = textColumn(600 * 24 * 10);
 		const solved = solveColumns(question, answer, 1400)!;
 		assert.equal(solved.height, 400);
-		// Narrowest question width still within 400px: ceil(area/w/24)*24 <= 400 → 16 lines.
 		assert.ok(question.height(solved.question) <= 400);
 		assert.ok(question.height(solved.question - WIDTH_STEP) > 400 || solved.question === 368);
 		assert.equal(solved.answer, 368);
@@ -105,7 +99,6 @@ describe("two-column widths", () => {
 	});
 
 	it("a question diagram that cannot keep its natural width takes all the width beside the answer minimum", () => {
-		// A wide diagram: taller when wider, so the lowest height alone would shrink it.
 		const q: ColumnSpec = { min: 368, preferredMin: 1090, max: 1090, height: (w) => 200 + w * 0.2 };
 		const a = textColumn(40_000);
 		const tight = solveColumns(q, a, 1262)!;
@@ -114,10 +107,8 @@ describe("two-column widths", () => {
 			{ question: 1262 - 368, answer: 368, binding: true },
 		);
 		assert.equal(tight.height, Math.max(q.height(894), a.height(368)));
-		// The answer's own unbreakable minimum is kept.
 		const wideAnswer = { ...a, min: 420, preferredMin: 420 };
 		assert.equal(solveColumns(q, wideAnswer, 1262)!.question, 1262 - 420);
-		// No room even for the question's hard floor beside the answer: no columns.
 		assert.equal(solveColumns(q, a, 700), null);
 	});
 });
@@ -188,10 +179,6 @@ describe("height curves: measure once, decide by arithmetic", () => {
 	});
 
 	it("decides exactly as measuring every candidate width would, at every budget", () => {
-		// Realistic questions (2–30 lines at the floor) beside flat or
-		// wrapping options. The arithmetic decision compares only measured
-		// heights, so it equals a solve that measures on demand at the same
-		// candidate widths.
 		const text = (lines: number, max: number): ColumnSpec => ({ min: 368, preferredMin: 368, max, height: (w) => Math.ceil((lines * 368) / w) * 24 });
 		for (const lines of [2, 6, 12, 20, 30]) for (const answerLines of [0, 3, 10]) {
 			const q = text(lines, 700);

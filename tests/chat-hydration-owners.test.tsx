@@ -1,11 +1,3 @@
-/**
- * Issue #366 through the production owners of PathInput: text typed into a
- * server-rendered field before hydration must survive the owners' own mount
- * effects (ChatSessionComposer, ReadingThinkingField and Chat reset their
- * state from their first value in layout effects, after the field's), so
- * Send is enabled, Enter sends, the saved draft stays out of the way, and a
- * submitted check carries the reading notes.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -17,8 +9,8 @@ import { COMPOSER_DRAFT_KEY_PREFIX, flushComposerDrafts } from "../lib/composer-
 import type { LhMessage } from "../src/core/native-messages.ts";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 
-const values = new Map<string, string>(); // localStorage
-const session = new Map<string, string>(); // sessionStorage
+const values = new Map<string, string>();
+const session = new Map<string, string>();
 const mapStorage = (map: Map<string, string>) => ({
 	get length() { return map.size; },
 	key: (i: number) => [...map.keys()][i] ?? null,
@@ -28,14 +20,14 @@ const mapStorage = (map: Map<string, string>) => ({
 });
 const keyOf = (id: string) => COMPOSER_DRAFT_KEY_PREFIX + id;
 const storedText = (id: string) => { const raw = values.get(keyOf(id)); return raw === undefined ? undefined : (JSON.parse(raw) as { text: string }).text; };
-const posts: { url: string; body: unknown }[] = []; // every request that isn't a read
+const posts: { url: string; body: unknown }[] = [];
 
-let heldStream: ReadableStreamDefaultController<Uint8Array> | undefined; // an open reattach stream: the turn keeps running
+let heldStream: ReadableStreamDefaultController<Uint8Array> | undefined;
 let fixture: Awaited<ReturnType<typeof mountPluginChrome>> | undefined;
 let savedObserver: PropertyDescriptor | undefined;
 let savedSession: PropertyDescriptor | undefined;
 afterEach(async () => {
-	try { heldStream?.close(); } catch { /* already closed */ }
+	try { heldStream?.close(); } catch { }
 	heldStream = undefined;
 	await fixture?.close();
 	fixture = undefined;
@@ -56,7 +48,6 @@ const waitingOnCheck = [user, assistant("m_probe", [{ type: "text", text: "Lesso
 const model = { provider: "fixture", id: "fixture-model", name: "Fixture", input: ["text", "image"], reasoning: false, supportedLevels: ["off"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 8192, maxTokens: 1024 };
 const TYPED = "typed before hydration";
 type Props = Partial<React.ComponentProps<typeof Chat>>;
-/** Server-render the session, type into `selector`'s field, then hydrate. */
 async function hydrate(selector: string, props: Props = {}, saved?: string, composing = false, emptyAtMount = false) {
 	savedObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
 	savedSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
@@ -168,7 +159,7 @@ describe("text typed before hydration, through the production owners", () => {
 		const field = await hydrate(READING, { initialMessages: waitingOnCheck });
 		assert.equal(field.textContent, TYPED);
 		const doc = fixture!.document;
-		await press(field, { key: "Enter" }); // opens the waiting check, as the learner would
+		await press(field, { key: "Enter" });
 		await settle();
 		assert.equal(field.textContent, TYPED, "opening the check keeps the notes");
 		const radio = [...doc.querySelectorAll<HTMLElement>('[data-testid="question-dock"] [role="radio"]')].find((el) => el.querySelector("p")?.textContent === "2");
@@ -184,7 +175,6 @@ describe("text typed before hydration, through the production owners", () => {
 });
 
 describe("ChatSessionComposer hydrated on its own", () => {
-	/** The owner keeps the value it first rendered, as Chat does until something re-renders it. */
 	async function hydrateComposer(busy: boolean) {
 		savedObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
 		Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } });

@@ -1,5 +1,3 @@
-/** Actual shell functions with fake Electron/updater/filesystem. No app,
- * profile, network, timer or updater download/install operation is run. */
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
@@ -16,9 +14,7 @@ const mainRequire = createRequire(mainFile);
 function fixture({ packaged = true, updaterMissing = false, installRecord = null as string | null, platform = "darwin" } = {}) {
 	let settings: string | Error = JSON.stringify({ version: 1 });
 	const settingsReads: string[] = [];
-	// userData/desktop-update-install.json: written before an install, read once at launch.
 	const record = { text: installRecord, removed: false };
-	// The session's permission handlers createWindow installs (the last window's).
 	const permissions: { request?: (wc: unknown, permission: string, callback: (ok: boolean) => void, details: { requestingUrl?: string }) => void; check?: (wc: unknown, permission: string, origin: string) => boolean } = {};
 	const installArgs: unknown[][] = [];
 	const order: string[] = [];
@@ -28,7 +24,6 @@ function fixture({ packaged = true, updaterMissing = false, installRecord = null
 	const windows: FakeWindow[] = [];
 	let userData = "/fixture/custom-user-data";
 	let menu: { submenu?: { label?: string; click?: () => void | Promise<void> }[] }[] = [];
-	// Native dialogs: what each showed (with its parent window, if any) and the buttons to press.
 	const dialogs: { parent: unknown; options: { type?: string; title?: string; message: string; detail?: string; buttons: string[]; defaultId?: number; cancelId?: number } }[] = [];
 	const answers: number[] = [];
 	class FakeUpdater extends EventEmitter {
@@ -38,7 +33,6 @@ function fixture({ packaged = true, updaterMissing = false, installRecord = null
 		autoInstallOnAppQuit = true;
 		fullChangelog = false;
 		result: object | null = { updateInfo: { version: "0.3.7" } };
-		/** A version the feed offers (update-available), or null for none. */
 		offer: { version: string; releaseNotes?: unknown } | null = null;
 		failure: Error | null = null;
 		downloadFails = false;
@@ -84,16 +78,13 @@ function fixture({ packaged = true, updaterMissing = false, installRecord = null
 		webContents = new FakeWebContents();
 		minimized = false;
 		focused = false;
-		/** `show: false` windows stay hidden until shown (main shows them on ready-to-show). */
 		visible: boolean;
 		constructor(options?: { show?: boolean }) { super(); this.visible = options?.show !== false; windows.push(this); }
-		// The first paint (ready-to-show) comes after the current task, as in Electron.
 		loadURL() { this.webContents.loading = true; setImmediate(() => this.emit("ready-to-show")); }
 		isVisible() { return this.visible; }
 		isMinimized() { return this.minimized; }
 		isDestroyed() { return !windows.includes(this); }
 		restore() { this.minimized = false; }
-		// Focus arrives a moment later, as on Linux and Windows.
 		focus() { setImmediate(() => { for (const other of windows) other.focused = other === this; }); }
 		show() { this.visible = true; }
 		close() {
@@ -137,8 +128,6 @@ function fixture({ packaged = true, updaterMissing = false, installRecord = null
 	const context = createContext({
 		require: (id: string) => {
 			if (id === "electron") return electron;
-			// The actual dev readiness helper is tested separately; keep this
-			// updater shell fixture entirely offline and already ready.
 			if (id === "./dev-server-readiness.cjs") return { waitForDevServer: async () => {} };
 			if (id === "electron-updater") {
 				if (updaterMissing) throw new Error("missing updater");
@@ -421,7 +410,6 @@ describe("status observation never controls the updater", () => {
 		assert.equal(f.updater.checks, 1);
 		assert.deepEqual(f.order, ["download:0.3.9"]);
 		assert.deepEqual([f.state().status, f.state().downloadedVersion], ["downloaded", "0.3.9"]);
-		// A failed re-check still downloads the known offer.
 		const g = fixture(); g.run("setupAutoUpdater()");
 		g.updater.emit("update-available", { version: "0.3.8" });
 		g.updater.failure = new Error("offline"); g.updater.offer = { version: "0.3.8" };
@@ -448,13 +436,11 @@ describe("status observation never controls the updater", () => {
 		assert.equal(f.run("fixtureRestarts"), 1, "the bundled server stopped for the install starts again once it stopped");
 		f.updater.emit("error", new Error("a later background error"));
 		assert.equal(f.state().status, "downloaded", "a later error doesn't hide it");
-		// Install again works, and the failure no longer applies.
 		f.updater.failure = null;
 		f.run("fixtureChild.removeAllListeners('close')");
 		await f.run("serverProcess = fixtureChild; installUpdateNow()");
 		assert.deepEqual(f.installArgs, [[true, true], [true, true]]);
 		assert.equal(f.state().errorContext, null);
-		// An error from Install's own re-check is not an install failure.
 		const g = fixture(); g.run("setupAutoUpdater()");
 		g.updater.emit("update-downloaded", { version: "0.3.8" });
 		g.updater.checkForUpdates = function () { this.checks++; this.emit("error", new Error("feed down")); return Promise.reject(new Error("feed down")); };
@@ -480,7 +466,6 @@ describe("status observation never controls the updater", () => {
 
 	it("the reloaded window's first request to the new server carries the desktop session, as at launch (no Pair this device)", async () => {
 		const f = fixture(); const win = f.window();
-		// The window shows the old port's page; the navigation's request asks for the bearer at load time.
 		win.webContents.mainFrame.url = "http://127.0.0.1:9000/chat";
 		const bearers: unknown[] = [];
 		win.loadURL = ((url: string) => {
@@ -493,7 +478,6 @@ describe("status observation never controls the updater", () => {
 		f.run("startLocalServer = async () => { localOrigin = 'http://127.0.0.1:9555'; desktopSessionToken = 'session-token'; return 'http://127.0.0.1:9555'; }");
 		await f.run("restartLocalAfterFailedInstall()");
 		assert.deepEqual(bearers, ["Bearer session-token"]);
-		// And nothing loads before the server has its desktop session.
 		const g = fixture(); const other = g.window();
 		const otherLoads: string[] = [];
 		other.loadURL = ((url: string) => { otherLoads.push(url); }) as typeof other.loadURL;
@@ -670,12 +654,10 @@ describe("status observation never controls the updater", () => {
 		assert.equal(await claim(event, "not-applied:0.3.9"), false, "not the version the state carries");
 		for (const bad of ["install-failed:1", "anything", 7, "not-applied:../x"]) assert.equal(await claim(event, bad), false);
 		assert.throws(() => claim({ sender: {}, senderFrame: sender.mainFrame }, "not-applied:0.3.8"), /Untrusted/);
-		// Another window's page, reserving before the first page shows it.
 		const otherWin = f.run("createWindow(process.env.LH_DEV_URL).win") as { webContents: typeof sender };
 		const otherEvent = { sender: otherWin.webContents, senderFrame: otherWin.webContents.mainFrame };
 		assert.equal(await claim(event, "not-applied:0.3.8"), true, "reserved for this page");
 		assert.equal(await claim(otherEvent, "not-applied:0.3.8"), false, "not while another page holds it");
-		// The first page reloads (or closes) before showing it: its reservation goes back.
 		sender.emit("did-start-navigation");
 		assert.equal(await claim(otherEvent, "not-applied:0.3.8"), true, "the other page may take it now");
 		assert.equal(await ack(event, "not-applied:0.3.8"), false, "only the holder acks");
@@ -706,16 +688,14 @@ describe("status observation never controls the updater", () => {
 		f.run("fixtureReload()");
 		await settle();
 		assert.deepEqual([f.state().installFailedNotice, f.state().installFailedNoticeMessage], [1, "Couldn’t install the update."], "the reloaded page reads it, with its fixed text");
-		const page = {}; // a page's webContents, as main sees it
+		const page = {};
 		assert.equal(f.run("claimUpdateNotice")("install-failed:1", page), true);
 		assert.equal(f.run("ackUpdateNotice")("install-failed:1", page), true);
 		assert.equal(f.run("claimUpdateNotice")("install-failed:1", page), false);
-		// A later state change: no longer current, so no page shows it later.
 		f.updater.failure = null;
 		f.updater.emit("checking-for-update"); f.updater.emit("update-not-available", {});
 		f.run("setUpdateState(updateMachine.reduceOnCheckFailure(updateState, 'x', 'now'))");
 		assert.equal(f.state().installFailedNotice, undefined);
-		// Settings' Install (no sidebar source), Update everything (installPinned) and the menu raise none.
 		for (const start of ["installUpdateNow()", "updateActions.installPinned('0.3.8')"]) {
 			const g = fixture(); g.run("setupAutoUpdater()");
 			g.updater.emit("update-downloaded", { version: "0.3.8" });
@@ -725,7 +705,6 @@ describe("status observation never controls the updater", () => {
 			await settle();
 			assert.deepEqual([g.state().errorContext, g.state().installFailedNotice], ["install", undefined], start);
 		}
-		// No server to restart: the sidebar's notice comes at once.
 		const h = fixture(); h.run("setupAutoUpdater()");
 		h.updater.emit("update-downloaded", { version: "0.3.8" });
 		h.updater.failure = new Error("offline");
@@ -775,7 +754,6 @@ describe("status observation never controls the updater", () => {
 	});
 });
 
-/** The menu's click starts async work (its check, its dialog): let it run out. */
 const settleMenu = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); };
 
 describe("startup, timer, trusted IPC and menu wiring", () => {
@@ -827,7 +805,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		const win = f.windows[0]!;
 		const sender = win.webContents;
 		const install = f.handles.get("lh:update-install")!;
-		const foreign = f.untrustedWindow().webContents; // not registered by createWindow
+		const foreign = f.untrustedWindow().webContents;
 		f.updater.emit("update-downloaded", { version: "0.3.8" });
 		f.run("serverProcess = fixtureChild");
 		for (const bad of [
@@ -838,8 +816,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		]) assert.throws(() => install(bad), (error) => /Untrusted desktop request/.test(String(error)), JSON.stringify(Object.keys(bad)));
 		const ownUrl = sender.mainFrame.url;
 		for (const url of ["https://untrusted.invalid/", "http://127.0.0.1:9001/", "not a URL"]) {
-			sender.mainFrame.url = url; // Navigation changes the current frame's URL, not its identity.
-			// Errors from the main.cjs context are another realm's: match by message.
+			sender.mainFrame.url = url;
 			assert.throws(() => install({ sender, senderFrame: sender.mainFrame }), (error) => /Untrusted desktop request/.test(String(error)), url);
 		}
 		await settleMenu();
@@ -869,9 +846,9 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		const f = fixture(); await f.run("main()");
 		const first = f.windows[0]!;
 		first.close();
-		const panel = f.untrustedWindow(); // opened first, like the Switch server… panel
+		const panel = f.untrustedWindow();
 		f.run("createWindow(process.env.LH_DEV_URL)");
-		await settleMenu(); // painted
+		await settleMenu();
 		const app = f.windows.find((win) => win !== panel)!;
 		app.minimized = true;
 		await f.menuCheck();
@@ -879,7 +856,6 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		assert.equal(app.minimized, false, "the app window is restored");
 		assert.ok(f.dialogs[0]!.parent === app, "and the dialog sits on it");
 		assert.equal(f.windows.length, 2, "no second app window opened");
-		// Only the panel open: the app window is reopened for the dialog.
 		const g = fixture(); await g.run("main()");
 		g.windows[0]!.close();
 		const other = g.untrustedWindow();
@@ -892,7 +868,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	it("with no window the menu starts reopening one and checks at once, never waiting for a reconnect", async () => {
 		const f = fixture(); await f.run("main()");
 		f.windows[0]!.close();
-		f.run("reopenWindow = () => new Promise(() => {})"); // a reconnect that never ends
+		f.run("reopenWindow = () => new Promise(() => {})");
 		await f.menuCheck();
 		await settleMenu();
 		assert.equal(f.updater.checks, 1, "the check ran without waiting");
@@ -924,12 +900,10 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		f.run("dialog").showMessageBox = () => new Promise((resolve) => { answer = resolve; });
 		const clicked = f.menuCheck();
 		await settleMenu();
-		// An Update everything run starts, stages 0.3.9 and ends while "Update ready 0.3.8" is open.
 		f.updater.emit("update-downloaded", { version: "0.3.9" });
 		answer({ response: 0 });
 		await clicked; await settleMenu();
 		assert.deepEqual(f.installArgs, [], "never the 0.3.9 its dialog didn't name");
-		// A newer build the Restart's own re-check finds: nothing installs; the state offers it.
 		const g = fixture(); await g.run("main()");
 		g.updater.emit("update-downloaded", { version: "0.3.8" });
 		await g.run(`installUpdateNow({ expect: "0.3.8" })`);
@@ -976,7 +950,6 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		await f.menuCheck();
 		await settleMenu();
 		assert.deepEqual([f.dialogs[0]!.options.title, f.dialogs[0]!.parent], ["You're up to date!", null]);
-		// The activated window closed before its dialog: no parent either, never the panel.
 		const g = fixture(); await g.run("main()");
 		const gone = g.windows[0]!;
 		let release!: () => void;
@@ -1027,12 +1000,11 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	it("a replacement window that exists but isn't shown yet is no parent, locally and onto a server", async () => {
 		const f = fixture(); await f.run("main()"); await settleMenu();
 		f.windows[0]!.close();
-		await f.menuCheck(); // the dev shell reopens synchronously, hidden until its first paint
+		await f.menuCheck();
 		await settleMenu();
 		const replacement = f.windows[0]!;
 		assert.equal(replacement.visible, true, "it shows once painted");
 		assert.ok(f.dialogs[0]!.parent === null, "the dialog came first, so no parent");
-		// Onto a server: the server list's content window exists but isn't shown yet.
 		const g = fixture(); await g.run("main()"); await settleMenu();
 		g.run("var fixtureHidden = new BrowserWindow({ show: false }); serverList = { appWindow: () => fixtureHidden, show() {}, current: () => null }");
 		await g.menuCheck();
@@ -1047,7 +1019,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		let release!: () => void;
 		const original = f.updater.checkForUpdates.bind(f.updater);
 		f.updater.checkForUpdates = function () { this.checks++; return new Promise((resolve) => { release = () => resolve(original()); }); };
-		const clicked = f.menuCheck(); // reopens a hidden replacement, then the check is slow
+		const clicked = f.menuCheck();
 		await settleMenu();
 		const replacement = f.windows[0]!;
 		assert.equal(replacement.visible, true, "painted and shown while the check runs");
@@ -1070,7 +1042,6 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		await f.menuCheck();
 		await settleMenu();
 		assert.ok(f.dialogs[1]!.parent === null, "a hidden one is no parent");
-		// Updates unavailable, also before activation: the same rule.
 		const g = fixture({ packaged: false }); await g.run("main()"); await settleMenu();
 		await g.menuCheck();
 		await settleMenu();
@@ -1098,7 +1069,6 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		assert.equal(f.updater.downloads, 1);
 		assert.equal(f.state().status, "downloaded");
 		assert.equal(f.state().installFailedNotice, undefined);
-		// Later downloads nothing.
 		const later = fixture(); await later.run("main()");
 		later.updater.offer = { version: "0.3.8" };
 		later.answers.push(1);

@@ -29,7 +29,6 @@ const deps: SelfUpdaterDeps = {
 	setTimeout: () => 0, clearTimeout: () => {},
 };
 const updater = createSelfUpdater(deps);
-// selfUpdater()'s process singleton (src/server/self-update.ts), set before the routes load.
 (globalThis as Record<symbol, unknown>)[Symbol.for("learnharness.self-updater")] = updater;
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));

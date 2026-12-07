@@ -1,10 +1,3 @@
-/**
- * main.cjs's updater actions (electron/update-actions.cjs) against a fake
- * electron-updater: the pinned version, its download (an older download in
- * flight, a failed download over an older ready one, no listener left
- * behind), the pinned install, and the app menu's native dialogs, which
- * stay out of the way of an Update everything run.
- */
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
@@ -29,9 +22,7 @@ function fixture({ state = { status: "available", version: V72 } as State, offer
 	const current = { ...state };
 	const flags = {
 		running, installing: false, checkFails: false, downloadFails: false, inFlight: null as string | null, offered, pinnedFeed: null as string | null, activateFails: false,
-		/** Whether the menu's own check ran ({ checked }), and what happens while a dialog is open. */
 		checked: true, whileOpen: null as (() => void) | null, appWindowShown: true,
-		/** What main's Download or Restart does when pressed: by default it takes it. */
 		onAction: null as (() => unknown) | null,
 	};
 	const updater = Object.assign(new EventEmitter(), {
@@ -41,7 +32,6 @@ function fixture({ state = { status: "available", version: V72 } as State, offer
 			return flags.offered ? { updateInfo: { version: flags.offered } } : null;
 		},
 		downloadUpdate: async () => {
-			// electron-updater returns a download already under way, for its own version.
 			const version = flags.inFlight ?? flags.offered;
 			flags.inFlight = null;
 			log.push(`download ${version}`);
@@ -53,10 +43,8 @@ function fixture({ state = { status: "available", version: V72 } as State, offer
 	let present: typeof updater | null = updater;
 	const actions = createUpdateActions({
 		updater: () => present,
-		// A copy, as main replaces its state on every change (setUpdateState).
 		state: () => ({ ...current }),
 		downloadFailed: (version: string) => { log.push(`offer ${version}`); Object.assign(current, { status: "available", version }); },
-		// Main's own check: a failure shows main's fixed line in the state.
 		check: async () => {
 			log.push("main check");
 			if (flags.checkFails) Object.assign(current, { status: "error", message: "Couldn’t check for updates. Try again later." });
@@ -149,7 +137,6 @@ test("downloadExact pins the feed to the version for the retry, then unpins it",
 	const actions = wrong.actions;
 	wrong.flags.offered = V73;
 	const original = wrong.updater.checkForUpdates;
-	// A feed that keeps offering another version (it doesn't have V72): refuse, after one more check.
 	wrong.updater.checkForUpdates = async () => ({ updateInfo: { version: V73 } });
 	await assert.rejects(actions.downloadExact(V72), /offered .*20261118\.73, not .*20261118\.72/);
 	assert.equal(wrong.flags.pinnedFeed, null, "unpinned on failure too");
@@ -163,7 +150,6 @@ test("a Try Again during the startup check (which read the newest version before
 	const real = f.updater.checkForUpdates;
 	f.updater.checkForUpdates = async () => {
 		calls++;
-		// The first call returns the in-flight unpinned check: the newest, V73.
 		if (calls === 1) { f.log.push("check (in flight)"); return { updateInfo: { version: V73 } }; }
 		return real();
 	};
@@ -244,7 +230,7 @@ test("the menu: Update check failed shows the state's fixed line, else T3's gene
 test("a click whose own check didn't run shows no stale dialog: only Update downloading during a download", async () => {
 	for (const status of ["available", "downloaded", "up-to-date", "error", "checking"]) {
 		const f = fixture({ state: { status, version: V72, availableVersion: V72, downloadedVersion: status === "downloaded" ? V72 : null, message: "x" } });
-		f.flags.checked = false; // another check of ours is running
+		f.flags.checked = false;
 		await f.actions.checkNatively();
 		assert.deepEqual(f.dialogs, [], status);
 	}

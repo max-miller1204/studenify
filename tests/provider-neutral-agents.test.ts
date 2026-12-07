@@ -1,9 +1,3 @@
-/**
- * Raw-stream credential regression: the Sept 26 Agent getApiKey-hook tests
- * do not exercise these two hand-rolled loops. All credentials here are
- * synthetic; fetch is CLOSED (never delegates), including Google's global
- * fetch-only adapter. The transport cases test SDK serialization, not accounts.
- */
 import assert from "node:assert/strict";
 import path from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -45,9 +39,6 @@ const TRANSPORTS: Transport[] = [
 	{ provider: "google", id: "gemini-2.5-flash", envVar: "GEMINI_API_KEY", api: "google-generative-ai", origin: "https://generativelanguage.googleapis.com", path: "/v1beta/models/gemini-2.5-flash:streamGenerateContent", authHeader: "x-goog-api-key" },
 ];
 
-// Replacing rather than extending env also isolates secondary tokens (including
-// ANTHROPIC_AUTH_TOKEN/OAUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN), SDK base-URL
-// overrides, cloud credentials, profiles, and LH_IGNORE_ENV_KEYS. No .env loads.
 async function isolated<T>(env: Record<string, string>, run: () => Promise<T>): Promise<T> {
 	const previous = process.env;
 	const fetch = globalThis.fetch;
@@ -104,7 +95,6 @@ async function runLoop(loop: Loop, engine: PiEngine, signal = new AbortControlle
 		engine, headless: fakeHeadless(renders), abortSignal: signal,
 		onActivity: (line: string) => activities.push(line),
 		onUsage: (usage: Usage) => usages.push(usage),
-		// Direct recording cases enable the observer into an isolated temp dir.
 		chatId: "provider-neutral-offline",
 	};
 	const result = loop === "visual"
@@ -129,7 +119,6 @@ function assertSuccess(loop: Loop, run: Awaited<ReturnType<typeof runLoop>>) {
 	assert.ok(run.activities.some((line) => line.startsWith(loop === "visual" ? "render_svg:" : "pdf_render:")));
 }
 
-// All global/env cases in this file are deliberately serial.
 describe("Anthropic message threads and the key", () => {
 	it("a fixed key keeps its thread's session id; another key gets its own; the key never appears", async () => {
 		const { anthropicThreadSession } = await import("../src/agent/models.ts");
@@ -144,7 +133,6 @@ describe("Anthropic message threads and the key", () => {
 	});
 
 	const anthropic = TRANSPORTS.find((transport) => transport.provider === "anthropic")!;
-	/** Every request's thread type and sent key, answered by the offline SSE. */
 	function threadFetch(requests: { thread?: string; key: string | null }[], onRequest?: (index: number) => void): typeof fetch {
 		return async (input, init) => {
 			const request = new Request(input, init);
@@ -161,8 +149,6 @@ describe("Anthropic message threads and the key", () => {
 		await isolated({ ANTHROPIC_API_KEY: "dummy-key-first" }, async () => {
 			const { piModels } = await import("../src/agent/models.ts");
 			const models = piModels();
-			// The rotation lands right after the wrapper resolves the credential for
-			// request 1, before Pi's own request code reads it again.
 			let rotate = false;
 			const getAuth = models.getAuth.bind(models);
 			models.getAuth = (async (...args: Parameters<typeof getAuth>) => {
@@ -201,8 +187,6 @@ describe("Anthropic message threads and the key", () => {
 	});
 });
 
-/** `rounds` turns of one conversation straight through the engine's stream,
- *  each a new user message after the previous reply. */
 async function converse(engine: PiEngine, sessionId: string, rounds: number, headers?: (round: number) => Record<string, string>) {
 	const messages: Context["messages"] = [];
 	for (let round = 0; round < rounds; round++) {
@@ -301,7 +285,6 @@ describe("provider-neutral raw agent loops", { concurrency: false }, () => {
 						assert.equal(request.headers.get(transport.authHeader), transport.authHeader === "authorization" ? `Bearer ${expected}` : expected);
 						if (transport.provider !== "openrouter") assert.ok(!JSON.stringify({ ...request, headers: Object.fromEntries(request.headers) }).includes(OR_KEY));
 						if (transport.provider === "anthropic") {
-							// Upstream's concern: a rotated key never continues the old key's thread.
 							if (round === 1) assert.equal((request.body.thread as { type?: string } | undefined)?.type, "create", "key rotation starts a new server-side thread");
 							assert.match(request.headers.get("anthropic-beta") ?? "", /message-threads/);
 							assert.match(JSON.stringify(request.body), /cache_control/, "native prompt caching is independent of threads");
@@ -329,8 +312,6 @@ describe("provider-neutral raw agent loops", { concurrency: false }, () => {
 	}
 
 	it("all AUTH_PROVIDER_KEYS resolve their own plain-key env values in a fresh in-memory Models collection", async () => {
-		// No production singleton, credential files, process.env, OAuth refresh,
-		// or model refresh: this is a broad resolver contract, not wire coverage.
 		await isolated({}, async () => {
 			const env = Object.fromEntries(AUTH_PROVIDER_KEYS.map(({ envVar }) => [envVar, `dummy-resolver-${envVar}`]));
 			const models = createModels({ authContext: { env: async (name) => env[name], fileExists: async () => false } });
@@ -341,7 +322,6 @@ describe("provider-neutral raw agent loops", { concurrency: false }, () => {
 				assert.equal(resolved.source, envVar, id);
 				assert.equal(resolved.auth.apiKey, env[envVar], id);
 			}
-			// In particular, intentionally shared variables must serve BOTH rows.
 			for (const envVar of new Set(AUTH_PROVIDER_KEYS.map((p) => p.envVar))) {
 				const siblings = AUTH_PROVIDER_KEYS.filter((p) => p.envVar === envVar);
 				if (siblings.length < 2) continue;
@@ -363,7 +343,6 @@ function closedFetch(transport: Transport, loop: Loop, requests: RecordedRequest
 	return async (input, init) => {
 		const request = new Request(input, init);
 		const round = requests.length;
-		// Unexpected destinations/rounds fail closed; never call original fetch.
 		assert.equal(new URL(request.url).origin, transport.origin);
 		assert.ok(round < 3, "unexpected extra provider request");
 		requests.push({ url: request.url, method: request.method, headers: request.headers, body: JSON.parse(await request.text()) });
@@ -374,18 +353,10 @@ function closedFetch(transport: Transport, loop: Loop, requests: RecordedRequest
 
 function assertPayload(transport: Transport, loop: Loop, round: number, body: Record<string, unknown>) {
 	if (transport.api !== "google-generative-ai") assert.equal(body.model, transport.id);
-	// Only Anthropic's own endpoint gets message threads: a later round with the
-	// same key continues the thread, sending just the new turn, and the server
-	// keeps the tools and earlier messages. This suite rotates the key after
-	// round 0, so round 1 starts a new thread for the new key and round 2
-	// continues it (src/agent/models.ts anthropicThreadSession).
 	const thread = body.thread as { type?: string; previous_message_id?: string } | undefined;
 	assert.equal(thread?.type, transport.provider === "anthropic" ? (round < 2 ? "create" : "continue") : undefined, `round ${round}`);
 	const json = JSON.stringify(body);
 	if (thread?.type === "continue") {
-		// A continue builds on the previous reply and carries exactly that
-		// reply's tool results: nothing earlier (the server has it), nothing
-		// missing (or the thread would lose the conversation).
 		assert.equal(thread.previous_message_id, `msg_offline_${round - 1}`);
 		assert.equal(body.system, undefined, "the thread keeps its system prompt");
 		assert.equal(body.tools, undefined, "the thread keeps its tools");
@@ -395,8 +366,6 @@ function assertPayload(transport: Transport, loop: Loop, round: number, body: Re
 		assert.deepEqual(results, callsFor(loop, round - 1).map((_, i) => `call_${round - 1}_${i}`));
 		assert.doesNotMatch(json, new RegExp(loop === "visual" ? "white square" : "Read page 1"), "the opening prompt is not resent");
 	} else {
-		// Native Responses models may declare tools in additional_tools input
-		// items rather than top-level tools; assert the SDK's complete payload.
 		assert.match(json, new RegExp(loop === "visual" ? "write_svg" : "pdf_extract"));
 		assert.match(json, new RegExp(loop === "visual" ? "render_svg" : "pdf_render"));
 		assert.match(json, new RegExp(loop === "visual" ? "white square" : "Read page 1"));

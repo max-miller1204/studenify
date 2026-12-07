@@ -1,5 +1,3 @@
-/** CLI capacity is session-reported; a compaction target is not its window.
- * All provider work is synthetic. The executable marker is NEVER launched. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

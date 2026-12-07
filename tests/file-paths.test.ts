@@ -65,7 +65,6 @@ describe("plain-text file path tokens", () => {
 			assert.deepEqual(paths(text), []);
 			assertLossless(text);
 		}
-		// Other-width runs are legal filename characters, not partial closers.
 		assert.deepEqual(paths("``/a```/b``"), ["/a```/b"]);
 		assert.deepEqual(paths("`/a``/b`"), ["/a``/b"]);
 		assert.deepEqual(paths("``not code closed? `/a`"), ["/a"]);

@@ -5,14 +5,8 @@ import * as fs from "node:fs";
 import { dockAcceptsAnswers, turnSettled } from "./support/dock.ts";
 import { instance, probeResults, storedChat } from "./support/instance.ts";
 
-// The version the page was built with, which the server must report or the pill offers a reload instead.
 const pageVersion = (JSON.parse(fs.readFileSync("package.json", "utf8")) as { version: string }).version;
 
-// The sidebar footer's keyboard order and its update pill and capsule
-// (components/sidebar-update-pill.tsx, sidebar-update-capsule.tsx), as the
-// desktop app shows them: `window.lh.desktopUpdate` is stubbed by an init
-// script and /api/updates answers "idle", so the pill offers "Update
-// everything" and the test sets the run state the capsule shows.
 describe("sidebar update pill and capsule", { session: "learner" }, () => {
 	beforeEach(async ({ browser }) => {
 		await browser.addInitScript(() => {
@@ -34,9 +28,7 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await browser.route("**/api/updates", (route) => route.fulfill({ json: { status: "idle", version: null, revision: 1, runningVersion: pageVersion } }));
 	});
 
-	// Which footer control has focus: its test id, or "none".
 	const focused = (browser: Browser) => browser.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid ?? "none");
-	// Sets the update run the stubbed desktop app reports, and tells the page to re-read it.
 	const setRun = (browser: Browser, run: Record<string, unknown>) => browser.evaluate((next) => {
 		const w = window as unknown as { testStatus: Record<string, unknown> };
 		w.testStatus = { ...w.testStatus, run: next };
@@ -45,7 +37,6 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 	}, run as never);
 	const calls = (browser: Browser) => browser.evaluate(() => (window as unknown as { calls: string[] }).calls);
 	const toggleSidebar = (browser: Browser) => browser.keyboard.press("Control+b");
-	// Search, then Tab twice (Settings, then the update control), as a keyboard user reaches the footer.
 	const tabToFooter = async (screen: Screen, browser: Browser) => {
 		await screen.getByTestId("session-search").click();
 		await browser.keyboard.press("Tab");
@@ -58,7 +49,6 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await expect(screen.getByTestId("update-pill")).toBeVisible({ timeout: 60_000 });
 		await expect(screen.getByTestId("update-pill")).toHaveAttribute("data-action", "everything");
 
-		// An empty search, then forward and reverse Tab order across the footer.
 		await screen.getByTestId("session-search").click();
 		expect(await focused(browser)).toBe("session-search");
 		await browser.keyboard.type("zz-no-sessions");
@@ -70,14 +60,12 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await browser.keyboard.press("Tab");
 		expect(await focused(browser)).toBe("update-pill");
 
-		// Closing the sidebar takes focus off the pill, so Space does nothing.
 		await toggleSidebar(browser);
 		await expect.poll(() => browser.evaluate(() => !!document.querySelector("aside")?.inert)).toBe(true);
 		await browser.keyboard.press("Space");
 		expect(await calls(browser)).toEqual([]);
 		expect(await focused(browser)).not.toBe("update-pill");
 
-		// An update run replaces the pill with the capsule, and focus follows.
 		await toggleSidebar(browser);
 		await expect.poll(() => browser.evaluate(() => !document.querySelector("aside")?.inert)).toBe(true);
 		await tabToFooter(screen, browser);
@@ -85,7 +73,6 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await setRun(browser, countdown);
 		await expect.poll(() => focused(browser)).toBe("update-capsule-button");
 
-		// The capsule's details open on Enter; closing the sidebar closes them and Space stays inert.
 		await browser.keyboard.press("Enter");
 		await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
 		await expect(screen.getByTestId("update-capsule-details-action")).toHaveText("Later");
@@ -95,7 +82,6 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		expect(await calls(browser)).toEqual([]);
 		expect(await focused(browser)).not.toBe("update-capsule-details-action");
 
-		// A failed run offers Retry. In the portaled details, Tab and arrow keys stay inside.
 		await toggleSidebar(browser);
 		await expect.poll(() => browser.evaluate(() => !document.querySelector("aside")?.inert)).toBe(true);
 		await setRun(browser, { phase: "servers", localVersion: null, restartAt: null, machines: [{ label: "Server", status: "failed", startedAt: Date.now(), failure: "failed" }], awaitingPage: false, keyboard: false });
@@ -114,7 +100,6 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await browser.keyboard.press("ArrowDown");
 		expect(await browser.evaluate(() => (window as unknown as { leaks: string[] }).leaks)).toEqual([]);
 
-		// Escape returns to the capsule; "Later" ends the run and returns focus to the pill.
 		await browser.keyboard.press("Escape");
 		await expect.poll(() => focused(browser)).toBe("update-capsule-button");
 		await setRun(browser, { ...countdown, restartAt: Date.now() + 600_000 });
@@ -140,16 +125,11 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await dock.getByRole("radio", /Blue$/).check();
 		await expect(dock.getByRole("button", "Submit answer")).toBeEnabled();
 
-		// The pointer click gives the pill focus, as it does for a mouse user.
 		await screen.getByTestId("update-pill").click();
 		await expect.poll(async () => (await calls(browser)).includes("everything")).toBe(true);
 		const before = (await calls(browser)).filter((c) => c === "everything").length;
-		// Enter must submit the answer and never activate the pill. A loaded machine can drop a
-		// press the dock was not ready for, which is harmless, so press again; a press the pill
-		// took shows as a second "everything" call, and that fails at once.
 		const answered = async () => (await browser.evaluate(() => document.body.innerText.includes("zz-e2e acknowledged your answer")));
 		for (let press = 0; press < 5 && !(await answered()); press++) {
-			// The pill owns focus when Enter goes in: the pointer click gave it, nothing took it back.
 			expect(await focused(browser), "focus is on the pill").toBe("update-pill");
 			await browser.keyboard.press("Enter");
 			await expect.poll(async () => (await answered()) || (await calls(browser)).filter((c) => c === "everything").length !== before, { timeout: 4000 }).toBe(true).catch(() => {});
@@ -159,8 +139,6 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await expect(screen.getByText(/zz-e2e acknowledged your answer/, { visible: true })).toBeVisible({ timeout: 60_000 });
 		await expect(dock).not.toBeVisible();
 		expect((await calls(browser)).filter((c) => c === "everything").length).toBe(before);
-		// Pressing Enter again (above) must not have stored the answer twice: once the turn has
-		// settled, the question has exactly one persisted tool result.
 		const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
 		await turnSettled(browser, chatId);
 		await expect.poll(() => JSON.stringify(storedChat(state, chatId)), { timeout: 10_000 }).toContain("acknowledged your answer");

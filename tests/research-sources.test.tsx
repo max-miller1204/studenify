@@ -1,6 +1,3 @@
-/** Research sources render as links, so only http(s) URLs may become one.
- * The researcher's fetch URLs are recorded before web_fetch rejects other
- * schemes, and research jobs saved earlier may still hold them. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";

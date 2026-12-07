@@ -1,40 +1,3 @@
-/**
- * A scripted OpenAI-compatible model server for e2e runs, so a teaching
- * session runs with no provider key and the same replies every time.
- *
- * GET  /v1/models            lists the scenario's model ids.
- * POST /v1/chat/completions  answers from the first scenario rule whose
- *                            `match` fits the request (streamed or not).
- * GET  /__fake/state         { requests, fail }.
- * POST /__fake/reset         forgets which `times`-limited rules fired.
- * POST /__fake/fail?mode=    none | http500 | broken-stream | hang.
- *
- * Every chat request is appended to the log as one JSON line with the rule it
- * matched, so a test can read exactly what the app sent the model (system
- * prompt, tool results) and what it got back.
- *
- * Scenario file:
- * {
- *   "models": ["e2e-strong", "e2e-cheap", "e2e-vision"],
- *   "rules": [
- *     { "id": "…", "match": { "lastRole": "tool", "lastIncludes": "…", "anyIncludes": "…",
- *                              "systemIncludes": "…", "hasTool": "read", "noTool": "…", "model": "…" },
- *       "reply": { "text": "…" } | { "toolCalls": [{ "name": "read", "arguments": { … } }] },
- *       "times": 1 }
- *   ],
- *   "fallback": { "text": "…" }
- * }
- * A reply may also carry `delayMs` (hold the whole reply back) and
- * `pauseBeforeDoneMs` (hold the end of the stream). Rules are tried in order;
- * `times` limits how often a rule may fire in one session (requests that
- * share their first user message), so tests running side by side don't use
- * up each other's rules. A rule counts only once its scripted reply is sent:
- * an injected failure, or a request that closes before its reply, frees it
- * again for the retry. In reply strings, `{{var:NAME}}`
- * is a value the launcher passes (fixture paths), `{{lastText}}` the first 200
- * characters of the last message's text, and `{{attachmentRef}}` the first
- * `attachment:<id>` the app sent.
- */
 import * as fs from "node:fs";
 import * as http from "node:http";
 
@@ -57,8 +20,6 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 	const models = scenario.models ?? ["e2e-strong", "e2e-cheap", "e2e-vision"];
 	const vars = options.vars ?? {};
 	const fired = new Map<string, number>();
-	// Bumped by /__fake/reset, so a hold taken before a reset can't free a
-	// count made after it.
 	let generation = 0;
 	let requests = 0;
 	let failMode: FailMode = "none";
@@ -80,10 +41,6 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 		return rule.times === undefined || (fired.get(firedKey(rule, body)) ?? 0) < rule.times;
 	};
 	const firedKey = (rule: Rule, body: Body) => `${textOf((body.messages ?? []).find((x) => x.role === "user")?.content)}\u0000${rule.id}`;
-	// A times-limited rule is held as soon as it is picked, so a request that
-	// arrives while its reply is still pending doesn't get it too. `release`
-	// gives the hold back when the reply is never sent; it runs at most once,
-	// and not at all after a reset.
 	const pick = (body: Body): { id: string; reply: Reply; release: () => void } => {
 		for (const rule of scenario.rules ?? []) {
 			if (!matches(rule, body)) continue;
@@ -153,7 +110,7 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 		req.on("end", () => {
 			requests++;
 			let body: Body = {};
-			try { body = JSON.parse(raw) as Body; } catch { /* logged as-is below */ }
+			try { body = JSON.parse(raw) as Body; } catch { }
 			const { id, reply, release } = pick(body);
 			const out = render(reply, body);
 			fs.appendFileSync(options.log, `${JSON.stringify({ n: requests, at: new Date().toISOString(), rule: id, fail: failMode, request: body, reply: out })}\n`);
@@ -163,7 +120,7 @@ export async function startFakeModel(options: { scenario: string; log: string; v
 			}
 			if (failMode === "hang") {
 				release();
-				return; // never answers; the app must time out or let the user stop
+				return;
 			}
 			const model = body.model ?? models[0] ?? "e2e-strong";
 			const done = out.text !== undefined ? "stop" : "tool_calls";

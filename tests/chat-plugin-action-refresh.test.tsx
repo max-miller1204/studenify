@@ -8,10 +8,8 @@ import { useInteractionLayers, type InteractionLayersController } from "../compo
 import type { LhMessage } from "../src/core/native-messages.ts";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 
-// Exercise Chat -> DockOverlay -> QuestionDock, not a test-authored notification bridge.
 for (const thinking of [false, true]) for (const overflow of [false, true]) test(`production Chat isolates ${thinking ? "thinking" : "answer"} edits with fresh ${overflow ? "overflow" : "inline"} and shortcut actions`, async () => {
   let ownerRenders = 0, controller!: InteractionLayersController;
-  // Count the actual component function without replacing its hooks or children.
   const TrackedChat = new Proxy(Chat, { apply(target, self, args) { ownerRenders++; return Reflect.apply(target, self, args); } });
   const messages: LhMessage[] = [{
     id: "question", role: "assistant", api: "openai-completions", provider: "fixture", model: "fixture", timestamp: 1,
@@ -25,7 +23,6 @@ for (const thinking of [false, true]) for (const overflow of [false, true]) test
     return <><KeyboardShortcuts /><TrackedChat chatId="one" title="Synthetic lesson" initialMessages={messages} /></>;
   }
   const savedObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
-  // Fixed geometry: draft edits must not simulate legitimate dock-height updates.
   Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } });
   const captured: { placement: string; text: string }[] = [];
   let fixture: Awaited<ReturnType<typeof mountPluginChrome>> | undefined;

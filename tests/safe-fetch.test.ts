@@ -1,9 +1,3 @@
-/**
- * The research fetch tools follow model-chosen URLs, and a fetched page can
- * steer the model. They must reach only public addresses: never loopback,
- * the LAN, or cloud metadata, whether named directly, by hostname, or
- * through a redirect. All servers here are local; nothing touches the network.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import http from "node:http";
@@ -95,7 +89,6 @@ describe("redirects are checked at every hop", () => {
 			res.writeHead(302, { location: `http://127.0.0.1:${secret.port}/secret` });
 			res.end();
 		});
-		// Treat ::1 as "public" so the first hop is allowed; 127.0.0.1 stays refused.
 		const agent = createAddressCheckedAgent((address) => address === "::1");
 		try {
 			await assert.rejects(safeFetch(`http://[::1]:${bounce.port}/start`, {}, agent), /refusing to connect to a private or local address/);

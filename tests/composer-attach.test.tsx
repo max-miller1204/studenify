@@ -1,9 +1,3 @@
-/**
- * The composer's attach button (issue #285): the picker's twin of a file
- * drop. Picked files become quoted path chips at the caret through the
- * desktop bridge; the browser build explains instead. Same linkedom
- * shims as file-path-drop-zone.test.tsx (no native Selection there).
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 
@@ -367,7 +361,7 @@ it("releases the existing-chat submission when a file fails or is removed while 
 		onerror?: () => void;
 		open() {}
 		send() { uploads.push(this); }
-		abort() {} // Remove aborts a running transfer; the test settles it by hand.
+		abort() {}
 	}
 	const descriptor = Object.getOwnPropertyDescriptor(globalThis, "XMLHttpRequest");
 	Object.defineProperty(globalThis, "XMLHttpRequest", { value: ManualUpload, configurable: true });
@@ -460,7 +454,6 @@ it("a folder uploads as one chip, reports skipped entries, and Retry renews only
 	assert.deepEqual(puts.sort(), ["/upload/a", "/upload/b", "/upload/b2"]);
 	assert.equal(draft.files[0]!.ready, true);
 	assert.deepEqual((await draft.prepare("draft"))?.attachmentUploadIds, ["folder"]);
-	// An old phone's folder input returns plain files: nothing uploads.
 	await act(async () => { draft.selectFolder([new File(["x"], "plain.md")]); });
 	assert.equal(draft.validation, "This browser can't attach folders. Attach individual files instead.");
 	assert.equal(draft.files.length, 1);
@@ -498,7 +491,7 @@ it("each rejected folder of one drop keeps its own error line, even beside an ac
 });
 
 it("grant timing follows the server's clock, not a skewed device clock", async t => {
-	let skew = 60 * 60_000; // First the device clock runs an hour ahead of the server.
+	let skew = 60 * 60_000;
 	let serverNow = Date.now();
 	const realNow = Date.now.bind(Date);
 	t.mock.method(Date, "now", () => realNow() + skew);
@@ -540,16 +533,11 @@ it("grant timing follows the server's clock, not a skewed device clock", async t
 	});
 	let draft!: AttachmentDraft;
 	await fixture({ desktop: false, onDraft: value => { draft = value; } });
-	// A folder: against the hour-ahead device clock the fresh grant looks
-	// expired, which used to block every upload.
 	const picked = Object.assign(new File(["x"], "a.md"), { webkitRelativePath: "Notes/a.md" });
 	await act(async () => { draft.selectFolder([picked]); });
 	await act(async () => { await draft.files[0]?.work; });
 	assert.equal(draft.files[0]!.ready, true);
 	assert.deepEqual(puts, ["/upload/folder-a"]);
-	// A single file on a device an hour behind, whose PUT failed: eleven
-	// minutes later its grant has expired on the server, so Retry reserves
-	// again instead of reusing it.
 	skew = -60 * 60_000;
 	await act(async () => { draft.select([new File(["x"], "b.txt")]); });
 	await act(async () => { await draft.files[1]?.work; });

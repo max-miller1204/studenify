@@ -1,10 +1,3 @@
-/**
- * Claude Code MCP tool bridge (src/agent/claude-code/tool-bridge.ts).
- *
- * A real MCP SDK client talks to the bridge over loopback HTTP, the same way
- * the claude CLI does, so listing, auth, pending calls and their results
- * are all exercised end to end.
- */
 import assert from "node:assert/strict";
 import * as net from "node:net";
 import * as os from "node:os";

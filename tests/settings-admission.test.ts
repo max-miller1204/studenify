@@ -5,8 +5,6 @@ import path from "node:path";
 import { after, test } from "node:test";
 import type { AssistantMessage, Model, StreamFunction } from "@earendil-works/pi-ai";
 
-// Isolate all disk/auth/recovery state BEFORE any application import. The
-// transport below is synthetic: no server, provider, credential, or network use.
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-settings-admission-"));
 process.env.HOME = path.join(directory, "home");
 process.env.LH_DATA_DIR = path.join(directory, "data");
@@ -68,7 +66,6 @@ test("durable agent PUT refreshes live admission; increases drain, decreases wai
 	}
 	assert.equal(sources.length, 1, "rejected writes never admit queued work");
 
-	// An I/O failure must not refresh admission before the setting is durable.
 	let limitReads = 0;
 	configureWorkerRequestAdmission(() => { limitReads++; return effectiveSettings().agent.workerRequestConcurrency; });
 	const readsBeforeFailure = limitReads;

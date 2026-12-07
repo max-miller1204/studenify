@@ -1,6 +1,3 @@
-/** Offline integration contracts at the provider boundary: real shared image
- * processing, faux model streams, synthetic rasters, and fake headless I/O.
- * No real browser, provider, learner data, or ambient credentials are used. */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import os from "node:os";
@@ -21,7 +18,6 @@ import type { PiEngine } from "../src/agent/models.ts";
 import type { ModelImageResizeOptions } from "../src/agent/image-processing/index.ts";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
 
-// Install storage/auth seams BEFORE importing the agent composition root.
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-agent-image-paths-"));
 const originalEnv = process.env;
 const originalFetch = globalThis.fetch;
@@ -91,7 +87,6 @@ function scripted(steps: FauxResponseStep[], resize?: ModelImageResizeOptions, v
 	const engine: PiEngine = {
 		model,
 		streamFn: (model, context, options) => {
-			// Snapshot the actual provider-facing context, not mutable agent state.
 			requests.push(structuredClone(context));
 			return faux.streamSimple(model, context, options);
 		},
@@ -139,8 +134,6 @@ test("shared teacher read detects valid image content under a non-image extensio
 	const file = path.join(scratch, "lecture-notes.txt");
 	fs.writeFileSync(file, bytes);
 	const { engine, requests } = scripted(readSteps(file));
-	// Pass the actual shared read tool, exercising the teacher's native clone
-	// of read.execute rather than a pre-bound test-only implementation.
 	const agent = createTeacherAgent(undefined, { engine, tools: { read: readTool } });
 	await agent.prompt("Inspect the supplied local file.");
 	assert.equal(requests.length, 2);
@@ -153,7 +146,6 @@ test("shared teacher read detects valid image content under a non-image extensio
 });
 
 test("shared read omits corrupt recognized images without exposing a raw image fallback", async () => {
-	// Valid signature/IHDR, missing pixel data: sniff succeeds, decode fails.
 	const bytes = png(24, 16).subarray(0, 33);
 	const file = path.join(scratch, "corrupt.png");
 	fs.writeFileSync(file, bytes);
@@ -202,16 +194,12 @@ for (const [role, resize, expected] of [
 		fs.writeFileSync(textFile, "first\nsecond\nthird\nfourth\nfifth");
 		const { engine, requests } = scripted([
 			fauxAssistantMessage([fauxToolCall("read", { path: imageFile }, { id: "registry-image" })], { stopReason: "toolUse" }),
-			// Exact existing heal contract: schema-integer fields encoded as
-			// JSON number strings heal before validation. The path stays intact.
 			fauxAssistantMessage([fauxToolCall("read", { path: textFile, offset: "2", limit: "2" }, { id: "registry-text" })], { stopReason: "toolUse" }),
 			fauxAssistantMessage([fauxText("Inspected the image and selected text lines.")]),
 		], resize);
 		const originalExecute = readTool.execute;
 		const forbidden = () => { throw new Error("unexpected job dispatch or handoff"); };
 		const chatStore = { getChat: () => null };
-		// Only context ports are mocked; no app/store imports or explicit
-		// tool overrides. Job/handoff operations must never execute here.
 		const agent = role === "prober"
 			? createProberAgent({
 				chatId: "offline-read-prober", chatStore,

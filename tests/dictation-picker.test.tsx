@@ -22,7 +22,6 @@ async function key(element: HTMLElement, value: string) {
 	await act(async () => {
 		const event = new window.Event("keydown", { bubbles: true, cancelable: true });
 		Object.assign(event, { key: value });
-		// linkedom omits the browser's window capture path.
 		interactionController?.captureKeyDown(event as KeyboardEvent);
 		element.dispatchEvent(event);
 	});
@@ -79,8 +78,6 @@ async function fixture(failRead = false) {
 			else delete (globalThis as Record<string, unknown>)[name];
 		}
 	};
-	// The outer surface observes the capture-snapshotted owner, rather than
-	// recreating the retired independent document-level dismissal listener.
 	doc.addEventListener("keydown", (event) => {
 		if ((event as KeyboardEvent).key === "Escape" && !interactionController?.getEventOwner(event as KeyboardEvent)) state.outerEscapes++;
 	});
@@ -90,8 +87,6 @@ async function fixture(failRead = false) {
 	const mount = async () => { await act(async () => { root.render(<WithLayers><DictationLanguageSetting /></WithLayers>); }); };
 	dispose = async () => { await act(async () => { setDictationActive(false); root.unmount(); }); };
 	await mount();
-	// Fixtures represent distinct server records; remounts within a fixture
-	// deliberately keep the window-lifetime confirmed preference.
 	await act(async () => { notifySettingsSaved("dictation"); });
 	return {
 		state,
@@ -148,8 +143,6 @@ test("Enter on a focused option preserves native button activation", async () =>
 		Object.assign(event, { key: "Enter" });
 		option.dispatchEvent(event);
 		prevented = event.defaultPrevented;
-		// linkedom does not implement native keyboard activation. Follow the
-		// browser's default action only if the handler left it uncancelled.
 		if (!prevented) option.click();
 	});
 	assert.equal(prevented, false, "focused option Enter must retain its native click");

@@ -1,14 +1,8 @@
-/**
- * The login gate in proxy.ts (docs/specs/login-pairing.md): every request
- * needs a credential, no localhost bypass, static files and the pairing
- * exchange stay public, signed-out pages render the pairing screen.
- */
 import "./helpers/auth-data-dir.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
-// Installed Next retains this name for its Proxy matcher test helper.
 import { unstable_doesMiddlewareMatch as unstable_doesProxyMatch } from "next/experimental/testing/server";
 import { config, proxy } from "../proxy.ts";
 import { cookieName, mintToken } from "./helpers/auth-data-dir.ts";
@@ -100,7 +94,6 @@ describe("signed in", () => {
 		const token = mintToken();
 		const cookie = `${cookieName()}=${token}`;
 		const started = Date.now();
-		// A browser on https sends Fetch Metadata with the app's own fetch.
 		const request = new NextRequest(`${origin}/api/settings`, { headers: { cookie, "x-forwarded-proto": "https", "sec-fetch-site": "same-origin" } });
 		const response = proxy(request);
 		assert.ok(passes(response));
@@ -119,7 +112,6 @@ describe("signed in", () => {
 
 	it("the Host allowlist is gone: any host name works with a credential", () => {
 		const cookie = `${cookieName()}=${mintToken()}`;
-		// A plain-HTTP page sends no Fetch Metadata; its fetch carries a same-origin Referer.
 		assert(passes(proxy(new NextRequest("http://mymac.local:3000/api/settings", { headers: { cookie, host: "mymac.local:3000", referer: "http://mymac.local:3000/settings" } }))));
 	});
 

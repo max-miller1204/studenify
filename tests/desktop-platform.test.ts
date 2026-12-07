@@ -1,4 +1,3 @@
-/** Platform window chrome + packaging policy, without launching Electron. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -12,9 +11,6 @@ const mainFile = fileURLToPath(new URL("../electron/main.cjs", import.meta.url))
 const mainSource = readFileSync(mainFile, "utf8");
 const mainRequire = createRequire(mainFile);
 
-/** Decline the single-instance lock so normal boot never spawns a server.
- * Then call the REAL createWindow with a stub Electron API and inspect its
- * constructor options. No rewritten copy of the production logic. */
 function windowOptions(platform: string, env: Record<string, string> = {}, reported?: { mode: string; background?: string }) {
 	class FakeWindow {
 		constructor(readonly options: unknown) {}
@@ -34,10 +30,8 @@ function windowOptions(platform: string, env: Record<string, string> = {}, repor
 		__dirname: dirname(mainFile),
 	};
 	runInNewContext(mainSource, context, { filename: mainFile });
-	// What the renderer reports over lh:appearance (the active theme).
 	if (reported) runInNewContext(`appearance = normalizeAppearance(${JSON.stringify(reported)})`, context);
 	const win = runInNewContext('createWindow("http://127.0.0.1:9000").win', context) as FakeWindow;
-	// The options originate in a VM realm; normalize prototypes for assertions.
 	return JSON.parse(JSON.stringify(win.options));
 }
 
@@ -313,8 +307,6 @@ describe("workflow action versions", () => {
 	type Workflow = { jobs: Record<string, { steps: Step[] }> };
 	const yaml = require("js-yaml") as { load(source: string): Workflow };
 
-	// CI installs through its own composite action, which caches node_modules
-	// instead of the npm store (docs/specs/ci-foundation.md); nightlies stay cold.
 	const sources: Record<string, { path: string; expected: string[]; npmCache: boolean }> = {
 		"ci.yml": {
 			path: "../.github/workflows/ci.yml",

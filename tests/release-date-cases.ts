@@ -1,9 +1,3 @@
-/**
- * One table of release-date inputs for every path that dates a note: the server's feed read
- * (tests/self-update.test.ts) and the desktop's provider (tests/nightly-updater.test.ts). Each
- * case names the time a feed note carries (`own`, "" for none), the pointer's time (`pointer`)
- * and the date the offered note and an older note must show, the same on both.
- */
 export const OFFERED = "0.6.1-nightly.20261118.3";
 export const OLDER = "0.6.1-nightly.20261118.2";
 const BUILD_DAY = "2026-11-18";
@@ -34,5 +28,4 @@ export const DATE_CASES: readonly DateCase[] = [
 	{ name: "the note's time over a readable pointer", own: "2026-11-15", pointer: "2026-11-16", offered: "2026-11-15", older: "2026-11-15" },
 ];
 
-/** How a feed note carries its time: a value, or for a case with none, the key left out or sent as "". */
 export const noteTimeShapes = (c: DateCase): readonly ("value" | "missing" | "empty")[] => (c.own ? ["value"] : ["missing", "empty"]);

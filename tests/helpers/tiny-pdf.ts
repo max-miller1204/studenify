@@ -1,17 +1,12 @@
-/** Hand-built PDFs for the pdf-markdown tests: every run is placed Helvetica text, so each test
- * states the exact page layout it means (positions, sizes, stream order, hidden scanner text). */
 export interface Run {
 	text: string;
 	x: number;
 	y: number;
 	size?: number;
-	/** Render mode 3: the hidden text layer a scanner lays over its page image. */
 	invisible?: boolean;
-	/** Turned 90°, like an arXiv margin stamp. */
 	rotated?: boolean;
 }
 
-/** A filled vector rectangle in PDF points (origin bottom-left), color 0..1. */
 export interface Rect {
 	x: number;
 	y: number;
@@ -22,7 +17,6 @@ export interface Rect {
 
 export interface TinyPage {
 	runs?: Run[];
-	/** A full-page picture: ordinary XObject, stencil mask, or inline bitmap. */
 	image?: boolean | "mask" | "inline";
 	rects?: Rect[];
 	rotation?: 90 | 180 | 270;
@@ -30,7 +24,6 @@ export interface TinyPage {
 
 const WIDTH = 612;
 const HEIGHT = 792;
-// WinAnsiEncoding bytes for the punctuation the tests use.
 const WIN_ANSI: Record<string, number> = { "•": 0x95, "–": 0x96, "—": 0x97, "’": 0x92 };
 
 function pdfString(text: string): string {
@@ -55,7 +48,6 @@ function content(page: TinyPage): string {
 	return ops.join("\n");
 }
 
-// "~" maps to U+0014, a control character real fonts emit for stretchy math glyphs (math-for-ml).
 const TO_UNICODE = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Tiny def /CMapType 2 def\n"
 	+ "1 begincodespacerange <00> <FF> endcodespacerange\n1 beginbfchar <7E> <0014> endbfchar\n"
 	+ "endcmap CMapName currentdict /CMap defineresource pop end end";
@@ -76,7 +68,6 @@ export function tinyPdf(pages: readonly TinyPage[]): Uint8Array<ArrayBuffer> {
 			`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
 		);
 	}
-	// Two distinct stencil rows avoid pdfjs's solid-color-mask fast path.
 	objects.push("<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ImageMask true /BitsPerComponent 1 /Length 2 >>\nstream\n\x80\x40\nendstream");
 	let pdf = "%PDF-1.4\n";
 	const offsets: number[] = [];

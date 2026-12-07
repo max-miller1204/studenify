@@ -5,7 +5,6 @@ import { Readable } from "node:stream";
 import { it } from "node:test";
 import { getCloneableBody } from "next/dist/server/body-streams.js";
 import { NextRequest } from "next/server";
-// Installed Next retains this name for its Proxy matcher test helper.
 import { unstable_doesMiddlewareMatch as unstable_doesProxyMatch } from "next/experimental/testing/server";
 import { config, proxy } from "../proxy.ts";
 import { createPluginDocumentConverter, MAX_DOCUMENT_BODY_BYTES } from "../src/server/plugin-documents.ts";
@@ -16,12 +15,11 @@ const origin = "http://localhost";
 const documentPath = "/api/plugins/document-one/documents/markdown";
 const result = { name: "small.txt", markdown: "small valid text 字", notices: [] as string[] };
 
-/** Next's router tests the raw AND decoded pathname with OR semantics. */
 function proxyMatches(path: string): boolean {
 	const url = new URL(path, origin);
 	const matches = (value: URL) => unstable_doesProxyMatch({ config, nextConfig: {}, url: value.href });
 	if (matches(url)) return true;
-	try { url.pathname = decodeURIComponent(url.pathname); } catch { /* Next ignores decode errors. */ }
+	try { url.pathname = decodeURIComponent(url.pathname); } catch { }
 	return matches(url);
 }
 
@@ -40,19 +38,16 @@ it("Proxy retains API roots, siblings, endpoint lookalikes, all other API routes
 		`${documentPath}/extra`, `${documentPath}ish`, `${documentPath}.json`, `${documentPath}.rsc`,
 		"/api/plugins/document-one/other/documents/markdown", "/api/plugins/documents/markdown",
 		"/api/graph/import", "/api/events", "/api/chat", "/api/settings/models", "/api/chats/scratch/markdown",
-		// The login gate covers pages too (docs/specs/login-pairing.md).
 		"/", "/chat/new", "/apix", "/api-other/plugins/document-one/documents/markdown",
 	]) assert.equal(proxyMatches(path), true, path);
 });
 
-/** Use installed Next's real clone/finalize implementation, not a mock of its
- * truncation. Holding a cloneable-body wrapper alone must leave the stream intact. */
 async function uploadThroughNext(path: string, oversized: boolean, forceClone = proxyMatches(path), declaredLength?: string) {
 	const form = new FormData();
 	form.append("file", new File([result.markdown], result.name));
 	const sample = new Request(new URL(path, origin), { method: "POST", body: form });
 	const prefix = Buffer.from(await sample.arrayBuffer());
-	const chunk = Buffer.alloc(64 * 1024, 32); // Legal MIME epilogue after a complete multipart form.
+	const chunk = Buffer.alloc(64 * 1024, 32);
 	const chunks: Buffer[] = oversized ? [prefix, ...Array<Buffer>(417).fill(chunk)] : [prefix];
 	const actualBytes = chunks.reduce((sum, bytes) => sum + bytes.byteLength, 0);
 	const raw = Object.assign(Readable.from(chunks), { url: path }) as IncomingMessage;
@@ -100,7 +95,6 @@ it("current Proxy config leaves a valid no-Content-Length multipart document con
 const methods = ["POST", "GET", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 const signIn = { error: "Sign in required: pair this device with a pairing link (run `lh pair` on the server machine)." };
 
-/** Fail immediately on body access and independently count any internal reads. */
 function unreadableRequest(method: typeof methods[number], headers?: HeadersInit) {
 	let reads = 0, bodyAccesses = 0;
 	const body = new ReadableStream<Uint8Array>({

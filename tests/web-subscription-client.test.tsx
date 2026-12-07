@@ -122,7 +122,6 @@ test("in the desktop app's window onto a server, ChatGPT login uses its sign-in 
 	assert.deepEqual(await bridge.login(), { ...pending, pending: false, error: "Couldn’t reserve the local ChatGPT callback port." });
 	reply = "nonsense";
 	assert.equal((await bridge.login()).error, "ChatGPT sign-in failed. Try again.");
-	// Without the bridge (a browser, a phone): the tab and paste-back flow.
 	delete window.lh;
 	let tabs = 0;
 	window.open = (() => { tabs++; return { opener: {}, closed: false, location: { href: "" }, close() {} }; }) as unknown as typeof window.open;
@@ -140,16 +139,13 @@ test("Settings' Cancel in the desktop app's window: the desktop's own attempt en
 		return Response.json({ chatgpt: idle, native: [] });
 	};
 	const desktop = (cancel: () => Promise<{ ok: true; ended: boolean }>) => { window.lh = { chatgptSignIn: { start: async () => ({ ok: true }), cancel } }; };
-	// It ended its own attempt: no unscoped cancel, which would end a phone's newer sign-in.
 	desktop(async () => { order.push("desktop cancel"); return { ok: true, ended: true }; });
 	assert.deepEqual(await createWebChatGPTBridge(null).cancel(), idle);
 	assert.deepEqual(order, ["desktop cancel", "server status"]);
-	// It had none (an attempt adopted from another device): the page cancels on the server.
 	order.length = 0;
 	desktop(async () => { order.push("desktop cancel"); return { ok: true, ended: false }; });
 	await createWebChatGPTBridge(null).cancel();
 	assert.deepEqual(order, ["desktop cancel", "server cancel"]);
-	// A failing desktop cancel still cancels on the server.
 	order.length = 0;
 	desktop(async () => { throw new Error("gone"); });
 	await createWebChatGPTBridge(null).cancel();

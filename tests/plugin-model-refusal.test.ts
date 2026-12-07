@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { after, it } from "node:test";
 
-// Keys come only from the environment here: an empty auth file, no saved keys.
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-model-refusal-"));
 after(() => fs.rmSync(directory, { recursive: true, force: true }));
 process.env.LH_AUTH_FILE = path.join(directory, "auth.json");

@@ -1,4 +1,3 @@
-// Roadmap item 26 (docs/specs/extract-more-types.md): Extract files takes documents, images and code.
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { after, it } from "node:test";
@@ -40,21 +39,16 @@ function upload(files: { name: string; bytes: Uint8Array<ArrayBuffer> | string; 
 }
 const resultsOf = async (request: Request) => (await (await POST(request)).json()).results as Array<{ filePath: string; ok: boolean; outcome: string; error?: string; notice?: string }>;
 
-// ── kinds ──
-
 it("kinds: the seven document formats, images with HEIC, code by extension and by name; spreadsheets stay out", () => {
 	for (const name of ["a.docx", "a.PPTX", "a.odt", "a.odp", "a.rtf", "a.epub", "a.ipynb"]) assert.equal(importKind(name), "document", name);
 	for (const name of ["a.jpg", "a.JPEG", "a.png", "a.gif", "a.webp", "a.bmp", "a.heic", "a.HEIF"]) assert.equal(importKind(name), "image", name);
 	for (const name of ["a.ts", "a.py", "a.rs", "a.json", "a.yml", "Makefile", "Dockerfile", "CMakeLists.txt"]) assert.equal(importKind(name), "code", name);
 	for (const name of ["a.xlsx", "a.ods", "a.csv", "a.doc", "a.class", "LICENSE", "makefile.bak"]) assert.equal(importKind(name), undefined, name);
 	assert.equal(importKind("notes.txt"), "notes");
-	// Chromium sends a folder pick's relative path as the file name (prove run, 2026-11-17).
 	assert.equal(importKind("my-app/Makefile"), "code");
 	assert.equal(importKind("my.app/CMakeLists.txt"), "code");
 	assert.equal(importKind("my.app/README"), undefined);
 });
-
-// ── route: documents ──
 
 it("each document fixture reaches the pipeline as converted text", async () => {
 	const seen = capture();
@@ -83,8 +77,6 @@ it("document refusals: old Office, password-protected OOXML, invalid zips; rtf a
 	assert.equal(error("broken.pptx"), "broken.pptx isn't a valid pptx file.");
 	assert.deepEqual(seen.map((s) => [s.filePath, s.text]).sort(), [["cells.ipynb", "{ not json"], ["notes.rtf", "plain words, not rtf"]]);
 });
-
-// ── route: images and code ──
 
 it("an image goes to the pipeline as image bytes with the vision notice; an unreadable one is refused", async () => {
 	const seen = capture();
@@ -143,8 +135,6 @@ it("the server re-checks a code group: caps, per-file size, binaries, and malfor
 	] as const) assert.equal((await POST(upload([...files], group))).status, 400);
 	assert.equal(seen.length, 0);
 });
-
-// ── pipeline ──
 
 function memoryGraph() {
 	const nodes: GraphNode[] = [];
@@ -248,7 +238,6 @@ it("cost summary folds an image's description into the extraction stage and the 
 	const both = graphCostSummary({ chats: [], namings: [], sources: [{ filePath: "c.png", extractions: [{ startedAt: 3, at: "2026-11-17T00:00:00Z", durationMs: 1,
 		stages: { extractor: { model: "m:unpriced", steps: [step] }, auditor: { model: "m:a", steps: [step] }, imageReader: { model: "m:unpriced", steps: [step] } } }] }] } as never, (_call, model) => model === "m:unpriced" ? null : 1);
 	assert.equal(both.stages.extraction.unpricedRuns, 1, "one run counts once");
-	// A subscription part beside an unpriced part carries both marks, once each (owner, 2026-11-17).
 	const sub = "chatgpt:gpt-5";
 	for (const [extractor, vision] of [[sub, "m:unpriced"], ["m:unpriced", sub]]) {
 		const mixedSub = graphCostSummary({ chats: [], namings: [], sources: [{ filePath: "d.png", extractions: [{ startedAt: 4, at: "2026-11-17T00:00:00Z", durationMs: 1,
@@ -261,8 +250,6 @@ it("cost summary folds an image's description into the extraction stage and the 
 		stages: { extractor: { model: "m:e", steps: [step] }, auditor: { model: "m:a", steps: [step] }, imageReader: { model: sub, steps: [step] } } }] }] } as never, () => 1);
 	assert.deepEqual([subVisionPriced.stages.extraction.subscriptionRuns, subVisionPriced.stages.extraction.unpricedRuns, subVisionPriced.stages.extraction.dollars], [1, 0, 1]);
 });
-
-// ── folder picks ──
 
 function picked(path: string, content: string | Uint8Array<ArrayBuffer> = "x", size?: number): File {
 	const file = new File([content], path.split("/").at(-1)!);
@@ -282,7 +269,6 @@ it("planFolder: .gitignore (nested, negated), default excludes, hidden paths, ki
 	assert.equal(plan.root, "app");
 	assert.deepEqual(plan.code.map((f) => f.webkitRelativePath), ["app/index.ts"]);
 	assert.deepEqual(plan.files.map((f) => f.webkitRelativePath), ["app/board.png", "app/paper.pdf", "app/readme.md", "app/spec.docx"]);
-	// .gitignore x2, run.log, secret/, x.tmp, node_modules, dist, .github, yarn.lock, min.js; keep.tmp is unsupported (.tmp)
 	assert.equal(plan.ignored, 10);
 	assert.deepEqual(plan.unsupported, [".xlsx", ".tmp"]);
 	assert.equal(plan.unsafe, 1);
@@ -324,8 +310,6 @@ it("folder review lines: unpriced models, failed estimates, nothing to extract",
 	assert.deepEqual(folderReviewLines({ plan: empty, estimate: "failed" }), { title: "Nothing to extract in e", skipped: "Skipped: 1 unsupported", empty: true });
 });
 
-// ── estimate ──
-
 it("estimateImport prices extractor, auditor and vision calls; any unpriced model nulls the dollars", () => {
 	const priced = (call: { inputTokens: number; outputTokens: number }) => call.inputTokens * 1e-6 + call.outputTokens * 2e-6;
 	const models = { extractor: "p:e", auditor: "p:a", imageReader: "p:v" };
@@ -337,11 +321,9 @@ it("estimateImport prices extractor, auditor and vision calls; any unpriced mode
 	assert.equal(estimateImport({ sources: 1, notesChars: 0, codeChars: 0, images: 0, pdfBytes: 1000, documentBytes: 0 }, models, priced, 4096).rough, true);
 	const unpriced = estimateImport({ sources: 1, notesChars: 0, codeChars: 4000, images: 1, pdfBytes: 0, documentBytes: 0 }, models, (call, model) => model === "p:v" ? null : priced(call), 4096);
 	assert.deepEqual([unpriced.usd, unpriced.unpriced], [null, "p:v"]);
-	// A configured slot the catalog no longer has is unavailable, even when its history still has a price.
 	const gone = estimateImport({ sources: 1, notesChars: 4000, codeChars: 0, images: 1, pdfBytes: 0, documentBytes: 0 }, models, priced, 4096, (model) => model !== "p:a");
 	assert.deepEqual([gone.usd, gone.unavailable, gone.unpriced], [null, "p:a", undefined]);
 	assert.deepEqual(estimateImport({ sources: 0, notesChars: 0, codeChars: 0, images: 0, pdfBytes: 0, documentBytes: 0 }, models, priced, 4096), { tokens: 0, usd: 0, rough: false });
-	// The live calibration folder (p-limit with notes, a docx and an image): 155,419 tokens billed.
 	const live = estimateImport({ sources: 5, notesChars: 10_110, codeChars: 36_840, images: 1, pdfBytes: 0, documentBytes: 11_029 }, models, priced, 4096);
 	assert.ok(live.tokens > 155_419 * 0.8 && live.tokens < 155_419 * 1.25, String(live.tokens));
 });
@@ -357,8 +339,6 @@ it("the estimate endpoint validates its body and answers tokens and dollars", as
 	assert.ok(body.usd === null || typeof body.usd === "number");
 });
 
-// ── HEIC ──
-
 it("HEIC detection by MIME or by extension, and the 64-megapixel check reads real metadata", async () => {
 	assert.equal(isHeicImageFile({ name: "IMG_1.HEIC", type: "" }), true);
 	assert.equal(isHeicImageFile({ name: "IMG_1.heic", type: "application/octet-stream" }), true);
@@ -368,7 +348,6 @@ it("HEIC detection by MIME or by extension, and the 64-megapixel check reads rea
 	assert.equal(await validateHeicImageDimensions(new Blob([fixture("images/sample.heic")])), null);
 	assert.equal(await validateHeicImageDimensions(new Blob([fixture("images/sample.png")])), "unreadable");
 	const huge = fixture("images/sample.heic");
-	// Rewrite every ispe box's width and height to 10,000 x 10,000 (100 MP).
 	for (let i = 0; i + 8 < huge.length; i++) {
 		if (huge[i] === 0x69 && huge[i + 1] === 0x73 && huge[i + 2] === 0x70 && huge[i + 3] === 0x65) {
 			const view = new DataView(huge.buffer, huge.byteOffset);
