@@ -144,7 +144,6 @@ it("production lh:attachment:pick handler accepts only an owned window on localO
 	const ownedWindow = windows[0]!;
 	assert.ok(ownedWindow, "main() created the owned window");
 
-	// Owned window at the exact app origin succeeds.
 	const picked = await handler(
 		{ sender: ownedWindow.webContents, senderFrame: ownedWindow.webContents.mainFrame },
 		"folder",
@@ -153,7 +152,6 @@ it("production lh:attachment:pick handler accepts only an owned window on localO
 	assert.deepEqual(dialogCalls, [[ownedWindow, { properties: ["openDirectory"] }]]);
 	dialogCalls.length = 0;
 
-	// An unregistered window (not in trustedAppWindows) is rejected even on localOrigin.
 	const unregistered = new FakeWindow();
 	unregistered.webContents.mainFrame.url = "http://127.0.0.1:9000/";
 	await assert.rejects(
@@ -162,7 +160,6 @@ it("production lh:attachment:pick handler accepts only an owned window on localO
 	);
 	assert.deepEqual(dialogCalls, []);
 
-	// The owned window on a foreign origin is rejected.
 	ownedWindow.webContents.mainFrame.url = "http://127.0.0.1:9999/";
 	await assert.rejects(
 		() => Promise.resolve(handler({ sender: ownedWindow.webContents, senderFrame: ownedWindow.webContents.mainFrame }, "folder")),
@@ -170,7 +167,6 @@ it("production lh:attachment:pick handler accepts only an owned window on localO
 	);
 	assert.deepEqual(dialogCalls, []);
 
-	// A subframe on the owned window at localOrigin is rejected.
 	ownedWindow.webContents.mainFrame.url = "http://127.0.0.1:9000/";
 	await assert.rejects(
 		() => Promise.resolve(handler({ sender: ownedWindow.webContents, senderFrame: { url: "http://127.0.0.1:9000/" } }, "folder")),

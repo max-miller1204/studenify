@@ -11,8 +11,6 @@ const stylesheet = fileURLToPath(new URL("../app/globals.css", import.meta.url))
 let css: string;
 
 before(async () => {
-	// Compile the real stylesheet, including Tailwind's defaults/preflight.
-	// JSX/SSR class assertions alone missed the @theme inline font bypass.
 	const compiler = await compile(await fs.readFile(stylesheet, "utf8"), {
 		base: path.dirname(stylesheet),
 		loadStylesheet: async (id, base) => {

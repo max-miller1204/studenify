@@ -1,10 +1,3 @@
-/**
- * The theme wave's pure core (src/core/themes.ts): the import validator,
- * the presets, the theme → CSS-token adapter (Default pinned against the
- * app/globals.css literals), override precedence across the two override
- * homes, and the export.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
@@ -81,7 +74,6 @@ describe("presets", () => {
 	});
 });
 
-/** The declarations of the block opening with `selector {`. */
 function cssBlock(css: string, selector: string): Map<string, string> {
 	const start = css.indexOf(`${selector} {`);
 	assert.ok(start >= 0, `missing ${selector}`);

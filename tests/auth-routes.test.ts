@@ -1,4 +1,3 @@
-/** The login and pairing routes (docs/specs/login-pairing.md). */
 import "./helpers/auth-data-dir.ts";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,8 +15,6 @@ const origin = "http://localhost:3000";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const MAC_CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
-// What a browser on a plain-HTTP page sends (no Fetch Metadata there): an
-// Origin on every POST, and a same-origin Referer on the app's own GETs.
 const post = (pathname: string, body: unknown, headers: Record<string, string> = {}) =>
 	new Request(origin + pathname, { method: "POST", headers: { "content-type": "application/json", host: "localhost:3000", origin, ...headers }, body: JSON.stringify(body) });
 const page = { host: "localhost:3000", referer: `${origin}/settings` };
@@ -97,7 +94,6 @@ describe("native-to-browser session handoff", () => {
 			const headers = new Headers(init?.headers);
 			assert.equal(headers.get("authorization"), null, "no native credential reached the browser");
 			if (cookie) headers.set("cookie", cookie);
-			// The pairing page's own fetches, as a plain-HTTP browser sends them.
 			headers.set("host", "localhost:3000");
 			headers.set("referer", `${origin}/pair`);
 			if (init?.method === "POST") headers.set("origin", origin);

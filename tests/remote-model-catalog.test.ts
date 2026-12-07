@@ -78,7 +78,7 @@ test("manual catalog refresh extends picker and engine, keeps routes and survive
 	process.env.OPENAI_API_KEY = "synthetic-openai-test-key";
 	process.env.RADIUS_API_KEY = "synthetic-radius-test-key";
 	process.env.TYPESAFE_API_KEY = "synthetic-typesafe-test-key";
-	const collection = piModels(); // In use before the refresh publishes.
+	const collection = piModels();
 	const bundled = collection.getModels("openai")[0]!;
 	writeSettings({ version: 1, models: { strong: { model: { provider: "openai", id: bundled.id } } } });
 	const settings = readSettings();
@@ -158,8 +158,6 @@ test("wire behavior survives validated refresh and offline restore; mixed shard 
 	assert.deepEqual(restoredXai.compat, xai.compat);
 	assert.deepEqual(restoredXai.inputLimits, xai.inputLimits);
 
-	// A legitimate new xAI row must not become selectable if another keyed
-	// shard contains an eligible row requiring an unknown Baseten template.
 	shards.set("baseten", [{ ...baseten, id: "test-unreviewed-template", compat: { ...baseten.compat, chatTemplateArgs: { unreviewed: true } } }]);
 	shards.set("xai", [{ ...xai, id: "test-xai-pending" }]);
 	requests.length = 0;
@@ -211,7 +209,6 @@ test("a refresh serves a model Pi retired when pi.dev lists it again; one it doe
 	const { callCost } = await import("../src/server/pricing.ts");
 	const { setModelCatalogOverlay } = await import("../src/agent/models.ts");
 	const million = { inputTokens: 1_000_000, outputTokens: 1_000_000 };
-	// Both are in src/server/retired-models.ts; the feed lists only the first.
 	const listed = "openai/gpt-3.5-turbo";
 	const unlisted = "openai/gpt-3.5-turbo:batch";
 	assert.equal(callCost(million, `openrouter:${listed}`), 2, "before the refresh: the retirement table's $0.50 + $1.50");

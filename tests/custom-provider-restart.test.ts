@@ -1,4 +1,3 @@
-/** No real endpoints/accounts. Actual process death and cold startup, not HMR. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

@@ -59,7 +59,7 @@ test("native code and deliberate inline/outer literal examples remain byte-for-b
 		"A sample: ```` ```python\\nvalue = 42\\n``` ````.",
 		"````text\n```python\\nvalue = 42\\n```\n````",
 		"```text\n" + extraLayer(fence) + "\n```",
-		"~~~text\\nexample\\n~~~\nactual native body\n~~~", // native outer range wins
+		"~~~text\\nexample\\n~~~\nactual native body\n~~~",
 		"> ```python\n> print(\"\\n\")\n> ```",
 		"- ```python\n  print(\"\\n\")\n  ```",
 		"An inline example: ```python\\nvalue = 42\\n```.",
@@ -68,12 +68,12 @@ test("native code and deliberate inline/outer literal examples remain byte-for-b
 
 test("invalid, mixed and unsupported encoding profiles stay unrepaired", () => {
 	for (const source of [
-		'```python\\nprint("\\n")\\n```', // unescaped JSON quotes
-		"```python\\nvalue = 42\n```", // physical and encoded layout
-		String.raw`~~~python\npattern = \w+\n~~~`, // invalid JSON escape
-		"```python\\nvalue = 42\\n~~~", // mismatched fences
-		"```python\\nvalue = 42", // incomplete
-		extraLayer(extraLayer(fence)), // two extra layers are not one
+		'```python\\nprint("\\n")\\n```',
+		"```python\\nvalue = 42\n```",
+		String.raw`~~~python\npattern = \w+\n~~~`,
+		"```python\\nvalue = 42\\n~~~",
+		"```python\\nvalue = 42",
+		extraLayer(extraLayer(fence)),
 	]) assert.equal(repairMathForDisplay(source), source, source);
 });
 
@@ -146,8 +146,6 @@ test("unterminated fences after encoded prose keep the entire rejected code sect
 });
 
 test("valid encoding is structural evidence, not a language-specific semantic proof", () => {
-	// Explicit human-selected policy: single-quoted code escapes can be
-	// indistinguishable from misplaced layout escapes. No language guessing.
 	const ambiguous = "```python\\nprint('\\n')\\n```";
 	assert.equal(repairMathForDisplay(ambiguous), "```python\nprint('\n')\n```");
 });

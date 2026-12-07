@@ -1,10 +1,3 @@
-/**
- * Deletes clear crash leftovers (#403): crashes mid-save can leave
- * `<file>.tmp-<uuid>` beside records, holding their newest bytes. Deleting
- * the record must not leave that copy behind. Runs under its own isolated
- * LH_DATA_DIR (set before any config-loading import).
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -22,7 +15,6 @@ const { promptOverrides } = await import("../src/store/prompt-overrides.ts");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
-/** Stand in for crashes: leftover temp copies beside `file`. */
 function leaveCrashCopy(file: string): void {
 	fs.copyFileSync(file, `${file}.tmp-crash`);
 }

@@ -7,9 +7,6 @@ import { parseHTML } from "linkedom";
 import { useBackdropDismiss } from "../components/backdrop-dismiss";
 import { AbortTurnBody } from "../components/abort-turn-dialog";
 
-/** Mounted React handlers, including portal propagation and the browser's
- * common-ancestor click after a cross-boundary press/release. Linkedom does
- * not synthesize that click for us, so each test dispatches it explicitly. */
 describe("backdrop dismissal requires a whole primary gesture on the scrim", () => {
 	const dom = parseHTML("<html><body></body></html>");
 	const globals = globalThis as Record<string, unknown>;
@@ -24,8 +21,6 @@ describe("backdrop dismissal requires a whole primary gesture on the scrim", () 
 		for (const [key, value] of Object.entries({
 			window: dom.window,
 			document: dom.document,
-			// ReactDOM reads navigator once it sees a DOM; Node can disable
-			// that global. Keep this fallback local and platform-neutral.
 			navigator: globals.navigator ?? { userAgent: "", platform: "" },
 			HTMLElement: dom.window.HTMLElement,
 			IS_REACT_ACT_ENVIRONMENT: true,

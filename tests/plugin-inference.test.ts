@@ -240,7 +240,7 @@ test("activation and caller abort cancel in-flight waits and disable future work
 	for (const mode of ["caller", "activation"]) {
 		const entered = deferred();
 		let transportSignal: AbortSignal | undefined;
-		const f = fixture(t, { produce(_stream, call) { transportSignal = call.options.signal; entered.resolve(); /* Deliberately uncooperative producer: no terminal event. */ } });
+		const f = fixture(t, { produce(_stream, call) { transportSignal = call.options.signal; entered.resolve(); } });
 		const caller = new AbortController();
 		const completed = f.adapter.inference.complete({ ...request(), signal: caller.signal });
 		await entered.promise;
@@ -466,8 +466,6 @@ test("incomplete transport streams become explicit errors; usage persistence fai
 	assert.equal((await f.adapter.inference.complete(request())).stopReason, "error");
 	const g = fixture(t);
 	writeFileSync(join(g.directory, "usage.jsonl"), "existing ledger\n");
-	// A directory supplied where a file is required fails writes without invoking
-	// any real host storage or relying on platform permission behavior.
 	const blocked = join(g.directory, "not-a-directory"); writeFileSync(blocked, "fixture");
 	const broken = createPluginInference({ signal: g.signal.signal, dataDirectory: blocked }, g.deps);
 	await assert.rejects(broken.inference.complete(request()), /EEXIST|ENOTDIR/);
@@ -543,7 +541,6 @@ test("plugin inference usage ledger omits cost for unpriced providers and $0 pla
 		assert.equal("cost" in rows[0].usage, false, `${pin.provider}:${pin.id} must omit usage.cost`);
 	}
 
-	// Bundled $0 router placeholder omits usage.cost on both one-shot and managed calls.
 	const zeroUsage = { input: 3, output: 4, cacheRead: 0, cacheWrite: 0, totalTokens: 7, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
 	const routerPin = { provider: "openrouter", id: "openrouter/auto", thinkingLevel: "off" } as const;
 	const routerFixture = fixture(t, { model: routerPin, produce(stream) {
@@ -562,7 +559,6 @@ test("plugin inference usage ledger omits cost for unpriced providers and $0 pla
 	await billedFixture.adapter.inference.complete({ ...request(routerPin), purpose: "user" });
 	assert.equal(ledger(billedFixture.directory)[0].usage.cost.total, 0.12);
 
-	// Synthetic $0 placeholder model (zero rates on dispatched model) omits usage.cost even through a managed plugin agent that clones m.usage.
 	const zeroModelPin = { provider: "fixture", id: "router-placeholder", thinkingLevel: "off" } as const;
 	const zeroDir = mkdtempSync(join(tmpdir(), "lh-plugin-inference-zero-"));
 	t.after(() => rmSync(zeroDir, { recursive: true, force: true }));
@@ -596,7 +592,6 @@ test("plugin inference usage ledger omits cost for unpriced providers and $0 pla
 	assert.equal(zeroAgentRows.length, 1);
 	assert.equal("cost" in zeroAgentRows[0].usage, false, "managed agent on $0 placeholder must omit usage.cost");
 
-	// Known free API model keeps usage.cost: 0 in the ledger.
 	const freePin = { provider: "openrouter", id: "openrouter/free", thinkingLevel: "off" } as const;
 	const freeFixture = fixture(t, { model: freePin, produce(stream) {
 		const m = { ...output(freePin), stopReason: "stop" as const, content: [{ type: "text" as const, text: "Done" }], usage: structuredClone(zeroUsage) };

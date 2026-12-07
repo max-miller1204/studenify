@@ -1,5 +1,3 @@
-// The launch record that ties the e2e config's `pairing-code` secret to the
-// instance serve.ts started (tests/e2e/support/instance.ts).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -8,8 +6,6 @@ import * as path from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { instanceDir, launchPointer, pairingCode, publishLaunch, stateFile, unpublishLaunch, type InstanceState } from "./e2e/support/instance.ts";
 
-// A fresh, empty temp folder, so nothing depends on a learnharness-e2e folder already being there
-// (a CI runner has none): the records and instance folders all live under os.tmpdir().
 let realTmp: string | undefined;
 let tmp = "";
 before(() => { realTmp = process.env.TMPDIR; tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lh-e2e-launch-")); process.env.TMPDIR = tmp; });
@@ -18,7 +14,6 @@ after(() => { if (realTmp === undefined) delete process.env.TMPDIR; else process
 const made: string[] = [];
 afterEach(() => { for (const file of made.splice(0)) fs.rmSync(file, { recursive: true, force: true }); });
 
-/** A launch id with a state.json for a made-up port, as serve.ts leaves them. */
 function instanceFor(state: Partial<InstanceState>, port = String(40000 + Math.floor(Math.random() * 20000))) {
 	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-e2e-launch-data-"));
 	const id = randomUUID();
@@ -34,14 +29,13 @@ describe("the launch record", () => {
 		made.push(launchPointer(id));
 		publishLaunch(id, "4000");
 		assert.equal(JSON.parse(fs.readFileSync(launchPointer(id), "utf8")).pid, process.pid);
-		// Another instance's record (another pid) survives this process stopping.
 		fs.writeFileSync(launchPointer(id), JSON.stringify({ port: "4001", pid: process.pid + 1 }));
 		unpublishLaunch(id);
 		assert.ok(fs.existsSync(launchPointer(id)));
 		fs.writeFileSync(launchPointer(id), JSON.stringify({ port: "4000", pid: process.pid }));
 		unpublishLaunch(id);
 		assert.ok(!fs.existsSync(launchPointer(id)));
-		unpublishLaunch(id); // nothing there: no error
+		unpublishLaunch(id);
 	});
 
 	it("mints a pairing code only against the instance of that launch", async () => {

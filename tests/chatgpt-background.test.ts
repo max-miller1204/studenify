@@ -37,15 +37,9 @@ after(() => {
 });
 
 for (const revokedAfterQueue of [false, true]) {
-	// The timeout only guards a hang. Each case waits out the pump's real GRACE_MS
-	// (src/server/jobs.ts) and makes synchronous fsync'd store writes, which a loaded CI disk
-	// can stall for many seconds while blocking the event loop.
 	test(`mixed learner+automatic batch: foreground runs, automatic result stays owned/deferred without consent (${revokedAfterQueue ? "revoked after handoff" : "initially off"})`, { timeout: 30_000 }, async (t) => {
 		connection(revokedAfterQueue);
 		const chat = stores.chatStore.createChat("Scratch mixed queue");
-		// The wake registry, live agents and turn runner are process-global. A
-		// failed or timed-out case must not leave its parked result for the next
-		// case's consent change to wake through the next case's runner.
 		t.after(() => { discardChatDeliveries(chat.id); unregisterLiveAgent(chat.id); endTurn(chat.id); });
 		stores.chatStore.saveSettings(chat.id, { model: { provider: "chatgpt", id: "gpt-5" } });
 		const job = stores.jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "scratch-job-call" });
@@ -82,8 +76,6 @@ for (const revokedAfterQueue of [false, true]) {
 		assert(contexts[0]!.includes("Please continue my learning"));
 		assert(!contexts[0]!.includes(marker.id), "automatic marker must not enter the foreground batch");
 		assert(!agent.hasQueuedMessages());
-		// Ordinary lease/catalog replies are not consent changes and must never
-		// reset/replay a learner steer that the agent has already consumed.
 		ipc({ channel: "lh:chatgpt", id: "ordinary-reply-with-no-pending-call", value: { accessToken: "scratch-only" } });
 		assert(!agent.hasQueuedMessages());
 		const persisted = persistTurn(stores.chatStore, chat.id, 0, agent.state.messages, false);

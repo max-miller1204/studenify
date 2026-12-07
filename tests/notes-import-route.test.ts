@@ -22,14 +22,11 @@ function request(names: string[]) {
 	return new Request("http://localhost/api/graph/import", { method: "POST", body: form });
 }
 
-// The timeout only guards a hang: slow.md never finishes if the route stops running files side by side.
 it("route keeps three-worker batching, request positions and mixed per-file outcomes/config details", { timeout: 30_000 }, async () => {
 	let active = 0;
 	let peak = 0;
 	const outcomeOf: Record<string, NotesImportError["outcome"]> = { "failed.md": "failed", "partial.md": "partial", "aborted.md": "aborted", "busy.md": "busy" };
 	const names = ["slow.md", "same.md", "same.md", "failed.md", "partial.md", "aborted.md", "busy.md", "models.md", "key.md", "outage.md", "unknown.md"];
-	// slow.md (request 0) finishes only after every other file, not after a fixed delay: the
-	// route's synchronous fsync'd store writes between files can outlast any delay on a slow CI disk.
 	let othersSettled = 0;
 	let releaseSlow!: () => void;
 	const slowReleased = new Promise<void>((resolve) => { releaseSlow = resolve; });
@@ -310,7 +307,7 @@ for (const split of [false, true]) it(`server refuses actual file bytes over 25 
 		? [{ name: "a.txt", bytes: new Uint8Array(MAX_IMPORT_BYTES / 2 + 1) }, { name: "b.txt", bytes: new Uint8Array(MAX_IMPORT_BYTES / 2) }]
 		: [{ name: "a.txt", bytes: new Uint8Array(MAX_IMPORT_BYTES + 1) }];
 	const req = upload(files);
-	req.headers.set("content-length", "1"); // not a trustworthy bound
+	req.headers.set("content-length", "1");
 	const response = await POST(req);
 	assert.equal(response.status, 413);
 	assert.deepEqual(await response.json(), { results: [], error: "Too big. Max 25 MB." });

@@ -1,4 +1,3 @@
-/** Real execFile boundary, authored fixture executables only. Never the installed CLI. */
 import assert from "node:assert/strict";
 import { type spawn } from "node:child_process";
 import { accessSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

@@ -1,12 +1,3 @@
-/**
- * Crash-safe store writes (#403): src/store/atomic-write.ts. Each save must
- * leave the old bytes or the complete new bytes on the rename path. The
- * opt-in Windows in-place fallback retains the old interruption risk and
- * keeps the temp if writing fails midway. The Windows cases fake the
- * rename errors that held files raise; scripts in the verify skill hold real
- * files open.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -28,13 +19,6 @@ function target(name: string, text?: string, folder = "case-"): string {
 const temps = (file: string) => fs.readdirSync(path.dirname(file)).filter((f) => f.includes(".tmp-"));
 const fail = (code: string) => Object.assign(new Error(code), { code });
 
-/** Counts rename attempts and retry sleeps, with no real clock: "fails at
- * once" means one rename and no sleep (the retry loop sleeps between attempts
- * with Atomics.wait). The sleeps return at once and move a fake Date.now on by
- * the delay they ask for, so code that does enter the retry reaches its
- * deadline after a handful of attempts (5, 10, 20, 40, 40 ms) and fails on
- * the counts, whatever the machine's load. `refuse` makes every rename throw
- * that error, as Windows does for a folder or a read-only file at the target. */
 function watchRetries(t: TestContext, refuse?: () => Error): { renames: () => number; sleeps: () => number } {
 	const rename = fs.renameSync;
 	const renames = t.mock.method(fs, "renameSync", (...args: Parameters<typeof rename>) => {
@@ -51,7 +35,6 @@ function watchRetries(t: TestContext, refuse?: () => Error): { renames: () => nu
 }
 
 function modelWindows(t: TestContext): void {
-	// Only the platform gate is modeled. These are not native held-handle tests.
 	const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 	Object.defineProperty(process, "platform", { value: "win32" });
 	t.after(() => Object.defineProperty(process, "platform", platform));
@@ -121,7 +104,7 @@ describe("writeFileAtomicSync", () => {
 		const rename = fs.renameSync;
 		let refusals = 2;
 		t.mock.method(fs, "renameSync", (...args: Parameters<typeof rename>) => {
-			if (refusals-- > 0) throw fail("EPERM"); // scanners holding the fresh temp file
+			if (refusals-- > 0) throw fail("EPERM");
 			return rename(...args);
 		});
 		const warn = t.mock.method(console, "warn", () => {});
@@ -166,7 +149,7 @@ describe("writeFileAtomicSync", () => {
 		const write = fs.writeFileSync;
 		let writes = 0;
 		t.mock.method(fs, "writeFileSync", (...args: Parameters<typeof write>) => {
-			if (++writes === 2) throw fail("ENOSPC"); // the in-place write, after the temp's
+			if (++writes === 2) throw fail("ENOSPC");
 			return write(...args);
 		});
 		assert.throws(() => writeFileAtomicSync(file, "new", { allowInPlaceFallback: true }), { code: "ENOSPC" });
@@ -178,7 +161,7 @@ describe("writeFileAtomicSync", () => {
 	it("Windows: read-only files fail at once, like in-place writes", onWindows, (t) => {
 		const file = target("record.json", "old");
 		fs.chmodSync(file, 0o444);
-		t.after(() => fs.chmodSync(file, 0o666)); // restored even when an assertion fails
+		t.after(() => fs.chmodSync(file, 0o666));
 		const retries = watchRetries(t);
 		assert.throws(() => writeFileAtomicSync(file, "new"), { code: "EPERM" });
 		assert.equal(retries.renames(), 1, "one rename, no retry on read-only files");
@@ -192,7 +175,7 @@ describe("writeFileAtomicSync", () => {
 		const file = target("record.json", "old");
 		fs.chmodSync(file, 0o444);
 		t.after(() => fs.chmodSync(file, 0o666));
-		const retries = watchRetries(t, () => fail("EPERM")); // what Windows answers for a read-only target
+		const retries = watchRetries(t, () => fail("EPERM"));
 		assert.throws(() => writeFileAtomicSync(file, "new"), { code: "EPERM" });
 		assert.equal(retries.renames(), 1, "one rename, no retry on read-only files");
 		assert.equal(retries.sleeps(), 0, "no waiting on read-only files");
@@ -214,7 +197,7 @@ describe("writeFileAtomicSync", () => {
 		modelWindows(t);
 		const file = target("record.json");
 		fs.mkdirSync(file);
-		const retries = watchRetries(t, () => fail("EPERM")); // what Windows answers for a folder at the target
+		const retries = watchRetries(t, () => fail("EPERM"));
 		assert.throws(() => writeFileAtomicSync(file, "new"), { code: "EPERM" });
 		assert.equal(retries.renames(), 1, "one rename, no retry on folders");
 		assert.equal(retries.sleeps(), 0, "no waiting on folders");

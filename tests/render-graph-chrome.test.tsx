@@ -1,13 +1,3 @@
-/**
- * Empty-graph chrome pins (empty-graph chrome wave, owner 2026-09-25):
- * Import Notes renders ALWAYS — the one action that works on an empty
- * graph, the entry point itself; search + settings render only when the
- * snapshot has nodes (dead controls are lies — the honesty principle).
- * GraphChromeRow is the pure seam (the DeleteNodeBody pattern): SSR of
- * both states pins the ruling. Fetches don't run under renderToStaticMarkup
- * (effects never fire), so these pins exercise the component directly.
- */
-
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 
@@ -20,7 +10,6 @@ import { GraphChromeRow, GraphView, NodeCardText, observeNodeCardPosition } from
 import type { GraphRenderSettings } from "../components/graph-canvas.ts";
 import { ServerEventsProvider } from "../components/server-events.tsx";
 
-/** Ref doubles — the SSR harness never attaches them. */
 const ref = { current: null };
 
 const PROPS = {
@@ -43,8 +32,6 @@ describe("GraphChromeRow — the empty-graph ruling (owner, 2026-09-25)", () => 
 		assert.ok(html.includes("lucide-waypoints"));
 		assert.ok(!html.includes("lucide-upload"));
 		assert.ok(!html.includes("Search nodes…"), "search is a lie on an empty graph");
-		// the settings gear is the lucide-settings svg (tooltip wave: its old
-		// native title is gone — the styled tooltip carries the label now)
 		assert.ok(!html.includes("lucide-settings"), "settings is a lie on an empty graph");
 		assert.ok(html.includes('data-testid="open-chain-table"'), "source inventory includes chats/files without graph nodes");
 		assert.equal(html.split("graph-chrome-fade-in").length - 1, 1, "only the inventory button has the appearance animation");
@@ -63,7 +50,6 @@ describe("GraphChromeRow — the empty-graph ruling (owner, 2026-09-25)", () => 
 		assert.ok(html.includes("Search nodes…"));
 		assert.ok(html.includes("lucide-settings"), "the settings gear renders");
 		assert.ok(html.includes('data-testid="open-chain-table"'), "the chains entry renders");
-		// the appear-once fade rides exactly the three gated controls, never Import Notes
 		assert.equal(html.split("graph-chrome-fade-in").length - 1, 3, "three fade carriers: search + chains + settings");
 	});
 
@@ -79,9 +65,6 @@ describe("GraphChromeRow — the empty-graph ruling (owner, 2026-09-25)", () => 
 	});
 });
 
-/** The node detail card renders its name and statement like other tool
- *  content, so math no longer shows as raw dollars. NodeCardText is the
- *  seam: the card itself only mounts from GraphView's click state. */
 describe("node detail card text", () => {
 	const render = (name: string, statement: string) => renderToStaticMarkup(createElement(NodeCardText, { name, statement }));
 	const formulas = (html: string) => html.split('class="katex"').length - 1;
@@ -159,8 +142,6 @@ describe("node detail card placement", () => {
 			const cleanup = observeNodeCardPosition(card as HTMLDivElement, container as HTMLDivElement, { x: 300, y: 500 });
 			assert.deepEqual(observed, [card, container]);
 			assert.deepEqual(card.style, { left: "140px", top: "324px", visibility: "visible" });
-			// A diagram/plugin can finish after the initial layout effect. Keep
-			// the same 12px node gap instead of leaving its bottom off-screen.
 			card.offsetHeight = 308;
 			notify();
 			assert.equal(card.style.top, "180px");

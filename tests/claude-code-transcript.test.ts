@@ -1,9 +1,3 @@
-/**
- * Claude Code transcript replay (src/agent/claude-code/transcript.ts).
- *
- * The CLI makes one model call per input user message, so earlier turns are
- * rendered as labelled text inside the single user message it receives.
- */
 import assert from "node:assert/strict";
 import test from "node:test";
 

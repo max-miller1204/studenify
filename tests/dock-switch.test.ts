@@ -2,9 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
 
-// Synthetic geometry seam (linkedom has no layout): each box gets a fixed
-// rect; a scroller's content moves up by its scrollTop. Proves WHICH
-// scrollers move and by how much — the browser check covers real layout.
 const dom = parseHTML("<!doctype html><html><body></body></html>");
 const win = dom.window as unknown as Window & typeof globalThis;
 let frames: (() => void)[] = [];
@@ -52,8 +49,6 @@ function el(tag: string, box: Box, attrs: Record<string, string> = {}) {
 	return e as HTMLElement;
 }
 
-/** A dock: viewport (whole-card scroll) > scroll area (0–300 on screen,
- *  1000 of content) > an editor placed at `editorTop` in the content. */
 function dock(editorTop: number) {
 	const viewport = el("div", { top: 0, height: 400, scrollHeight: 400 }, { "data-dock-viewport": "" });
 	const root = el("div", { top: 0, height: 400 });
@@ -66,11 +61,10 @@ function dock(editorTop: number) {
 test("scrollNearest: the least scroll that shows the element, with a margin; nothing when it is visible", () => {
 	const { area, editor } = dock(772);
 	scrollNearest(area, editor);
-	// bottom 792 must reach 300 - 8 = 292 → scrolled by exactly 500.
 	assert.equal(area.scrollTop, 500);
 	scrollNearest(area, editor);
 	assert.equal(area.scrollTop, 500, "already visible: unchanged");
-	area.scrollTop = 900; // now above the view
+	area.scrollTop = 900;
 	scrollNearest(area, editor);
 	assert.equal(area.scrollTop, 772 - 8, "brought down to the top margin");
 	dom.document.body.replaceChildren();
@@ -163,11 +157,10 @@ test("holdAcrossSwitch: applies at once and every frame until the scrollers sett
 	let applied = 0;
 	holdAcrossSwitch(root, () => applied++, { stableFrames: 2 });
 	assert.equal(applied, 1, "once immediately");
-	// The caps are still landing: the scroller's height changes per frame.
 	boxes.get(area)!.height = 280; frames.shift()!();
 	boxes.get(area)!.height = 260; frames.shift()!();
 	assert.equal(applied, 3);
-	frames.shift()!(); frames.shift()!(); // two stable frames
+	frames.shift()!(); frames.shift()!();
 	assert.equal(applied, 5);
 	assert.equal(frames.length, 0, "settled: stops");
 

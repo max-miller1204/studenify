@@ -11,8 +11,6 @@ import { quoteFilePath } from "../src/core/file-paths.ts";
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 
-/** No native DataTransfer/Selection in linkedom. These shims exercise React's
- * real bubbling handlers and the editor's logical caret contract, not OS drag. */
 async function fixture({ desktop = true, claimed = true, onContentRoot, uploadTarget = false, uploadBusy = false }: {
 	desktop?: boolean;
 	claimed?: boolean;

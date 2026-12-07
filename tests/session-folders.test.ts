@@ -62,7 +62,6 @@ describe("buildSessionTree", () => {
 		const list = [s("a", "xenon notes", 9), s("b", "Lens basics", 1), s("c", "lens", 3)];
 		const o = org([folder("f", "Optics")], { b: "f", c: "f" });
 		const tree = buildSessionTree(list, o, { query: "lens" });
-		// "lens" (exact) beats "Lens basics" (prefix) within the folder.
 		assert.deepEqual(shape(tree), [{ f: ["c", "b"] }]);
 		const o2 = org([folder("f", "Optics"), folder("g", "Geometry")], { b: "f", c: "g" });
 		const tree3 = buildSessionTree([...list, s("d", "lens", 2)], o2, { query: "lens" });

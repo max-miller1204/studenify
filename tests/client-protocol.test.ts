@@ -1,8 +1,3 @@
-/**
- * The client protocol (docs/specs/client-protocol.md): the public server
- * info, the exact version check in proxy.ts, the client's mismatch helper,
- * and the shape fingerprint that stops the contract from changing quietly.
- */
 import "./helpers/auth-data-dir.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -17,20 +12,6 @@ import { BROWSER_HANDOFF_ROUTES, CLIENT_PROTOCOL_VERSION, hasCapability, LESSON_
 import { serverInfo } from "../src/server/server-info.ts";
 import { GET as serverInfoRoute } from "../app/.well-known/learnharness/server/route.ts";
 
-/**
- * THE TRIPWIRE. When this fails, the protocol contract changed: the
- * contract file, a declaration it reaches in the repo (followed through the
- * type checker, however many files deep), or a pinned pi version (the turn
- * stream is pi's event shape). Decide:
- * - It breaks a client built against the old contract: bump
- *   CLIENT_PROTOCOL_VERSION in src/client-protocol/index.ts.
- * - A client can live without it: add a capability string to serverInfo()
- *   instead, and leave the version alone.
- * - It changes no shape a client sees (a TypeScript upgrade that prints the
- *   same declarations differently, say): neither.
- * Then record the new fingerprint below (the failure prints it). It is one
- * hash per reached file, so the failure names the file that changed.
- */
 const RECORDED = {
 	protocolVersion: 1,
 	fingerprint: {
@@ -59,9 +40,6 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const CONTRACT = path.join(ROOT, "src/client-protocol/index.ts");
 const printer = ts.createPrinter({ removeComments: true });
 
-/** Every top-level declaration the contract reaches in repo files (not
- * node_modules), printed without comments; functions keep only their
- * signature. Then the pinned pi versions. */
 function contractFingerprint(): { fingerprint: Record<string, string>; files: string[] } {
 	const config = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, "tsconfig.json"), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} });
 	assert.ok(config, "tsconfig.json did not parse");
@@ -124,7 +102,6 @@ describe("shape fingerprint", () => {
 
 	it("follows types past the files the contract imports", () => {
 		const { files } = contractFingerprint();
-		// ChatRecord.phase is Phase3 from phases.ts, which the contract never imports.
 		for (const file of ["src/client-protocol/index.ts", "src/core/contracts/chat.ts", "src/core/phases.ts", "src/core/contracts/plan.ts"]) assert.ok(files.includes(file), file);
 		assert.ok(!files.some((file) => file.startsWith("src/server/")), "the contract reaches no server code");
 	});

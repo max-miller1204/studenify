@@ -1,11 +1,3 @@
-/**
- * Issue #328: pressing Back after deleting a session (single Delete, folder
- * Delete, or graph source Delete with deleteSessions) must never show a deleted
- * session's cached transcript or 404 its stats request. Deleting drops older
- * entries from Next's client router cache via router.refresh(), SessionGate
- * blocks a cached deleted view from mounting, and Chat refreshes on an external
- * stats 404 so the server's not-found decides without blanking a live session.
- */
 import React, { act, useState } from "react";
 (globalThis as Record<string, unknown>).React = React;
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,7 +52,6 @@ Object.assign(dom.window, {
 	cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
 });
 Object.defineProperty(dom.window.HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [] });
-// linkedom does not toggle checkbox.checked on click; mirror browser behavior.
 const nativeInputClick = dom.window.HTMLInputElement.prototype.click;
 dom.window.HTMLInputElement.prototype.click = function () {
 	if (this.type === "checkbox") this.checked = !this.checked;
@@ -93,9 +84,6 @@ function makeMessages(text: string): LhMessage[] {
 	return [{ id: `u_${text}`, role: "user", content: text, timestamp: 1 }];
 }
 
-/** Minimal session view inside SessionGate that hits the real stats endpoint on
- *  mount, so a cached render of a deleted session triggers both a stale
- *  transcript and a 404 stats request unless blocked or cache-evicted. */
 function CachedSessionView({ chatId, transcript }: { chatId: string; transcript: string }) {
 	React.useEffect(() => {
 		void fetch(`/api/chats/${encodeURIComponent(chatId)}?view=stats`);
@@ -103,11 +91,6 @@ function CachedSessionView({ chatId, transcript }: { chatId: string; transcript:
 	return <div data-testid={`transcript-${chatId}`}>{transcript}</div>;
 }
 
-/** Harness that runs the real AppShell + SessionsSidebar + delete dialogs
- *  against a Next-like history stack and client back/forward cache:
- *  - push/replace store visited pages in bfcache
- *  - refresh() invalidates bfcache and re-renders the current route from the server
- *  - back() restores from bfcache on a hit, or calls the server on a miss. */
 async function mountShellWithRouter(config: {
 	sessions: Map<string, { item: ChatListItem; transcript: string }>;
 	folder?: { id: string; name: string; chatIds: string[] };
@@ -186,9 +169,6 @@ async function mountShellWithRouter(config: {
 		return <div data-testid="not-found-page">404 This page could not be found.</div>;
 	};
 
-	// Client back/forward cache matching Next.js segment-cache/bfcache.js:
-	// every visited entry is keyed by pathname and stamped with bfcacheVersion;
-	// router.refresh() increments bfcacheVersion so Back misses the cache.
 	let bfcacheVersion = 0;
 	const bfcache = new Map<string, { version: number; node: React.ReactNode }>();
 	const history = [...config.initialHistory];
@@ -294,7 +274,6 @@ describe("Back to a deleted session (#328)", () => {
 
 		assert.ok(document.querySelector("[data-testid='transcript-chat_folder_back_b']"), "starts on session B");
 
-		// Right-click folder -> Delete -> confirm
 		const folderBtn = document.querySelector<HTMLElement>("[data-testid='sidebar-folder-folder_ab']");
 		assert.ok(folderBtn, "folder row rendered");
 		await act(async () => { folderBtn.dispatchEvent(new Event("contextmenu", { bubbles: true, cancelable: true })); });
@@ -312,7 +291,6 @@ describe("Back to a deleted session (#328)", () => {
 		assert.deepEqual(app.history, ["/", "/chat/chat_folder_back_a", "/"], "B's history entry was replaced, not pushed");
 		assert.ok(app.refreshCalls >= 1, "folder Delete calls router.refresh() to drop bfcache entries");
 
-		// Press Back -> older history entry for session A
 		const statsBeforeBack = app.statsRequests.length;
 		await app.back();
 
@@ -527,7 +505,6 @@ describe("Back to a deleted session (#328)", () => {
 		const root = createRoot(host);
 		roots.push(root);
 
-		// Marked (deleted) id: renders nothing, makes no fetches, refreshes router.
 		await act(async () => {
 			root.render(
 				<AppRouterContext.Provider value={router}>
@@ -543,7 +520,6 @@ describe("Back to a deleted session (#328)", () => {
 		assert.deepEqual(fetched, [], "no API fetches ran for the deleted session");
 		assert.equal(refreshed, 1, "SessionGate asks Next to refresh into not-found");
 
-		// Unmarked (live) id: renders children normally and does not refresh.
 		await act(async () => {
 			root.render(
 				<AppRouterContext.Provider value={router}>
@@ -621,7 +597,6 @@ describe("Back to a deleted session (#328)", () => {
 		assert.equal(sessionReadHold(id), null, "later reads are not hung by a deletion hold");
 		assert.ok(document.querySelector("[data-session-surface]"), "live session surface stays visible after a single 404");
 
-		// Simulate navigating away and back (remounting through SessionGate) when stats now returns 200.
 		await act(async () => { root.render(renderChat("second")); });
 		await flush();
 
@@ -651,7 +626,6 @@ describe("Back to a deleted session (#328)", () => {
 			back() {}, forward() {}, hmrRefresh() {}, push() {}, replace() {}, async prefetch() {},
 			refresh() {
 				refreshed++;
-				// Server re-renders /chat/<id>: getChat(id) is null -> notFound().
 				setServerFound(false);
 			},
 		};

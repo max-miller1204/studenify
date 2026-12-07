@@ -10,7 +10,6 @@ interface PathBridge {
 	[key: string]: unknown;
 }
 
-/** Execute the actual preload in a VM, without Electron, IPC or app startup. */
 function fixture(resolve: (file: unknown) => string) {
 	let bridge!: PathBridge;
 	const supplied: unknown[] = [];

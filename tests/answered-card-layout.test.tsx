@@ -10,10 +10,6 @@ import { AppearanceProvider } from "../components/settings/appearance.tsx";
 import { DEFAULT_THEME } from "../src/core/themes.ts";
 import { buildAnswer, normalizeOptions, resolveCorrect, type QuestionData } from "../src/core/question-core.ts";
 
-// Synthetic geometry seam (linkedom has no layout): every box is 100px tall
-// and as wide as its inline width; the card is 1200px inside. Proves the
-// answered card's arrangement and WHEN it measures — the browser check
-// covers real wrapping and the match with the question card.
 const dom = parseHTML("<html><body></body></html>");
 let measurements = 0;
 let near: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
@@ -21,7 +17,6 @@ Object.assign(globalThis, {
 	window: dom.window, document: dom.document, HTMLElement: dom.window.HTMLElement,
 	IS_REACT_ACT_ENVIRONMENT: true,
 	getComputedStyle: (el: Element) => {
-		// Count measuring (inside the probe), not finding the scroller.
 		if (el.closest?.("[data-question-layout-probe]")) measurements++;
 		return { paddingLeft: "16px", paddingRight: "16px", borderLeftWidth: "0px", borderRightWidth: "0px", overflowX: "visible", overflowY: "visible", width: (el as HTMLElement).style?.width ?? "" };
 	},
@@ -83,8 +78,6 @@ test("answered card: stacked until it nears the screen, then the question card's
 		await comeNear();
 		assert.equal(card.getAttribute("data-question-layout"), "columns");
 		const grid = card.querySelector<HTMLElement>(":scope > .grid")!;
-		// Answer column = the question card's (incl. its 28px padding) less
-		// that padding; the question takes the rest, 1.5rem (24px) apart.
 		assert.match(grid.getAttribute("style") ?? "", /grid-template-columns:\s*minmax\(0(px)?, 1fr\) calc\(\d+px - 1\.75rem\)/);
 		assert.match(grid.getAttribute("style") ?? "", /column-gap:\s*1\.5rem/);
 		const [question, answers] = [...grid.children] as HTMLElement[];

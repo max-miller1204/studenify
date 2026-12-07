@@ -7,7 +7,6 @@ import { execFileSync } from "node:child_process";
 import { AUTHORING_DOCS, AUTHORING_EXAMPLES, AUTHORING_PROJECTS, buildPluginAuthoring, createAuthoringZip } from "../scripts/build-plugin-authoring.mjs";
 import { markdownAnchors, markdownProse, seedAuthoringReferenceFixture } from "./helpers/plugin-authoring-fixture.ts";
 
-/** Independent bitwise CRC and ZIP reader, not the production encoder. */
 function checksum(bytes: Buffer) {
 	let crc = 0xffffffff;
 	for (const byte of bytes) {
@@ -86,8 +85,6 @@ it("produces the complete rooted skill, matching versions, current example layou
 	for (const id of AUTHORING_PROJECTS) {
 		const prefix = `learnharness-plugins/plugins/${id}/`;
 		const names = [...entries.keys()].filter(name => name.startsWith(prefix));
-		// .sdk/package.json is committed only so Dependabot can read the plugin
-		// (docs/specs/dependency-updates.md); the kit never ships .sdk/.
 		const tracked = execFileSync("git", ["ls-files", `plugins/${id}`], { cwd: path.resolve(import.meta.dirname, ".."), encoding: "utf8" }).trim().split("\n").filter(name => name && !name.startsWith(`plugins/${id}/.sdk/`));
 		assert.deepEqual(names.map(name => name.slice("learnharness-plugins/".length)).sort(), tracked.sort(), `Complete canonical project: ${id}`);
 		assert.ok(names.some(name => name.startsWith(prefix + "src/")), id);
@@ -116,7 +113,6 @@ it("produces the complete rooted skill, matching versions, current example layou
 		assert.equal(bytes.includes(Buffer.from("AUTHORING_PRIVATE_SENTINEL_9b1f")), false);
 		assert.deepEqual(bytes, fs.readFileSync(path.join(built.directory, name.slice("learnharness-plugins/".length))));
 	}
-	// All Markdown links/anchors, including source README links, resolve within the skill.
 	const anchors = new Map([...entries].filter(([name]) => name.endsWith(".md")).map(([name, bytes]) => [name, markdownAnchors(bytes.toString())]));
 	for (const [name, bytes] of entries) if (name.endsWith(".md")) {
 		assert.doesNotMatch(bytes.toString(), /human-approved|commit closeout|UI-polish amendment|uncommitted|archive\/plugin-implementation-history|REPOSITORY_ONLY_HISTORY_SENTINEL|20\d\d-\d\d-\d\d/i, name);

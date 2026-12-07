@@ -15,8 +15,6 @@ const deferred = <T,>() => {
 const occurrence = { messageId: "pose", contentIndex: 0, toolCallId: "call", toolName: "custom_pose" };
 
 async function fixture(kind: "question" | "practice", enabled = true) {
-	// Deliberately not the coding plugin: only frozen host capability flags
-	// decide the label, never plugin identity or similarly named payload fields.
 	const payload = { requiresGrading: true, requiresProcessing: true };
 	const question: PluginQuestionSnapshot = {
 		protocolVersion: enabled ? 2 : 1, ...(enabled ? { requiresGrading: true as const } : {}),

@@ -56,7 +56,6 @@ test("a late POST acknowledgement never overwrites a more recent event-driven hi
 		holdRead = true;
 		await act(async () => {
 			acknowledge.resolve(Response.json(snapshot("Sidebar write")));
-			// Bounded microtask flush: the response has a JSON body, no real network.
 			await acknowledge.promise;
 			await new Promise(resolve => setImmediate(resolve));
 		});

@@ -1,4 +1,3 @@
-/** Exercise the real curator against synthetic payloads, never the repo payload. */
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -14,15 +14,12 @@ const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
 const restoreDom = installModalDom(dom);
 after(restoreDom);
-// linkedom does not implement native checkbox activation. Preserve click
-// dispatch while supplying the browser's pre-click checked-state transition.
 const nativeClick = dom.window.HTMLInputElement.prototype.click;
 dom.window.HTMLInputElement.prototype.click = function () { if (this.type === "checkbox") this.checked = !this.checked; nativeClick.call(this); };
 let root: Root | undefined, host: HTMLDivElement | undefined;
 const originalFetch = globalThis.fetch;
 afterEach(async () => {
 	await act(async () => { root?.unmount(); }); root = undefined;
-	// FocusScope dispatches its unmount event after React cleanup.
 	await new Promise(resolve => setTimeout(resolve, 5));
 	host?.remove(); globalThis.fetch = originalFetch;
 });

@@ -1,9 +1,3 @@
-/**
- * Issue #367 through the production Chat: a Send pressed while a restored
- * attachment's status check is pending, then an edit of the text before the
- * check answers, sends nothing and keeps the edited text and the chip. With
- * no edit the same Send goes out with the attachment.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";

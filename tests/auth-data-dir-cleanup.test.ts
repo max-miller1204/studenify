@@ -1,12 +1,3 @@
-/**
- * Issue #350: tests/helpers/auth-data-dir.ts removes the lh-auth-test-*
- * folder it made when the process exits (a normal exit, process.exit(), or
- * an uncaught error; a signal such as an unhandled SIGTERM skips exit
- * handlers and isn't covered), and never a folder it didn't make (an
- * LH_DATA_DIR set beforehand). Each case runs the
- * helper in a child process with its own TMPDIR, so what's left behind is
- * exactly what the helper left.
- */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -18,16 +9,13 @@ import { pathToFileURL } from "node:url";
 const HELPER = path.resolve(import.meta.dirname, "helpers/auth-data-dir.ts");
 
 function runChild(tmp: string, body: string, env: Record<string, string> = {}) {
-	// A file URL, not a native path: on Windows a "C:\..." path reaches the ESM loader as a "c:" URL.
 	const script = `import { AUTH_TEST_DATA_DIR, mintToken } from ${JSON.stringify(pathToFileURL(HELPER).href)};\nconsole.log("DIR=" + AUTH_TEST_DATA_DIR);\nmintToken("cleanup");\n${body}`;
 	const result = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
 		cwd: path.resolve(import.meta.dirname, ".."),
-		// SystemRoot: Node on Windows needs it to start.
 		env: { PATH: process.env.PATH ?? "", HOME: tmp, TMPDIR: tmp, TEMP: tmp, TMP: tmp, NODE_ENV: "test", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), ...env },
 		encoding: "utf8",
 		timeout: 30000,
 	});
-	// A launch failure or a timeout is the error to report, not a parse of missing output.
 	if (result.error) throw result.error;
 	if (result.signal) throw new Error(`the child was stopped by ${result.signal} (the 30 s timeout?): ${result.stderr?.slice(0, 300) ?? ""}`);
 	const dir = /DIR=(.+)/.exec(result.stdout ?? "")?.[1]?.trim();

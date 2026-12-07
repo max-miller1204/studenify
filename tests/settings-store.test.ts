@@ -1,14 +1,3 @@
-/**
- * Tests for the settings STORE (settings-storage wave, 2026-09-19):
- * src/store/settings.ts — the record's fs adapter. Uses a fresh isolated
- * HOME/data/auth before importing any store or config; never touches the
- * repo's data or shares a recovery/store directory with another process.
- *
- * (The legacy default-settings.json fold and the chat-section facade died
- * with per-session models, owner 2026-09-28 — sessions own their model
- * from birth, stamped from the strong slot server-side.)
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -108,8 +97,6 @@ describe("the settings store", () => {
 
 	it("a chat section on disk is IGNORED — the field died with per-session models (owner, 2026-09-28)", () => {
 		fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
-		// A fossil `chat` section (the old default-settings record) must not
-		// resurrect through the sanitizer — the key is simply gone.
 		fs.writeFileSync(
 			SETTINGS_FILE,
 			JSON.stringify({
@@ -122,7 +109,7 @@ describe("the settings store", () => {
 		const out = readSettings();
 		assert.ok(out);
 		assert.equal("chat" in out, false, "the chat section never surfaces");
-		assert.deepEqual(out.graph, { enabled: true }); // siblings survive
+		assert.deepEqual(out.graph, { enabled: true });
 	});
 
 	it("API-key and token fields inside known sections are dropped before settings.json is written", () => {

@@ -65,7 +65,6 @@ const notebook = (value: unknown) => extractDocumentText(new Uint8Array(Buffer.f
 
 describe("document text (T3 port): office structure and EPUB reading order with bounded archives", () => {
 	const cases = [
-		// Word stores object layout and field data outside the visible document text.
 		{
 			ext: "docx",
 			bounded: true,
@@ -871,7 +870,6 @@ describe("detectDocumentFormat: extension plus signature", () => {
 	});
 	it("returns undefined for other files", () => {
 		assert.equal(detectDocumentFormat("archive.zip", zipParts({ "a.txt": "hello" }).bytes()), undefined);
-		// Only exact entry names count, not longer paths or text inside stored entries.
 		assert.equal(detectDocumentFormat("nested.zip", zipParts({ "unpacked/word/document.xml": "<x/>" }).bytes()), undefined);
 		assert.equal(detectDocumentFormat("src.zip", zipParts({ "notes.txt": "see xl/workbook.xml" }).bytes()), undefined);
 		assert.equal(detectDocumentFormat("notes.txt", new Uint8Array(Buffer.from("plain"))), undefined);
@@ -918,7 +916,6 @@ describe("convertDocument: worker, cache, limits", () => {
 	});
 
 	it("reports encrypted archives and OLE-wrapped (password-protected) OOXML", async () => {
-		// An encrypted stored entry carries a 12-byte encryption header before its data.
 		const data = Buffer.concat([Buffer.alloc(12), Buffer.from("<document><p>Secret</p></document>")]);
 		const zip = zipParts({ "word/document.xml": data });
 		zip.central[0]!.writeUInt16LE(1, 8);
@@ -945,7 +942,6 @@ describe("convertDocument: worker, cache, limits", () => {
 	});
 
 	it("contains an out-of-memory converter: the call fails, the caller survives, nothing is cached", async () => {
-		// Round 3 of the prove run: this notebook ran a 192 MB worker thread out of memory and aborted the server.
 		const bytes = new Uint8Array(Buffer.from(`{"cells":[${Array(5_242_874).fill("{}").join(",")}]}`));
 		const before = documentStats.workerRuns;
 		assert.equal(await reason(convertDocument(bytes, "ipynb")), "failed");

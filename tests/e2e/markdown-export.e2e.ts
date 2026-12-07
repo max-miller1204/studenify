@@ -3,8 +3,6 @@ import { expect } from "e2e";
 import * as fs from "node:fs";
 import { instance, storedChat, type InstanceState } from "./support/instance.ts";
 
-// Export as Markdown names the download from the session's title. An accented
-// title keeps its base letters ("Résumé" → resume), not a dash per accent.
 describe("session markdown export", { session: "learner" }, () => {
 	let state: InstanceState;
 
@@ -21,7 +19,6 @@ describe("session markdown export", { session: "learner" }, () => {
 		const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
 		const row = browser.locator(`[data-testid="session-rows"] [data-session-id="${chatId}"]`);
 
-		// Rename through the session menu, the way a learner does.
 		const title = "Résumé of Gödel’s Théorème";
 		await row.press("Shift+F10");
 		await screen.getByRole("button", "Rename").tap();

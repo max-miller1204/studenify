@@ -181,7 +181,6 @@ test("rotated-token persistence failure invalidates existing leases and never re
 		const catalog = await f.service.models();
 		const expected = { expectedAccountId: catalog.accountId, expectedAuthorityRevision: catalog.authorityRevision, selectedModelId: "gpt-5" };
 		await f.rawLease(false, expected);
-		// Advance time rather than mutating the service's private state.
 		const now = Date.now; Date.now = () => now() + 3600000;
 		try {
 			failWrite = true;
@@ -310,12 +309,10 @@ for (const holdVerification of [false, true]) test(`invalid rotating replacement
 			await restarted.service.logout(restricted.id);
 			assert.equal(restarted.requests.find((r) => r.form?.has("token_type_hint"))!.form!.get("token"), "likely-latest-revoke-handle");
 			assert.equal(restarted.saved.registrations[0].reconnectRequired, true);
-			// Earlier select/consent/logout notifications have already settled changed.
-			// Arm before this login and await its pending -> terminal transition instead.
 			reconnectArmed = true;
 			await restarted.service.login(restricted.id);
 			assert.equal(sawPending, true);
-			await restarted.callback(); // HTTP acknowledgement precedes verification/save.
+			await restarted.callback();
 			if (holdVerification) {
 				await verificationEntered.promise;
 				assert.equal(completed, false, "the current attempt cannot complete before identity verification");
@@ -370,7 +367,6 @@ for (const holdVerification of [false, true]) test(`observed file write failure 
 		assert.equal((await f.service.status()).accounts[0].connected, false);
 		assert.equal(reads, 1, "a recovered disk never causes a stale credential reload");
 		const writesBeforeReconnect = f.writeCount;
-		// The initial login already settled fixture.changed; observe this attempt instead.
 		reconnectArmed = true;
 		await f.service.login(f.saved.activeId); assert.equal(sawPending, true); await f.callback();
 		if (holdVerification) {
@@ -467,7 +463,6 @@ for (const holdVerification of [false, true]) test(`repeated real verified sign-
 	try {
 		const original = f.saved.registrations[0];
 		const writesBeforeRepeat = f.writeCount;
-		// Initial login already settled fixture.changed; arm for this attempt's terminal notification.
 		repeatArmed = true;
 		await f.service.login(); assert.equal(sawPending, true);
 		assert.equal((await f.callback({ client_id: "oaiapp_repeat" })).status, 200);
@@ -641,8 +636,6 @@ for (const holdToken of [false, true]) test(`one app-wide background preference 
 		await f.service.lease(false);
 		const id = f.saved.activeId;
 		await f.service.select(id); assert.equal((await f.service.status()).allowBackgroundUse, false);
-		// A fresh signal per attempt: the fixture's original changed promise
-		// was already resolved by earlier account/consent notifications.
 		completion = deferred<ChatGPTStatus>();
 		await f.service.login(id);
 		const response = await f.callback(); assert.equal(response.status, 200); await response.text();
@@ -650,8 +643,6 @@ for (const holdToken of [false, true]) test(`one app-wide background preference 
 		let settled = false; void waiting.then(() => { settled = true; }, () => { settled = true; });
 		if (holdToken) {
 			await completedWithin(tokenEntered.promise, "held token request");
-			// Regression only: exhaust the OLD wait while real completion is
-			// explicitly held, rather than relying on machine speed or sleeps.
 			for (let i = 0; i < 100 && (await f.service.status()).pending; i++) await new Promise((r) => setImmediate(r));
 			assert.equal((await f.service.status()).pending, true);
 			assert.equal(f.saved.registrations[0].background, false, "the old assertion would run before replacement was saved");
@@ -704,8 +695,6 @@ test("account catalog passes the account's window, input and effort metadata thr
 	} finally { f.service.close(); }
 });
 
-// Paste-back (docs/specs/chatgpt-remote-signin.md): a browser on another device
-// cannot reach the server's 127.0.0.1 listener, so its final address is pasted.
 function pasteFor(f: ReturnType<typeof fixture>, params: Record<string, string> = {}) {
 	const callback = new URL(f.url.searchParams.get("redirect_uri")!);
 	callback.search = new URLSearchParams({ state: f.url.searchParams.get("state")!, code: "scratch-code", client_id: "oaiapp_scratch", ...params }).toString();
@@ -839,8 +828,6 @@ test("while an exchange is in flight, a second paste or a paste after the redire
 	}
 });
 
-/** The desktop's sign-in as a server's Settings page starts it: window.lh.chatgptSignIn in the
- * remote window, through main's sender check (remote-chatgpt-ipc.cjs) and its runner. */
 function viaBridge(origin: string, token: string, options: Record<string, unknown>) {
 	const { registerChatGPTSignInIPC } = require("../electron/remote-chatgpt-ipc.cjs");
 	const { createRemoteChatGPTSignIn } = require("../electron/remote-chatgpt.cjs");
@@ -964,7 +951,6 @@ test("desktop relay cancels an acknowledged attempt on abort and timeout using t
 		const f = fixture();
 		const calls: string[] = [];
 		const browserAction = "/api/subscriptions/browser?id=00000000-0000-4000-8000-000000000001";
-		// The remote window closing (or switching) ends its sign-in.
 		let closeWindow = () => {};
 		try {
 			const bridge = viaBridge(origin, "fixture-bearer", {
@@ -1056,7 +1042,6 @@ test("the desktop's late timeout cancel can't end a sign-in started elsewhere si
 		const result = await viaBridge(origin, "fixture-bearer", {
 			timeoutMs: 80,
 			openExternal: async () => {
-				// Meanwhile Settings cancelled on the server, and a phone started its own paste-back sign-in.
 				f.service.cancelLogin();
 				await f.service.login();
 			},
@@ -1097,13 +1082,11 @@ test("a sign-in queued behind a slow cancel checks again that its server is stil
 	const first = runner.signIn();
 	await new Promise((resolve) => setImmediate(resolve));
 	const second = runner.signIn();
-	// While the first's cancel is slow, the server is held (an update or a removal).
 	selected = null;
 	releaseCancel();
 	assert.deepEqual(await first, { error: "ChatGPT sign-in ended. Try again." });
 	assert.deepEqual(await second, { error: "ChatGPT sign-in ended. Try again." });
 	assert.deepEqual(runs, ["https://one.example.test"], "the queued start never ran");
-	// The window switched to another server meanwhile: same.
 	selected = { origin: "https://one.example.test", token: "one" };
 	let again!: () => void;
 	const held = new Promise<void>((resolve) => { again = resolve; });
@@ -1130,7 +1113,7 @@ test("a refused desktop login shows the server's own reason, and Cancel with no 
 	const { chatGPTControl } = require("../electron/chatgpt-ipc.cjs");
 	const f = fixture();
 	try {
-		await f.service.login(); // A phone's sign-in is already waiting on the server.
+		await f.service.login();
 		const bridge = viaBridge("https://desktop-refused.example.test", "fixture-bearer", {
 			timeoutMs: 5000,
 			openExternal: async () => assert.fail("a refused login opens no browser"),

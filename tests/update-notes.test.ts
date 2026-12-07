@@ -54,25 +54,20 @@ describe("notes limits", () => {
 		assert.deepEqual(entryItems(withFooter), ["**Cards.** Practice.", "Plus 2 more bug fixes."], "an older server or app shows the count as a bullet");
 		assert.deepEqual(entryItems(introOnly), ["3 bug fixes."], "and an intro-only release isn't empty there");
 		assert.deepEqual(entryItems({ items: ["a"] }), ["a"]);
-		// The server's state and cache keep it (its own older pages read only items); the count leaves it out.
 		const groups = feedNotesToGroups([
 			{ version: V(12), publishedAt: "", items: entryItems(withFooter), footer: withFooter.footer },
 			{ version: V(11), publishedAt: "", items: entryItems(introOnly), intro: introOnly.intro },
 		]);
 		assert.deepEqual(groups.map((g) => g.items), [["**Cards.** Practice.", "Plus 2 more bug fixes."], ["3 bug fixes."]]);
 		assert.deepEqual(groups.map(totalReleaseItems), [1, 1]);
-		// So does the desktop: main's state, the cache and the bridge.
 		const desktop = electronNotes.releaseNoteGroups({ version: V(12), releaseNotes: [
 			{ version: V(12), items: entryItems(withFooter), footer: withFooter.footer },
 			{ version: V(11), items: entryItems(introOnly), intro: introOnly.intro },
 		] });
 		assert.deepEqual(desktop.map((g) => [g.items, g.totalItems]), [[["**Cards.** Practice.", "Plus 2 more bug fixes."], 1], [["3 bug fixes."], 1]]);
-		// A page from before the summary fields (the old readDesktopAppStatus kept version, releasedAt and items)
-		// still shows "Plus 2 more" and "3 bug fixes." from what the bridge sends.
 		const sent = electronNotes.bridgeNotes(desktop, 0).releaseNotes;
 		const oldReader = sent.map((group) => ({ version: group.version, ...(group.releasedAt ? { releasedAt: group.releasedAt } : {}), items: group.items }));
 		assert.deepEqual(oldReader.map((g) => g.items), [["**Cards.** Practice.", "Plus 2 more bug fixes."], ["3 bug fixes."]]);
-		// The release page shows it once.
 		assert.equal(electronNotes.summaryBody({ version: V(12), items: entryItems(introOnly), intro: introOnly.intro }), "**3 bug fixes.**");
 		assert.ok(!electronNotes.summaryBody({ version: V(12), items: entryItems(withFooter), footer: withFooter.footer }).includes("- Plus 2"));
 	});
@@ -83,8 +78,6 @@ describe("notes limits", () => {
 		assert.deepEqual(withoutSummaryEcho([footer, "New feature."], { footer }), [footer, "New feature."], "not the last item: no echo");
 		assert.deepEqual(withoutSummaryEcho(["a", `  Plus 2   more bug fixes. `], { footer }), ["a"], "compared normalized");
 		assert.deepEqual(withoutSummaryEcho(["a"], {}), ["a"]);
-		// Through main and then the bridge (two bounding passes, the second over cut items), a long bullet
-		// whose cut form reads like the footer is neither dropped nor uncounted.
 		const longFooter = `${"x".repeat(217)}...`;
 		const kept = electronNotes.capGroups([{ version: V(12), items: ["a", "x".repeat(300)], footer: longFooter }]).releaseNotes;
 		const [group] = electronNotes.bridgeNotes(kept, 0).releaseNotes;
@@ -107,7 +100,6 @@ describe("notes limits", () => {
 			{ version: V(16), publishedAt: "last week", items: ["an unreadable one"] },
 		];
 		const server = feedNotesToGroups(notes).map((g) => [g.version, g.releasedAt]);
-		// The desktop's NightlyProvider hands each note over with its publish time as releasedAt.
 		const desktop = electronNotes.releaseNoteGroups({ version: V(18), releaseNotes: notes.map((n) => ({ version: n.version, items: n.items, ...(n.publishedAt ? { releasedAt: n.publishedAt } : {}) })) }).map((g) => [g.version, g.releasedAt]);
 		assert.deepEqual(server, [[V(18), "2026-11-14T08:00:00Z"], [V(17), "2026-11-17"], [V(16), "2026-11-16"]]);
 		assert.deepEqual(desktop, server);
@@ -126,16 +118,13 @@ describe("notes limits", () => {
 		];
 		for (const c of cases) {
 			const note = { version: V(12), publishedAt: "", items: c.items, footer: c.footer };
-			// The server: the feed read, the cut, then the cache written and read back.
 			const [server] = groupsBetween(feedNotesToGroups([note]), undefined, V(12)).releaseNotes;
 			mergeNotesCache([server!], dir);
 			const [reloaded] = readNotesCache(dir);
-			// The desktop: the note reader, main's cap, the bridge, then its cache file read by the server.
 			const [desktopFull] = electronNotes.releaseNoteGroups({ version: V(12), releaseNotes: [{ version: V(12), items: c.items, footer: c.footer }] });
 			const [capped] = electronNotes.capGroups([desktopFull]).releaseNotes;
 			const [bridged] = electronNotes.bridgeNotes([capped], 0).releaseNotes;
 			const [rebounded] = electronNotes.bridgeNotes([bridged], 0).releaseNotes;
-			// The page's own tolerant read of the bridge's status keeps the decision too.
 			const [onPage] = readDesktopAppStatus({ version: "0.6.1", phase: "idle", releaseNotes: [bridged], omittedReleaseCount: 0 })!.releaseNotes ?? [];
 			electronNotes.mergeNotesCache(dir, [capped]);
 			const [fromDesktopCache] = readNotesCache(dir);
@@ -181,23 +170,18 @@ describe("notes limits", () => {
 		const footer = "Plus 2 more bug fixes.";
 		const seven = Array.from({ length: 7 }, (_, i) => `**Feature ${i + 1}.** Detail ${i + 1}.`);
 		const shape = (items: string[], totalItems: number) => ({ version: V(12), items, totalItems, footer });
-		// What the release script writes (at most 7 highlights, then the copy), as it is stored whole or cut.
 		const whole = shape([...seven, footer], 7);
 		assert.deepEqual(withoutSummaryEcho(whole.items, whole), seven, "7 highlights and the copy: the copy goes");
 		assert.equal(releaseLinkLabel(whole), "View release on GitHub");
-		// A count above the list (items the feed counted but did not send): the last item is still the copy.
 		const counted = shape([...seven, footer], 9);
 		assert.deepEqual(withoutSummaryEcho(counted.items, counted), seven, "7 and the copy with a count of 9: the copy goes, as it always did");
 		assert.equal(releaseLinkLabel(counted), "2 more changes on GitHub");
-		// A full list with no item missing: the count equals its length, so the last item is a real highlight.
 		const eight = shape([...seven, footer], 8);
 		assert.deepEqual(withoutSummaryEcho(eight.items, eight), eight.items, "8 real items and a count of 8: all shown");
 		assert.equal(releaseLinkLabel(eight), "View release on GitHub");
-		// A list shorter than the cap has no cut, whatever the count says.
 		const short = shape([...seven.slice(0, 3), footer], 3);
 		assert.deepEqual(withoutSummaryEcho(short.items, short), seven.slice(0, 3));
 		assert.deepEqual(withoutSummaryEcho([...seven, footer], { footer }), seven, "no count: the last item is the copy");
-		// An intro stands for one of the counted items.
 		assert.deepEqual(withoutSummaryEcho(Array.from({ length: 8 }, (_, i) => (i === 7 ? "3 bug fixes." : `item ${i}`)), { intro: "3 bug fixes.", totalItems: 9 }).length, 8, "7 items and the intro make 8 real: nothing was cut");
 	});
 
@@ -209,7 +193,6 @@ describe("notes limits", () => {
 		assert.equal(server!.items.length, 8);
 		assert.deepEqual([server!.items, server!.totalItems], [desktop!.items, desktop!.totalItems]);
 		assert.equal(server!.totalItems, 9, "the cut ninth still counts");
-		// An intro at its 600-character bound, with its copy cut to 220: still the copy, on both.
 		const introNote = { version: V(11), publishedAt: "", items: [long], intro: long };
 		const [serverIntro] = feedNotesToGroups([introNote]);
 		const [desktopIntro] = electronNotes.capGroups([{ version: V(11), items: [long], intro: long }]).releaseNotes;
@@ -487,7 +470,6 @@ describe("electron release notes (T3 port)", () => {
 			eightWithFooter.slice(0, -1),
 		);
 
-		// extractReleaseNoteItems truncates >220-char items in both generated summaries and plain lists.
 		const generatedBody = [
 			`**v${V(12)}** · 10 PRs`,
 			"",
@@ -508,7 +490,6 @@ describe("electron release notes (T3 port)", () => {
 		const extractedPlain = electronNotes.extractReleaseNoteItems(`- ${longItem}`);
 		assert.deepEqual(extractedPlain, { items: [truncatedLong], totalItems: 1 });
 
-		// releaseNoteGroups (feed note), summaryBody, and boundedGroup strip trailing footer echoes unconditionally.
 		const [feedGroup] = electronNotes.releaseNoteGroups({
 			version: V(12),
 			releaseNotes: [{ version: V(12), items: eightWithFooter, footer, totalItems: 8, summaryCopy: false }],

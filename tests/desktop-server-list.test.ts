@@ -19,7 +19,6 @@ const { registerChatGPTSignInIPC } = require("../electron/remote-chatgpt-ipc.cjs
 const { openServerList } = require("../electron/server-list-store.cjs");
 const { AUTHORIZE } = require("../electron/chatgpt.cjs");
 const { hostLabel, coverWindow, firstFrame } = require("../electron/skeleton.cjs");
-// Quiet retries wait 15 s in the app; the fixtures need only a few steps.
 Object.assign(wire.retryTiming, { windowMs: 60, stepMs: 5 });
 const alpha = "https://one.example.test";
 const beta = "https://two.example.test:8443";
@@ -95,7 +94,6 @@ class TestSession {
 
 class TestView {
 	static all: TestView[] = [];
-	/** While set, overlays wait for it before their first frame. */
 	static gate: Promise<void> | null = null;
 	options;
 	url = "";
@@ -131,13 +129,9 @@ class TestView {
 
 class TestWindow extends EventEmitter {
 	static all: TestWindow[] = [];
-	/** While set, a window's own page waits for it before a frame. */
 	static frameGate: Promise<void> | null = null;
-	/** Runs for each load of a page that is not the app's own, after the window's URL is set. */
 	static pageLoad: ((win: TestWindow, url: string) => Promise<void>) | null = null;
-	/** Opacity, show and own-page frame steps, in order. */
 	steps: string[] = [];
-	/** The windows created since `before`, in order. */
 	static since(before: number) {
 		const created = TestWindow.all.slice(before);
 		return { created, first: created[0]!, second: created[1]! };
@@ -154,7 +148,6 @@ class TestWindow extends EventEmitter {
 	destroyed = false;
 	shown = false;
 	painted = false;
-	/** What the first show() and the first server load found. */
 	atShow: { painted: boolean; url: string } | null = null;
 	atLoad: boolean[] | null = null;
 	snapshot: { active: string | null; defaultServer: string | null; problem: { kind: string } | null } | null = null;
@@ -175,7 +168,6 @@ class TestWindow extends EventEmitter {
 		reload: () => { this.reloads++; },
 	});
 	reloads = 0;
-	/** Scripts run in the page other than the first-frame probe. */
 	scripts: string[] = [];
 	constructor(options: { backgroundColor?: string; webPreferences?: { preload?: string; session?: TestSession } } = {}) {
 		super();
@@ -241,8 +233,6 @@ test("the app-owned switch flow keeps defaults, enforces preflight and isolates 
 	let handler!: (event: FakeEvent, action: string, payload?: unknown) => Promise<unknown>;
 	let localStarts = 0;
 	let localStops = 0;
-	// Main's own push (electron/update-everything-ipc.cjs) behind the `selected` hook, as electron/main.cjs wires it:
-	// the page of the window whose server was just selected gets the updater status.
 	const statusPush = createStatusPush({
 		current: () => (controller as { current(): unknown }).current() as never,
 		updateEverything: { status: () => ({ phase: "available", revision: 3 }) },
@@ -278,7 +268,6 @@ test("the app-owned switch flow keeps defaults, enforces preflight and isolates 
 	assert.equal(remote.shown, true);
 	assert.deepEqual(pushed(remote), [["lh:desktop-update-status", { phase: "available", revision: 3 }]], "the page gets the status once its server is selected, so its refused first read is covered");
 	assert.deepEqual(pushed(local), [], "not the bundled server's window, which has the local bridge");
-	// Only the narrow Update everything bridge (tests/update-everything.test.ts).
 	assert.equal(remote.options.webPreferences?.preload, path.join(import.meta.dirname, "../electron/remote-preload.cjs"));
 	assert.deepEqual(Object.entries(remote.options.webPreferences!).filter(([key]) => key !== "session"), [
 		["sandbox", true], ["contextIsolation", true], ["nodeIntegration", false], ["preload", path.join(import.meta.dirname, "../electron/remote-preload.cjs")],
@@ -535,7 +524,6 @@ test("through the Settings bridge, a new ChatGPT sign-in waits for the abandoned
 		const win = panel();
 		return handlers.get("lh:server-list")!({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, action, value);
 	};
-	// What the server's Settings page calls in the remote window: window.lh.chatgptSignIn.start().
 	const signIn = () => {
 		const win = controller.current()!.win as TestWindow;
 		return handlers.get("lh:chatgpt-sign-in")!({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, "start");
@@ -564,7 +552,6 @@ test("through the Settings bridge, a new ChatGPT sign-in waits for the abandoned
 	assert.deepEqual(await first, { error: "ChatGPT sign-in ended. Try again." }, "switching away ended it");
 	await until(() => opened.length === 2);
 	assert.deepEqual(operations, ["login", "browser", "cancel", "login", "browser"]);
-	// Update everything covers the server: its sign-in ends, and its own cancel goes out.
 	controller.coverForUpdate(beta, "Updating two…");
 	await until(() => operations.length === 6);
 	await until(() => second !== "pending");
@@ -919,7 +906,6 @@ test("Windows shows a ghost window transparent until the ghost overlay has paint
 		win.destroy();
 		return win;
 	};
-	// What the overlays had done when the window turned opaque.
 	let atOpaque: boolean[] | null = null;
 	const original = TestWindow.prototype.setOpacity;
 	TestWindow.prototype.setOpacity = function (this: TestWindow, value: number) {
@@ -933,7 +919,6 @@ test("Windows shows a ghost window transparent until the ghost overlay has paint
 	assert.deepEqual(atOpaque, [true], "opaque only once the ghost overlay itself has painted");
 	assert.equal(windows.url, "http://localhost:3000");
 
-	// The own page's frame alone is not enough: opacity waits for the overlay.
 	firstFrame.fallbackMs = 30;
 	let paint!: () => void;
 	TestView.gate = new Promise<void>((resolve) => { paint = resolve; });
@@ -1064,12 +1049,10 @@ test("a second launch or Dock click during a quiet connect opens nothing new", a
 	});
 	const before = TestWindow.all.length;
 	const pending = controller.launch();
-	// Before the window exists, while the saved credential is read.
 	controller.reopen();
 	void controller.launch();
 	assert.equal(TestWindow.all.length, before, "nothing opens before the ghost window");
 	await new Promise<void>((resolve) => setImmediate(resolve));
-	// After it exists, while the server checks run.
 	assert.equal(TestWindow.all.length, before + 1);
 	controller.reopen();
 	await controller.launch();
@@ -1141,7 +1124,6 @@ test("Update everything: the relaunch reopens its server once, and a covered res
 	assert.equal(current.win, win);
 	assert.equal(controller.appWindow(), win, "the menu's window: the content window");
 
-	// A run for another server never covers this one (a switch before the cover went up).
 	controller.coverForUpdate(alpha, "Updating one…");
 	assert.equal(win.contentView.children.length, 0);
 	controller.coverForUpdate(beta, "Updating two to 0.6.1-nightly.20261118.72… This can take a few minutes.");
@@ -1163,8 +1145,6 @@ test("Update everything: the relaunch reopens its server once, and a covered res
 	assert.equal(controller.appWindow(), null, "with only the list open, no app window: never the list panel");
 	assert.notEqual(list, null);
 
-	// Later: the same window stays and loads the updated server's page. Destroying it first
-	// would leave no window, and Windows and Linux quit then (the 91b5951 proof).
 	await controller.launch({ server: beta });
 	const again = controller.current()!.win as TestWindow;
 	controller.coverForUpdate(beta, "Updating two…");
@@ -1179,14 +1159,12 @@ test("Update everything: the relaunch reopens its server once, and a covered res
 	assert.match(again.scripts[0]!, /lh-auto-reloaded-versions/);
 	assert.match(again.scripts[0]!, /0\.6\.1-nightly\.20261118\.72/);
 
-	// The page already reloaded itself under the cover (#264): Later adds no second reload.
 	controller.coverForUpdate(beta, "Updating two…");
 	again.webContents.emit("did-navigate", {}, `${beta}/`, 200);
 	await controller.endUpdate(beta, null, { version: "0.6.1-nightly.20261118.72" });
 	assert.equal(again.reloads, 1, "still one reload");
 	assert.equal(again.scripts.length, 1);
 	assert.equal(again.contentView.children.length, 0);
-	// A failed load under the cover (the proxy's 502) is not a reload of the new version.
 	controller.coverForUpdate(beta, "Updating two…");
 	again.webContents.emit("did-navigate", {}, `${beta}/`, 502);
 	await controller.endUpdate(beta, null, { version: "0.6.1-nightly.20261118.72" });
@@ -1201,13 +1179,11 @@ test("Update everything: the relaunch reopens its server once, and a covered res
 	await controller.endUpdate(beta, null);
 	assert.equal(TestWindow.all.length, quiet, "without a cover, Later leaves the open page alone");
 
-	// A switch to another server mid-run: the run's end leaves that server's window alone.
 	controller.coverForUpdate(beta, "Updating two…");
 	await controller.launch({ server: alpha });
 	const other = controller.current()!.win as TestWindow;
 	assert.equal(controller.current()!.origin, alpha);
 	const checks = calls.length;
-	// A 401 on one of its requests makes the shell recheck that server.
 	other.options.webPreferences!.session!.headersReceived!({ webContentsId: other.webContents.id, url: `${alpha}/api/x`, resourceType: "xhr", statusCode: 401, responseHeaders: {} }, () => {});
 	await new Promise((resolve) => setTimeout(resolve, 10));
 	assert.ok(calls.length > checks, "the other server's rechecks are on");
@@ -1226,7 +1202,6 @@ test("Remove forgets a saved server with an ordinary write, a removed default st
 	const directory = await fs.mkdtemp(path.join(tmpdir(), "lh-desktop-remove-store-"));
 	t.after(() => fs.rm(directory, { recursive: true, force: true }));
 	const file = path.join(directory, "servers.json");
-	// Lists as earlier versions wrote them: no setUp field.
 	const writeOld = (defaultServer: string | null) => fs.writeFile(file, JSON.stringify({
 		defaultServer, version: 1,
 		servers: [{ origin: alpha, credential: savedCredential(alpha, "alpha-secret") }, { origin: beta, credential: savedCredential(beta, "beta-secret") }],
@@ -1262,7 +1237,6 @@ test("Remove forgets a saved server with an ordinary write, a removed default st
 	await reopened.remove(beta);
 	assert.equal(reopened.firstSetup, false, "This computer is still the default, so setup stays done");
 
-	// Every saved server and the default gone: back at first setup, also after a restart.
 	await writeOld(alpha);
 	const emptied = await openServerList(file, fakeSafeStorage);
 	await emptied.remove(alpha);
@@ -1273,13 +1247,11 @@ test("Remove forgets a saved server with an ordinary write, a removed default st
 	assert.equal((await openServerList(file, fakeSafeStorage)).firstSetup, true);
 	await emptied.savePairing(alpha, "alpha-secret");
 	assert.equal(emptied.firstSetup, true, "pairing on the setup screen is still first setup until it connects");
-	// A list that says set up but holds nothing reads as first setup.
 	await fs.writeFile(file, JSON.stringify({ defaultServer: null, servers: [], setUp: true, version: 1 }));
 	assert.equal((await openServerList(file, fakeSafeStorage)).firstSetup, true);
 });
 
 type Published = { busy: boolean; removing: boolean; problem: { server: string; kind: string; message: string } | null; servers: string[] };
-/** A list over saved alpha and beta (default beta), with fetch and the confirm dialog under the test's control. */
 async function removalFixture(t: test.TestContext, { defaultServer = beta as string | null, setUp = true, content = "", platform = "linux" } = {}) {
 	const directory = await fs.mkdtemp(path.join(tmpdir(), "lh-desktop-remove-"));
 	const originalFetch = globalThis.fetch;
@@ -1291,39 +1263,25 @@ async function removalFixture(t: test.TestContext, { defaultServer = beta as str
 	}), { mode: 0o600 });
 	const fixture = {
 		file,
-		/** Servers that refuse connections. */
 		down: new Set<string>(),
-		/** Requests, as "origin path bearer". */
 		calls: [] as string[],
-		/** While set for an origin, its descriptor requests wait for the promise. */
 		holdDescriptor: new Map<string, Promise<void>>(),
-		/** While set for an origin, its page loads wait for the promise (even past their window). */
 		holdPage: new Map<string, Promise<void>>(),
-		/** Origins (or an origin and path) whose next answers are 503s, by count. */
 		unavailable: new Map<string, number>(),
-		/** The server an Update everything run is updating. */
 		updating: null as string | null,
 		answer: 1,
 		asked: [] as { parent: unknown; options: { message: string; buttons: string[]; defaultId: number; cancelId: number } }[],
-		/** Every snapshot the list was sent, in order. */
 		published: [] as Published[],
-		/** Runs on each snapshot as it is sent. */
 		onPublish: (_state: Published) => {},
 		localStarts: 0,
-		/** While set, each confirm dialog waits for the next of these before it answers. */
 		dialogGates: [] as Promise<void>[],
-		/** The ChatGPT sign-in relay's server side: its ops as "origin op", and what it opened. */
 		signIn: {
 			ops: [] as string[], opened: [] as string[], port: 0, holdLogin: null as Promise<void> | null,
-			/** While set, `login` is refused with this reason, as the server's own public error. */
 			refuse: null as string | null,
-			/** While set, each `cancel` waits for this promise. */
 			holdCancel: null as Promise<void> | null,
-			/** While true, each `cancel` fails with a 500. */
 			failCancel: false,
 		},
 	};
-	// A held request ends as a real fetch does when its signal aborts.
 	const hold = (gate: Promise<void> | null | undefined, signal: AbortSignal | null | undefined) => {
 		if (!gate) return undefined;
 		if (!signal) return gate;
@@ -1369,7 +1327,6 @@ async function removalFixture(t: test.TestContext, { defaultServer = beta as str
 		if (url.pathname === PROTOCOL_ROUTES.token) return Response.json({ access_token: url.origin === alpha ? "alpha-secret" : "beta-secret", token_type: "Bearer" });
 		throw new Error("Unexpected request " + url.pathname);
 	};
-	// A page load goes through the window's own session, so it carries what the remote window adds.
 	TestWindow.pageLoad = async (win, url) => {
 		const origin = new URL(url).origin;
 		let bearer: string | null = null;
@@ -1379,8 +1336,6 @@ async function removalFixture(t: test.TestContext, { defaultServer = beta as str
 		fixture.calls.push(`${origin} /page ${bearer ?? "-"}`);
 		const gate = fixture.holdPage.get(origin);
 		if (!gate) return;
-		// The load is held past its window's destruction and ends only when the gate opens, as a
-		// slow loadURL can; one whose window went away meanwhile then rejects, late.
 		await gate;
 		if (win.destroyed) throw Object.assign(new Error("The load was aborted."), { code: "ERR_ABORTED" });
 	};
@@ -1428,7 +1383,6 @@ async function removalFixture(t: test.TestContext, { defaultServer = beta as str
 	return Object.assign(fixture, { controller, panel, send, state });
 }
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
-/** Waits for `done`, up to a second. */
 async function until(done: () => boolean) {
 	for (let waited = 0; !done() && waited < 1000; waited += 10) await new Promise<void>((resolve) => setTimeout(resolve, 10));
 }
@@ -1450,7 +1404,6 @@ test("Remove asks first, forgets the server, and closes the open server it forge
 	assert.equal(list.asked[0]!.options.cancelId, 0);
 	assert.deepEqual((await list.state()).servers, [alpha, beta]);
 
-	// The open server can be removed too: its window closes.
 	list.answer = 1;
 	await list.send("remove", beta);
 	assert.equal(open.destroyed, true);
@@ -1460,7 +1413,6 @@ test("Remove asks first, forgets the server, and closes the open server it forge
 	assert.equal(after.defaultServer, null);
 	assert.equal(after.busy, false);
 
-	// This computer and unknown origins are never removed or asked about.
 	const before = list.asked.length;
 	await list.send("remove", "local");
 	await list.send("remove", "https://unknown.example.test");
@@ -1476,7 +1428,6 @@ test("a removal shows Removing…, not Connecting…, and a default removed whil
 	assert.ok(during.length > 0, "the list hears about the removal");
 	assert.ok(during.every((state) => state.busy), "its controls are disabled meanwhile");
 
-	// The page's notice: Removing…, never Connecting….
 	const shell = path.join(import.meta.dirname, "../electron");
 	const { document } = parseHTML(await fs.readFile(path.join(shell, "server-list.html"), "utf8"));
 	let listener!: (state: object) => void;
@@ -1491,7 +1442,6 @@ test("a removal shows Removing…, not Connecting…, and a default removed whil
 	listener({ ...quiet, busy: true });
 	assert.equal(document.getElementById("notice")!.textContent, "Connecting…", "a connect still says so");
 
-	// Connect, This computer, Dock reopen and Retry all leave the launch default empty.
 	await list.send("connect", alpha);
 	assert.equal(list.controller.current()?.origin, alpha);
 	assert.equal((await list.state()).defaultServer, null, "Connect doesn't make a default");
@@ -1507,7 +1457,6 @@ test("a removal shows Removing…, not Connecting…, and a default removed whil
 	await list.send("connect", alpha);
 	assert.equal((await list.state()).defaultServer, null, "Retry doesn't make a default");
 	assert.equal((await openServerList(list.file, fakeSafeStorage)).defaultServer, null);
-	// Set as default still works.
 	await list.send("default", alpha);
 	assert.equal((await list.state()).defaultServer, alpha);
 });
@@ -1524,7 +1473,6 @@ test("once every saved server and the default are removed, the setup screen's pi
 		list.controller.close();
 		for (const window of TestWindow.all) if (!window.destroyed) window.destroy();
 
-		// The next launch over the emptied list: no default, so the setup screen shows.
 		const next = await removalFixture(t, { content: await fs.readFile(list.file, "utf8") });
 		const windows = TestWindow.all.length;
 		await next.controller.launch();
@@ -1559,7 +1507,6 @@ test("Switch server waits out a restarting server, then says when the open serve
 	await list.controller.launch();
 	const open = list.controller.current()!.win as TestWindow;
 
-	// Down for a moment: the retry window covers it and the page stays.
 	list.down.add(beta);
 	setTimeout(() => list.down.delete(beta), 15);
 	const before = list.calls.length;
@@ -1570,7 +1517,6 @@ test("Switch server waits out a restarting server, then says when the open serve
 	assert.equal((await list.state()).problem, null);
 	assert.ok(list.calls.filter((call) => call.startsWith(`${beta} ${PROTOCOL_ROUTES.serverInfo}`)).length > 2, "it retried");
 
-	// Still down past the window: the list says so, with Retry.
 	list.down.add(beta);
 	list.controller.show();
 	await settle();
@@ -1592,12 +1538,10 @@ test("removing another server while the open server's check fails still shows th
 	list.down.add(beta);
 	list.controller.show({ check: true });
 	await settle();
-	// The check fails while alpha's removal is writing.
 	let failedDuringRemoval = false;
 	list.onPublish = (state) => {
 		if (state.removing && !failedDuringRemoval) { failedDuringRemoval = true; release(); }
 	};
-	// A non-connectivity failure ends the check at once, inside the write.
 	list.down.delete(beta);
 	globalThis.fetch = ((original) => async (input: RequestInfo | URL, options?: RequestInit) => {
 		if (String(input).startsWith(beta)) {
@@ -1638,7 +1582,6 @@ test("the list offers Remove… for each saved server but not This computer, and
 	const shell = path.join(import.meta.dirname, "../electron");
 	assert.match(await fs.readFile(path.join(shell, "server-list.css"), "utf8"), /\[hidden\] \{ display: none !important; \}/, ".alert's display can't show a hidden box");
 	const { window, document } = parseHTML(await fs.readFile(path.join(shell, "server-list.html"), "utf8"));
-	// linkedom keeps no focus: track it as a browser does, where a removed or disabled control loses it.
 	let focused: HTMLElement | null = null;
 	window.HTMLElement.prototype.focus = function (this: HTMLElement) { focused = this; };
 	Object.defineProperty(document, "activeElement", {
@@ -1671,7 +1614,6 @@ test("the list offers Remove… for each saved server but not This computer, and
 	assert.deepEqual(removeButtons().map((button) => button.getAttribute("aria-label")), [`Remove ${beta} from this device`, `Remove ${preview} from this device`]);
 	assert.equal(rows()[0]!.querySelectorAll("button").length, 1, "This computer has no Remove");
 
-	// Other servers remain: focus moves to the first visible control in the list.
 	next = { ...base, servers: [beta] };
 	removeButtons()[1]!.focus();
 	await removeButtons()[1]!.onclick!(new window.Event("click") as PointerEvent);
@@ -1682,14 +1624,12 @@ test("the list offers Remove… for each saved server but not This computer, and
 	listener({ ...base, servers: [beta], active: null });
 	assert.equal(document.activeElement, $("add"), "a later update (the removed server's window closing) keeps it there");
 
-	// The last server and the default go: the setup tiles show, and focus lands on the first.
 	next = { ...base, servers: [], defaultServer: null, active: null };
 	removeButtons()[0]!.focus();
 	await removeButtons()[0]!.onclick!(new window.Event("click") as PointerEvent);
 	assert.equal($("list").hidden, true);
 	assert.equal(document.activeElement, $("run-local"), "Add a server is hidden with the list: the This computer tile");
 
-	// A cancelled removal keeps focus where it was.
 	listener(base);
 	next = base;
 	removeButtons()[0]!.focus();
@@ -1706,7 +1646,6 @@ test("the list offers Remove… for each saved server but not This computer, and
 	assert.equal(removeButtons().length, 0);
 });
 
-/** Lets the list's pending work run. */
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 test("a reopen or launch during a removal never reconnects the server being removed", async (t) => {
@@ -1733,15 +1672,12 @@ test("a reopen or launch during a removal never reconnects the server being remo
 	}
 });
 
-/** Whether the Switch server… panel is open, without opening it. */
 const listOpen = () => TestWindow.all.some((win) => !win.destroyed && win.url.includes("server-list.html"));
-/** A promise and the function that settles it. */
 function gate() {
 	let open!: () => void;
 	const closed = new Promise<void>((resolve) => { open = resolve; });
 	return { closed, open };
 }
-/** Settles with "waiting" if `promise` is still pending after `ms`. */
 const settledWithin = (promise: Promise<unknown>, ms = 500) => Promise.race([promise.then(() => "settled"), new Promise<string>((resolve) => setTimeout(() => resolve("waiting"), ms))]);
 function endFixture(list: Awaited<ReturnType<typeof removalFixture>>) {
 	list.controller.close();
@@ -1761,7 +1697,6 @@ test("choosing a server returns a plain result across the IPC bridge, never the 
 test("a Remove confirmed during a busy connect ends that connect and removes the server", async (t) => {
 	const list = await removalFixture(t);
 	t.after(() => endFixture(list));
-	// A reconnect of the open server is busy (its descriptor check waits) while the confirm is open.
 	await list.controller.launch();
 	const confirm = gate();
 	list.dialogGates.push(confirm.closed);
@@ -1818,13 +1753,11 @@ test("a Remove confirmed during a busy connect to another server waits for it, t
 test("a Remove confirmed during a reconnect's slow page load cancels the load instead of waiting on it", async (t) => {
 	const list = await removalFixture(t);
 	t.after(() => endFixture(list));
-	// The list is showing and beta has no window; the confirm for beta's Remove is open.
 	list.panel();
 	const confirm = gate();
 	list.dialogGates.push(confirm.closed);
 	const removal = list.send("remove", beta);
 	await until(() => list.asked.length > 0);
-	// A Dock reopen starts a reconnect whose checks pass and whose page then loads slowly.
 	const page = gate();
 	t.after(() => page.open());
 	list.holdPage.set(beta, page.closed);
@@ -1839,7 +1772,6 @@ test("a Remove confirmed during a reconnect's slow page load cancels the load in
 	assert.equal(loading.destroyed, true, "the page load's window is gone");
 	assert.equal(listOpen(), true, "the list stays open for the keyboard");
 	assert.deepEqual(removedBearer(list, confirmed), [], "nothing more carries the removed bearer");
-	// The held load only now fails, for its window is long gone: nothing is left to react to it.
 	page.open();
 	await settle();
 	const state = await list.state();
@@ -1874,7 +1806,6 @@ test("a Remove that fails after another connect closed the list reopens it with 
 	assert.equal(state.notice, "Couldn’t remove the saved server.");
 });
 
-/** The Switch server… panel, if open, and the notice it was last sent. */
 const openList = () => TestWindow.all.find((win) => !win.destroyed && win.url.includes("server-list.html"));
 const shownNotice = () => (openList()?.snapshot as unknown as { notice: string } | null | undefined)?.notice;
 
@@ -1890,7 +1821,6 @@ test("a ChatGPT sign-in whose server is being removed sends no cancel with the b
 	list.dialogGates.push(confirm.closed);
 	const removal = list.send("remove", beta);
 	await until(() => list.asked.length > 0);
-	// Pairing the server again is busy (its descriptor check waits) and ends the open window and its sign-in.
 	const descriptor = gate();
 	list.holdDescriptor.set(beta, descriptor.closed);
 	const pairing = list.send("pair", { origin: beta, code });
@@ -1898,7 +1828,6 @@ test("a ChatGPT sign-in whose server is being removed sends no cancel with the b
 	const confirmed = list.calls.length;
 	confirm.open();
 	await settle();
-	// The login reply arrives before the pairing fails: the attempt must not answer it with a bearer.
 	login.open();
 	await settle();
 	list.down.add(beta);
@@ -1918,7 +1847,6 @@ test("a notice from a Remove that did nothing stays on the list until the user h
 	list.dialogGates.push(confirm.closed);
 	const removal = list.send("remove", alpha);
 	await until(() => list.asked.length > 0);
-	// The server is paired again, and the new pairing's page is still loading when Confirm comes.
 	const page = gate();
 	list.holdPage.set(alpha, page.closed);
 	const sent = list.calls.length;
@@ -1932,7 +1860,6 @@ test("a notice from a Remove that did nothing stays on the list until the user h
 	assert.equal(list.controller.current()?.origin, alpha, "the new pairing's window opened");
 	assert.equal(openList() !== undefined, true, "the list is still open for the notice");
 	assert.equal(shownNotice(), "This server was paired again, so it wasn’t removed.");
-	// The user's next action ends the notice: a connect from the list closes it as before.
 	await list.send("connect", beta);
 	assert.equal(openList(), undefined, "once seen, a connect closes the list again");
 });
@@ -1949,7 +1876,6 @@ test("a failed Remove's error outlives a connect that was running when it failed
 	const sent = list.calls.length;
 	const connecting = list.send("connect", beta);
 	await until(() => list.calls.slice(sent).some((call) => call.startsWith(`${beta} ${PROTOCOL_ROUTES.serverInfo}`)));
-	// The removal's write is held, then fails.
 	const write = gate();
 	const open = fs.open;
 	t.mock.method(fs, "open", (...args: Parameters<typeof fs.open>) => {
@@ -1962,7 +1888,6 @@ test("a failed Remove's error outlives a connect that was running when it failed
 	descriptor.open();
 	await connecting;
 	assert.equal(list.controller.current()?.origin, beta, "the other connect finished");
-	// beta's window is closed and reopened while the write is still pending.
 	list.controller.appWindow()!.destroy();
 	const second = gate();
 	list.holdDescriptor.set(beta, second.closed);
@@ -2018,7 +1943,6 @@ test("a check's session retries stop once its server is being removed", async (t
 	await until(() => list.calls.slice(sent).some((call) => call.includes("beta-secret")));
 	assert.ok(list.calls.slice(sent).some((call) => call.includes("beta-secret")), "the check is retrying its session request");
 	let removalStarted = -1;
-	// Retries without a pause, so any that run during the removal's write show up.
 	const step = wire.retryTiming.stepMs;
 	t.after(() => { wire.retryTiming.stepMs = step; });
 	list.onPublish = (state) => {
@@ -2036,9 +1960,6 @@ test("a check's session retries stop once its server is being removed", async (t
 const ENDED = { error: "ChatGPT sign-in ended. Try again." };
 const STALE = { error: "A sign-in started before this server was removed is still finishing on the server. Try again in a few minutes." };
 const PENDING = "A ChatGPT sign-in is already pending.";
-/** The server list's writes fail with a synthetic EACCES (not a chmod, which root and some
- *  file systems ignore): opening the temporary file, or with `at: "cleanup"`, removing it
- *  after the rename already took effect. */
 function refuseWrites(t: test.TestContext, file: string, { at = "open" as "open" | "cleanup" } = {}) {
 	const temporary = (target: unknown) => typeof target === "string" && target.startsWith(`${file}.`) && target.endsWith(".tmp");
 	const denied = () => Object.assign(new Error("synthetic write refusal"), { code: "EACCES" });
@@ -2050,7 +1971,6 @@ function refuseWrites(t: test.TestContext, file: string, { at = "open" as "open"
 		t.mock.method(fs, "rm", (...args: Parameters<typeof fs.rm>) => temporary(args[0]) ? Promise.reject(denied()) : Reflect.apply(rm, fs, args));
 	}
 }
-/** The requests sent since `from` that carry the removed server's bearer. */
 const removedBearer = (list: { calls: string[] }, from: number) => list.calls.slice(from).filter((call) => call.includes("beta-secret"));
 
 test("removing the open server ends its running ChatGPT sign-in without sending its bearer again, not even to cancel", { timeout: 10000 }, async (t) => {
@@ -2068,7 +1988,6 @@ test("removing the open server ends its running ChatGPT sign-in without sending 
 		let atWrite: string[] | null = null;
 		list.onPublish = (state) => { if (state.removing && !atWrite) atWrite = removedBearer(list, sent); };
 		await list.send("remove", beta);
-		// The login request itself is abandoned at once, not waited out until it answers.
 		assert.deepEqual(await Promise.race([signing, settle().then(() => "still running")]), ENDED, `${when}: the sign-in ends before its login answers`);
 		release();
 		await settle();
@@ -2087,7 +2006,6 @@ test("a sign-in still ending after a switch away sends no cancel once its server
 	list.signIn.holdLogin = new Promise<void>((resolve) => { release = resolve; });
 	const signing = list.controller.chatgptSignIn();
 	await until(() => list.signIn.ops.includes(`${beta} login`));
-	// Switching away ends the sign-in, but its login reply is still collected so it can cancel.
 	await list.send("connect", alpha);
 	assert.equal(list.controller.current()?.origin, alpha);
 	const sent = list.calls.length;
@@ -2120,7 +2038,6 @@ test("a sign-in whose credential is revoked ends at once and sends nothing more,
 	const deferred: (() => Promise<void>)[] = [];
 	let opened!: () => void;
 	const browser = new Promise<void>((resolve) => { opened = resolve; });
-	// Only the credential's own signal: no attempt signal ends it.
 	const signing = remoteChatGPTSignIn(beta, "beta-secret", {
 		request, revoked: revoked.signal, deferCancel: (send: () => Promise<void>) => deferred.push(send),
 		openExternal: async () => { opened(); },
@@ -2147,7 +2064,6 @@ test("a second Remove confirm left open never forgets the pairing made again aft
 	first();
 	await removals[0];
 	assert.deepEqual((await list.state()).servers, [alpha]);
-	// Paired again while the second confirm is still open.
 	await list.send("pair", { origin: beta, code });
 	assert.deepEqual((await list.state()).servers, [alpha, beta]);
 	assert.equal(list.controller.current()?.origin, beta);
@@ -2185,7 +2101,6 @@ test("a removal whose write fails after it took effect sends no cancel with the 
 	const signing = list.controller.chatgptSignIn();
 	await until(() => list.signIn.opened.length === 1);
 	const sent = list.calls.length;
-	// The rename went through, then removing the temporary file failed: the write rejects.
 	refuseWrites(t, list.file, { at: "cleanup" });
 	await list.send("remove", beta);
 	assert.deepEqual(await signing, ENDED);
@@ -2206,7 +2121,6 @@ test("removing during an in-flight login marks the server stale and never sends 
 		let release = () => {};
 		list.signIn.holdLogin = new Promise<void>((resolve) => { release = resolve; });
 		const signing = list.controller.chatgptSignIn();
-		// The server has the login (its attempt may have started), but no reply yet: no attempt id.
 		await until(() => list.signIn.ops.includes(`${beta} login`));
 		if (outcome === "kept") refuseWrites(t, list.file);
 		await list.send("remove", beta);
@@ -2231,7 +2145,6 @@ test("a cancel the removal cuts off goes out again once a failed removal keeps t
 	await list.controller.launch();
 	const signing = list.controller.chatgptSignIn();
 	await until(() => list.signIn.opened.length === 1);
-	// Switching away ends the acknowledged sign-in with its ordinary cancel, held in flight.
 	let release = () => {};
 	list.signIn.holdCancel = new Promise<void>((resolve) => { release = resolve; });
 	await list.send("connect", alpha);
@@ -2239,7 +2152,6 @@ test("a cancel the removal cuts off goes out again once a failed removal keeps t
 	list.signIn.holdCancel = null;
 	refuseWrites(t, list.file);
 	await list.send("remove", beta);
-	// The removal cut the held cancel off at once, not after its own 5 s timeout.
 	assert.deepEqual(await Promise.race([signing, settle().then(() => "still running")]), ENDED);
 	release();
 	await settle();
@@ -2284,7 +2196,6 @@ test("the stale window runs from the attempt's login, and expired markers go", a
 	const signIns = createRemoteChatGPTSignIn({ selection: () => ({ origin: beta, token: "beta-secret" }), openExternal: async () => {}, run, now: () => clock });
 	const first = signIns.signIn();
 	await settle();
-	// The removal comes four minutes after the login.
 	clock = 240_000;
 	signIns.forget(beta);
 	await cutOff;
@@ -2306,12 +2217,10 @@ test("a sign-in right after removing and pairing again says the old attempt is s
 	assert.deepEqual(await signing, ENDED);
 	await list.send("pair", { origin: beta, code });
 	assert.equal(list.controller.current()?.origin, beta);
-	// The server still holds the attempt the removal ended without a cancel.
 	list.signIn.refuse = "A ChatGPT sign-in is already pending.";
 	assert.deepEqual(await list.controller.chatgptSignIn(), {
 		error: "A sign-in started before this server was removed is still finishing on the server. Try again in a few minutes.",
 	});
-	// Another server's pending sign-in keeps the server's own reason.
 	await list.send("connect", alpha);
 	assert.deepEqual(await list.controller.chatgptSignIn(), { error: "A ChatGPT sign-in is already pending." });
 });
@@ -2322,7 +2231,6 @@ test("the open server's page sends no request with its bearer while its removal 
 	const win = list.controller.current()!.win as TestWindow;
 	const requests = win.options.webPreferences!.session!;
 	const beforeSend = requests.beforeSend!;
-	// The page's own fetch, as Chromium hands it to the window's session.
 	const pageRequest = () => {
 		let headers: Record<string, string> | undefined;
 		beforeSend({
@@ -2354,7 +2262,6 @@ test("removing the same server twice sends nothing with its bearer and forgets i
 	const removals = [list.send("remove", beta), list.send("remove", beta)];
 	await settle();
 	assert.equal(list.asked.length, 2, "both confirms are open");
-	// Both confirmed at once, then a third confirmed after the first finished.
 	first();
 	second();
 	await Promise.all(removals);
@@ -2379,19 +2286,16 @@ test("a list emptied while This computer is open shows the setup screen, and onl
 		await list.send("remove", beta);
 		const state = await list.state();
 		assert.deepEqual([state.servers, state.defaultServer, state.active], [[], null, "local"]);
-		// A Dock reopen (or a second launch) reconnects This computer without deciding the default.
 		await list.controller.reopen();
 		assert.equal((await list.state()).defaultServer, null, `${platform}: reopen doesn't pick the default`);
 		await list.controller.launch();
 		assert.equal((await list.state()).defaultServer, null, `${platform}: launch doesn't either`);
-		// The pick on the setup screen does.
 		await list.send("connect", "local");
 		assert.equal((await list.state()).defaultServer, "local", `${platform}: This computer picked on the setup screen`);
 		list.controller.close();
 		for (const window of TestWindow.all) if (!window.destroyed) window.destroy();
 	}
 
-	// The page shows the setup screen for it, not Switch server.
 	const shell = path.join(import.meta.dirname, "../electron");
 	const { document } = parseHTML(await fs.readFile(path.join(shell, "server-list.html"), "utf8"));
 	const emptied = { servers: [], defaultServer: null, active: "local", busy: false, removing: false, problem: null, notice: "", damaged: false };
@@ -2428,11 +2332,9 @@ test("Switch server during a page failure's check still waits out a restarting s
 	const open = list.controller.current()!.win as TestWindow;
 	let release!: () => void;
 	list.holdDescriptor.set(beta, new Promise<void>((resolve) => { release = resolve; }));
-	// The page failure's check (no retry) is waiting on the descriptor.
 	open.webContents.emit("did-fail-load", {}, -102, "", beta, true);
 	await tick();
 	list.controller.show({ check: true });
-	// The server answers 503 once: a one-try check would close the window.
 	list.unavailable.set(beta, 1);
 	list.holdDescriptor.delete(beta);
 	release();
@@ -2450,7 +2352,6 @@ test("a page failure that arrives while a check runs is acted on once that check
 	list.holdDescriptor.set(beta, new Promise<void>((resolve) => { release = resolve; }));
 	list.controller.show({ check: true });
 	await tick();
-	// The page is rewritten to /pair (a main-frame failure) while the check waits.
 	open.options.webPreferences!.session!.headersReceived!({
 		url: beta, webContentsId: open.webContents.id, resourceType: "mainFrame", statusCode: 200,
 		responseHeaders: { "x-nextjs-rewritten-path": ["/pair"] },
@@ -2472,7 +2373,6 @@ test("Remove is refused for the server Update everything is updating, with a pla
 	assert.deepEqual(state.servers, [alpha, beta]);
 	assert.equal((state as unknown as { notice: string }).notice, "Update everything is running for this server. Try again once it finishes.");
 	assert.equal(list.controller.current()?.origin, beta, "its window stays for the run");
-	// Started while the dialog was open: refused after the answer too.
 	list.updating = null;
 	const dialog = list.asked.length;
 	list.onPublish = () => {};
@@ -2481,7 +2381,6 @@ test("Remove is refused for the server Update everything is updating, with a pla
 	await confirm;
 	assert.equal(list.asked.length, dialog + 1);
 	assert.deepEqual((await list.state()).servers, [alpha, beta]);
-	// Another server can still be removed.
 	list.updating = beta;
 	await list.send("remove", alpha);
 	assert.deepEqual((await list.state()).servers, [beta]);

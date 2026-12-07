@@ -1,9 +1,3 @@
-/**
- * Main's own Update everything dialog (docs/specs/t3-style-updates.md, revision PR 7): the
- * run's consent, drawn over the server's window from the app's own files. Its main side
- * (electron/update-everything-dialog.cjs) with fake Electron objects, and its page
- * (electron/update-everything-dialog.html and .js) run in a DOM. No Electron.
- */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
@@ -64,7 +58,6 @@ function electron({ clock = { now: 0 } } = {}) {
 	return { dialog, views, win, children, page, handle, partitions, clock };
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-/** Past the dialog page's own 500 ms before Update counts. */
 const armed = () => new Promise((resolve) => setTimeout(resolve, UPDATE_ARM_MS + 30));
 
 test("main's dialog: its own view over the window, the page's keys blocked, the plan only for that view at the app's page", async () => {
@@ -96,7 +89,6 @@ test("main's dialog: its own view over the window, the page's keys blocked, the 
 	await assert.rejects(e.handle({ sender: view.webContents, senderFrame: frame }, "update"), /Untrusted dialog request/, "a URL with a hash");
 	frame.url = `${PAGE_URL}?mode=dark`;
 	assert.deepEqual(await Promise.all([e.dialog.ask(e.win, PLAN)]), [{ update: false, keyboard: false }], "one at a time");
-	// Update counts only UPDATE_ARM_MS after the dialog showed (its plan was served).
 	e.clock.now += UPDATE_ARM_MS - 1;
 	await e.handle({ sender: view.webContents, senderFrame: frame }, "update");
 	assert.equal(e.children.size, 1, "too early: ignored, the dialog stays");
@@ -135,7 +127,6 @@ test("Cancel, a closed window or a gone view is a no", async () => {
 	crashed.views[0]!.webContents.emit("render-process-gone", {}, { reason: "crashed" });
 	assert.deepEqual(await crashing, { update: false, keyboard: false }, "a crashed dialog is a no");
 	assert.equal(crashed.children.size, 0);
-	// Every dialog shares the one partition.
 	const twice = electron();
 	void twice.dialog.ask(twice.win, PLAN);
 	await tick();
@@ -166,7 +157,6 @@ test("the answer says whether a key closed the dialog (T3 returns focus to the t
 	clicked.clock.now += UPDATE_ARM_MS;
 	await clicked.handle({ sender: view, senderFrame: view.mainFrame }, "update");
 	assert.deepEqual(await byClick, { update: true, keyboard: false }, "a click on Update");
-	// A window closed under it is no key's answer, whatever was pressed last.
 	const closed = electron();
 	const closing = closed.dialog.ask(closed.win, PLAN);
 	await tick();
@@ -177,14 +167,11 @@ test("the answer says whether a key closed the dialog (T3 returns focus to the t
 
 const restores: Array<() => void> = [];
 test.after(() => { for (const restore of restores.splice(0).reverse()) restore(); });
-/** Whether focus is on `element`: a boolean, so a failure never prints a DOM node. */
 const focused = (document: Document, element: Element) => document.activeElement === element;
-/** The dialog's own page with `plan`, in a DOM; resolves with its answers. */
 async function page(plan: unknown) {
 	const shell = path.join(import.meta.dirname, "../electron");
 	const dom = parseHTML(await fs.readFile(path.join(shell, "update-everything-dialog.html"), "utf8"));
 	const { document, window } = dom;
-	// Native focus and activeElement, as the app's other DOM tests have them.
 	restores.push(installModalDom(dom));
 	const answers: string[] = [];
 	const api = { plan: async () => plan, update: async () => { answers.push("update"); }, cancel: async () => { answers.push("cancel"); } };
@@ -252,7 +239,6 @@ test("its keys: Tab and Shift+Tab cycle its buttons, Escape cancels, Enter press
 	assert.equal(focused(p.document, p.$("update")), true);
 	p.key("Enter");
 	assert.deepEqual(p.answers, ["update"]);
-	// A shortcut isn't the dialog's; from outside its buttons, Shift+Tab goes to the last one.
 	const shortcut = await page(PLAN);
 	await armed();
 	shortcut.key("Tab", false, { ctrlKey: true });
@@ -281,7 +267,6 @@ test("an app-only update shows no running work; a disabled reason blocks Update;
 	blocked.key("Tab");
 	assert.equal(focused(blocked.document, blocked.$("cancel")), true, "a disabled Update isn't a stop");
 	assert.deepEqual(blocked.answers, []);
-	// Text only: a label can't add markup.
 	const markup = await page({ ...PLAN, rows: [{ label: "<img src=x onerror=alert(1)>", app: "server", running: 0 }] });
 	assert.equal(markup.document.querySelector("#table img"), null);
 	const broken = await page({ rows: "nope" });

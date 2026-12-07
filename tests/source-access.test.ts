@@ -9,8 +9,6 @@ import { createFauxCore } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { ChatStore, JobStore } from "../src/core/ports.ts";
 
-// Set this test process's locations BEFORE importing config/agent modules.
-// Never read or modify the developer's actual home, keys or learning data.
 const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "lh-source-access-")));
 const home = path.join(root, "home");
 const auth = path.join(root, "private", "custom-keys.json");
@@ -272,9 +270,6 @@ describe("source access: case-sensitive home-location variants", () => {
 		await fs.mkdir(upperConfig);
 		await link(cloudVault, path.join(upperConfig, "GCLOUD"), true);
 		const native = realpathSync.native;
-		// Make the missing lowercase spellings genuinely miss even on the
-		// host's case-insensitive volume. All other IO uses the real synthetic
-		// files. This models Linux lookup, not a claimed native Linux run.
 		t.mock.method(realpathSync, "native", (file: string) => {
 			if ([ssh, path.join(home, ".config")].some((prefix) => file === prefix || file.startsWith(prefix + path.sep))) {
 				throw Object.assign(new Error("synthetic case-sensitive ENOENT"), { code: "ENOENT" });

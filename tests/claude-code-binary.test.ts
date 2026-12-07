@@ -1,10 +1,3 @@
-/**
- * Claude Code binary lookup (src/agent/claude-code/binary.ts).
- *
- * The packaged desktop app often starts with a minimal PATH, so lookup falls
- * back to the standard install locations. A fake isExecutable set stands in
- * for the filesystem.
- */
 import assert from "node:assert/strict";
 import test from "node:test";
 

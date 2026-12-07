@@ -15,12 +15,10 @@ export const pluginInfo = (id = "fixture"): PluginInfo => ({
 	manifest: { apiVersion: 1, id, name: `Plugin ${id}`, version: "1.0.0", minAppVersion: "0.4.1", main: "main.js" },
 });
 
-/** In-memory plugins/fetch only: never opens a real data directory or provider. */
-export async function mountPluginChrome(frontend: PluginFrontendModule, children: ReactNode, { strictMode = false, pathname = "/plugins/fixture/overview", fetch: fixtureFetch = async () => { throw new Error("No real requests in chrome fixtures"); }, prepareDom, hydrate }: { /** Server-render `children` into the page, call `beforeHydration` (the learner typing before the scripts ran), then hydrate it instead of rendering from scratch. */ hydrate?: { beforeHydration?: (document: Document) => void }; strictMode?: boolean; pathname?: string; fetch?: typeof globalThis.fetch; prepareDom?: (dom: ReturnType<typeof parseHTML>) => void | (() => void) } = {}) {
+export async function mountPluginChrome(frontend: PluginFrontendModule, children: ReactNode, { strictMode = false, pathname = "/plugins/fixture/overview", fetch: fixtureFetch = async () => { throw new Error("No real requests in chrome fixtures"); }, prepareDom, hydrate }: { hydrate?: { beforeHydration?: (document: Document) => void }; strictMode?: boolean; pathname?: string; fetch?: typeof globalThis.fetch; prepareDom?: (dom: ReturnType<typeof parseHTML>) => void | (() => void) } = {}) {
 	const router = { bfcacheId: "fixture", back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, async prefetch() {} };
 	const connect = (): NotifySource => ({ close() {}, onOpen() {}, onEvent() {} });
 	const wrap = (content: ReactNode) => <InteractionLayersProvider><AppRouterContext.Provider value={router}><PathnameContext.Provider value={pathname}><ServerEventsProvider connect={connect}><PluginsProvider>{content}</PluginsProvider></ServerEventsProvider></PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider>;
-	// The server's markup, rendered before any DOM globals exist, as on the server.
 	const serverHtml = hydrate ? renderToString(wrap(children)) : "";
 	const dom = parseHTML(`<html><head></head><body><div id='root'>${serverHtml}</div></body></html>`);
 	const globals = {
@@ -41,8 +39,6 @@ export async function mountPluginChrome(frontend: PluginFrontendModule, children
 	const saved = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 	Object.assign(globalThis, globals);
 	const restoreModalDom = installModalDom(dom);
-	// Chrome measurement keeps its fixture-specific geometry; modal shims
-	// still supply focus, legacy-input, traversal and event support.
 	Object.assign(globalThis, { getComputedStyle: globals.getComputedStyle });
 	Object.assign(dom.window, { getComputedStyle: globals.getComputedStyle });
 	Object.defineProperty(dom.window, "innerWidth", { configurable: true, value: 900, writable: true });
@@ -95,7 +91,6 @@ export async function mountPluginChrome(frontend: PluginFrontendModule, children
 		async click(element: HTMLElement) { await act(async () => { element.dispatchEvent(new dom.window.Event("click", { bubbles: true })); }); },
 		async close() {
 			await act(async () => { root?.unmount(); });
-			// FocusScope's delayed unmount event still needs the fixture DOM.
 			await new Promise(resolve => setTimeout(resolve, 5));
 			restore();
 		},

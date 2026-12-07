@@ -21,7 +21,6 @@ const { releaseNoteGroups } = require("../electron/release-notes.cjs") as {
 const REPO = path.resolve(import.meta.dirname, "..");
 const VERSION = "0.6.1-nightly.20261120.5";
 
-/** A step's `run: |` block, dedented, exactly as the workflow has it. */
 function stepRun(name: string): string {
 	const lines = fs.readFileSync(path.join(REPO, ".github/workflows/nightly.yml"), "utf8").split("\n");
 	const step = lines.findIndex((line) => line.trim() === `- name: ${name}`);
@@ -41,7 +40,6 @@ let dir: string;
 beforeEach(() => {
 	dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-release-body-"));
 	fs.symlinkSync(path.join(REPO, "electron"), path.join(dir, "electron"));
-	// A stand-in git for the folded list: the step's only other command.
 	fs.mkdirSync(path.join(dir, "bin"));
 	fs.writeFileSync(path.join(dir, "bin", "git"), "#!/bin/sh\necho '- fix: a crash (abc1234)'\n", { mode: 0o755 });
 });
@@ -82,8 +80,6 @@ test("with nothing to say the body starts with the folded list", () => {
 	assert.ok(body.startsWith("<details>"));
 });
 
-/** Runs the "Previous tag and feed" step with a stand-in gh (the `nightly` release has `feed`, or
- *  is missing) and verify-feed.ts (it vouches for `verifiedTag`, or refuses); returns its outputs. */
 function previousStep(feed: boolean, verifiedTag?: string): Record<string, string> {
 	const gh = feed ? '#!/bin/sh\nwhile [ "$1" != -O ]; do shift; done\necho feed > "$2"\n' : "#!/bin/sh\nexit 1\n";
 	fs.writeFileSync(path.join(dir, "bin", "gh"), gh, { mode: 0o755 });
@@ -99,8 +95,6 @@ function previousStep(feed: boolean, verifiedTag?: string): Record<string, strin
 	return Object.fromEntries(fs.readFileSync(output, "utf8").trim().split("\n").map((line) => line.split("=", 2) as [string, string]));
 }
 
-// The last commit carried over from the old repo. This repo's run and PR numbers restarted, so with
-// no signed nightly of its own the notes start there.
 const STUDENIFY_START = "204e8cb62926323e26bc0394f02c89b1e5606130";
 
 test("with no signed nightly to compare with, the notes start where this repo continues from the old one", () => {

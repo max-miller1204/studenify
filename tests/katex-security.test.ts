@@ -1,8 +1,3 @@
-/** GHSA-238p-pmpm-9mq7: inherited properties must not become KaTeX authority.
- * Output is inspected as inert strings/LinkeDOM; no resource or script is run.
- * node:test runs files in separate processes. Within this file all prototype
- * mutations are synchronous, non-concurrent, and restored even on failure.
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
@@ -68,8 +63,6 @@ describe("KaTeX prototype read-side security", { concurrency: false }, () => {
 	});
 	it("ignores inherited builtin namespace entries", () => {
 		withPrototype("\\securityInherited", "INHERITED", () => {
-			// The parser may reject it as an unknown function rather than an
-			// undefined command; either way the inherited macro must not expand.
 			assert.throws(() => katex.renderToString(String.raw`\securityInherited`), /KaTeX parse error/);
 		});
 	});

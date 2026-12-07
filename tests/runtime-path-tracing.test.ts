@@ -1,8 +1,3 @@
-/** Source guard for the experimentally verified Turbopack privacy boundary.
- * Path producers can trace data even without reads, and a later join can
- * reintroduce assets despite an upstream opt-out. Actual deployment behavior
- * is checked by the production payload guard and source-free smoke.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { test } from "node:test";

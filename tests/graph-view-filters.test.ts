@@ -1,8 +1,3 @@
-/**
- * Legend/filters predicate tests — the pure half of the graph-view filters
- * panel (isNodeVisible); the sigma reducers just consume its verdict.
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { displayCostTotals, graphVisibleIds, isNodeVisible } from "../components/graph-view.tsx";
@@ -45,7 +40,6 @@ it("combined search and folder scope hide every segment if a premise or conclusi
 		id, name, statement: name, aliases: [], createdAt: "now", provenance: [],
 	});
 	const propositions = [prop("p1", "Physics premise"), prop("p2", "Physics evidence"), prop("c", "Physics outcome")];
-	// Only the first premise matches 'premise'; only the conclusion matches 'outcome'.
 	const view = deriveView({ nodes: propositions, chains: [{ id: "arg_test", premises: ["p1", "p2"], conclusion: "c", createdAt: "now", provenance: [] }] });
 	const organization: SourceOrganization = {
 		version: 1, folders: [{ id: "f", name: "Folder", parentId: null, createdAt: "now" }], placements: { chat: { folderId: "f" } },
@@ -79,7 +73,7 @@ describe("displayCostTotals (naming-free cost fold)", () => {
 		stages: {
 			extraction: stage(1.25, 1),
 			audit: stage(0.75),
-			naming: stage(9.99, 2), // dead channel — must never reach the display
+			naming: stage(9.99, 2),
 		},
 	} as const;
 

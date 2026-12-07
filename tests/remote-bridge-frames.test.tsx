@@ -1,11 +1,3 @@
-/*
- * The remote window's bridges (window.lh.desktopUpdate, window.lh.chatgptSignIn) answer any
- * script that runs with the server page's origin, a same-origin frame included: main sees
- * such a frame's call through window.parent as the main frame's. That is sound only while
- * every frame running content the app doesn't fully trust is opaque (sandboxed without
- * allow-same-origin) or never a frame at all. docs/specs/desktop-server-list.md (Bridge)
- * records this; these tests keep it true.
- */
 import React from "react";
 import assert from "node:assert/strict";
 import fs from "node:fs";

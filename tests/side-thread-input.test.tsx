@@ -11,8 +11,6 @@ afterEach(async () => { await dispose?.(); dispose = undefined; });
 
 async function fixture(recording: boolean, mode: "popover" | "panel" = "popover") {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
-	// Linkedom has no native oninput property; advertise modern input
-	// support so React does not select its legacy IE value-change polyfill.
 	Object.defineProperty(dom.document, "oninput", { configurable: true, value: null });
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [key, value] of Object.entries({ React, window: dom.window, document: dom.document,

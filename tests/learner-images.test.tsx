@@ -1,20 +1,5 @@
-/**
- * Learner images in the lesson (issue #363) — deterministic, zero network:
- *
- *   1. the shared loader (learner-image.ts): metadata-free normalization, the storage
- *      bound, EXIF baked upright, format conversion, readable failures
- *   2. show_image: one text line to the teacher, the picture as details
- *   3. visual with an image: dispatch-time path check, the maker's
- *      placeholder protocol (fake model + fake headless), one REAL resvg
- *      render of an embedded raster, and the job runner end to end
- *   4. the cards: no invert switch on images, the ImageCard chrome
- *
- * Cleanup follows tests/demos.test.tsx (created chat/job files removed in
- * after(); overrides reset in finally blocks).
- */
-
 import React from "react";
-(globalThis as Record<string, unknown>).React = React; // tsx classic-JSX shim (see render-cards.test.tsx)
+(globalThis as Record<string, unknown>).React = React;
 
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -51,8 +36,6 @@ import { VisualOutputCard } from "../components/artifacts/visual-card.tsx";
 import { ImageCard, ImagePresentation, imageDownloadName, imageSvgDocument } from "../components/artifacts/image-card.tsx";
 import { artifactRenderers } from "../components/artifacts/index.ts";
 
-// The key-presence gate (see demos.test.tsx): the runner's model checks
-// read env-first truth.
 process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-learner-images-"));
@@ -70,9 +53,6 @@ after(() => {
 	visualModelOverride.current = undefined;
 });
 
-// ─── fixtures ────────────────────────────────────────────────────────────────
-
-/** Left half yellow, right half blue — enough structure to check placement. */
 function raster(width: number, height: number, mime: "image/png" | "image/jpeg" | "image/webp" = "image/png"): Buffer {
 	const canvas = createCanvas(width, height);
 	const context = canvas.getContext("2d");
@@ -83,7 +63,6 @@ function raster(width: number, height: number, mime: "image/png" | "image/jpeg" 
 	return canvas.toBuffer(mime as "image/png");
 }
 
-/** A 12×8 JPEG tagged with an EXIF orientation (tests/image-processing.test.ts). */
 function exifJpeg(orientation: number): Buffer {
 	const image = photon.PhotonImage.new_from_byteslice(raster(12, 8));
 	let jpeg: Buffer;
@@ -123,7 +102,6 @@ function pixel(png: Buffer, x: number, y: number): [number, number, number] {
 	}
 }
 
-/** A faux engine that snapshots every provider-facing context. */
 function scripted(steps: FauxResponseStep[]) {
 	const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
 	faux.setResponses(steps);
@@ -180,8 +158,6 @@ function fakeHeadless(): HeadlessApi & { svgCalls: string[] } {
 const MARKED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" viewBox="0 0 40 30"><image href="${LEARNER_IMAGE_HREF}" x="0" y="0" width="40" height="30"/><circle cx="10" cy="15" r="6" fill="none" stroke="red" stroke-width="2"/></svg>`;
 const UNPLACED_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><circle cx="10" cy="15" r="6"/></svg>';
 
-// ─── 1. the loader ───────────────────────────────────────────────────────────
-
 describe("learner image loader", () => {
 	it("normalizes a small PNG without changing its pixels",  async () => {
 		const bytes = raster(40, 30);
@@ -233,8 +209,6 @@ describe("learner image loader", () => {
 	});
 });
 
-// ─── 2. show_image ───────────────────────────────────────────────────────────
-
 describe("show_image", () => {
 	it("returns one text line to the teacher and the picture as details", async () => {
 		const bytes = raster(40, 30);
@@ -262,8 +236,6 @@ describe("show_image", () => {
 		await assert.rejects(showImageTool.execute("call-s3", { path: path.join(scratch, "gone.png") }), /no such file/);
 	});
 });
-
-// ─── 3. visual with an image ─────────────────────────────────────────────────
 
 describe("visual with an image: dispatch", () => {
 	function fakeJobs() {
@@ -475,8 +447,6 @@ describe("visual job runner with an image", () => {
 		assert.equal(jobStore.getJob(job.id)!.status, "error");
 	});
 });
-
-// ─── 4. the cards ────────────────────────────────────────────────────────────
 
 describe("image cards", () => {
 	const details = {

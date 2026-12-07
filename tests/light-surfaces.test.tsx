@@ -1,8 +1,3 @@
-/**
- * The surfaces that hardcoded dark (light-mode wave, 2026-10-29): each now
- * reads the active palette or the rendered mode.
- */
-
 import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

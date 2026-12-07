@@ -1,13 +1,5 @@
 import { expect, secrets, type Screen } from "e2e";
 
-/**
- * Types a fresh pairing code into /pair and presses Pair. The code is the
- * `pairing-code` secret, so it stays out of reports and traces.
- *
- * A code typed before the page has hydrated is lost and leaves Pair disabled.
- * Until that is fixed, the fill is repeated, with a new code each time,
- * until Pair is enabled.
- */
 export async function pairWithCode(screen: Screen) {
 	const code = screen.getByLabel("Pairing code");
 	const pair = screen.getByRole("button", "Pair");

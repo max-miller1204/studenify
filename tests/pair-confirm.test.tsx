@@ -1,9 +1,3 @@
-/**
- * The pairing screen asks before a link replaces a session (issue #303,
- * docs/specs/login-pairing.md "Pair page"). Any site can open
- * `/pair#token=<its own code>` as a top-level page, and the page posts the
- * code from this origin, so a signed-in browser must choose first.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -34,7 +28,6 @@ Object.assign(globalThis, { window: dom.window, document: dom.document, Element:
 type Session = "signed-in" | "signed-out" | "broken";
 let session: Session = "signed-out";
 let posts: string[] = [];
-// Another tab signed this browser in after the page's own check.
 let raced = false;
 let conflicts = 0;
 const realFetch = globalThis.fetch;
@@ -46,7 +39,6 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 	}
 	if (route === "/api/auth/browser-session" && init?.method === "POST") {
 		const body = JSON.parse(String(init.body)) as { credential: string; replace?: boolean };
-		// The server's own check (src/server/auth-routes.ts browserSession).
 		if ((session === "signed-in" || raced) && body.replace !== true) {
 			conflicts++;
 			return Response.json({ error: "This browser is already signed in.", reason: "already_signed_in" }, { status: 409 });
@@ -88,7 +80,6 @@ describe("a plain pairing link", () => {
 		assert.equal(shown("pair-confirm"), true, "the confirmation is shown");
 		assert.deepEqual(posts, [], "nothing was redeemed on its own");
 		assert.match(byId("pair-confirm")?.textContent ?? "", /already signed in to box\.tail\.ts\.net:8443/);
-		// Keyboard: two real buttons, Cancel focused, neither taken out of the tab order.
 		assert.equal(focusedId, "pair-confirm-cancel");
 		for (const id of ["pair-confirm-cancel", "pair-confirm-accept"]) {
 			assert.equal(byId(id)?.tagName, "BUTTON", id);
@@ -153,7 +144,6 @@ describe("a plain pairing link", () => {
 				assert.equal(await press(byId("pair-confirm-cancel")!, key), false, `${JSON.stringify(key)} keeps its native press`);
 			}
 			assert.equal(reachedWindow, 0, "Enter, Space and letters never reach the app's shortcuts");
-			// A click on the explanation leaves focus on the page.
 			focused = undefined; focusedId = null;
 			await press(document.body, "Tab");
 			assert.equal(focusedId, "pair-confirm-cancel", "Tab from the page lands on the first button");
@@ -234,8 +224,6 @@ describe("a handoff link from the phone app (#token=…&chat=…)", () => {
 		assert.equal(replacedWith, "/chat/chat_123");
 		await act(async () => { root?.unmount(); }); root = undefined; host?.remove();
 
-		// Signed in by another tab between the check and the redemption: the
-		// server refuses, and the handoff opens its chat in that session.
 		await open(`https://box.tail.ts.net:8443/pair#token=${CODE}&chat=chat_123`, "signed-out", { raced: true });
 		assert.equal(conflicts, 1);
 		assert.deepEqual(posts, []);

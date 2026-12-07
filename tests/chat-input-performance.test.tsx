@@ -174,7 +174,6 @@ describe("session text fields keep keystrokes local", () => {
 		assert.equal(readPathInput(editor), "");
 		assert.equal(host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.disabled, true);
 
-		// The seed is already empty; a new explicit reset must still clear local edits.
 		await typeText(editor, "unsent");
 		await act(async () => { replace(""); });
 		assert.equal(readPathInput(editor), "");

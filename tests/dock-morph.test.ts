@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createDockMorph, naturalDockHeight } from "../components/dock-morph.ts";
 
-// Deterministic CSS/WAAPI geometry seam; browser frame verification is separate.
 function fixture() {
 	let timeline = 0;
 	let natural = 44;
@@ -29,8 +28,6 @@ function fixture() {
 				setKeyframes(next: Keyframe[]) { animation.frames = next; animation.retargets++; },
 				updateTiming(timing: OptionalEffectTiming) {
 					animation.duration = timing.duration;
-					// Model the transient finish hazard of shrinking duration before
-					// resetting currentTime (including a 90ms -> 30ms retarget).
 					if (typeof timing.duration === "number" && animation.currentTime !== null && animation.currentTime >= timing.duration) animation.playState = "finished";
 				},
 			},
@@ -52,7 +49,6 @@ function fixture() {
 			visible = Number.parseFloat(String(frames[0]!.height));
 			return animation;
 		},
-		// A height owner must not enumerate/cancel unrelated shell animations.
 		getAnimations() { throw new Error("unrelated animations are not ours"); },
 	} as unknown as HTMLElement;
 	const pins: boolean[] = [];
@@ -68,7 +64,6 @@ function fixture() {
 	};
 	return {
 		shell, style, morph, animations, layout, start, pins,
-		/** Run the frame callbacks queued so far (one painted frame). */
 		frame() { const due = frames; frames = []; for (const run of due) run(); },
 		get pinned() { return pins.at(-1) ?? false; },
 		get reserves() { return reserves; },
@@ -262,8 +257,6 @@ describe("dock opening height retargeting", () => {
 	});
 });
 
-// The overlay holds its layout box still only while a height morph runs:
-// a settled overlay with a transform would re-anchor fixed tooltips and popups.
 describe("overlay pin for the life of the morph", () => {
 	const settled = () => new Promise((resolve) => setImmediate(resolve));
 	it("pins as the opening starts and unpins a painted frame after it finishes, across a retarget", async () => {

@@ -45,7 +45,6 @@ const press = async (target: Element | null, key: string, init: KeyboardEventIni
 		const matches = target.matches.bind(target);
 		target.matches = (selector) => selector === ":focus-visible" || matches(selector);
 	}
-	// linkedom has no KeyboardEvent: a plain event carrying the key fields the handlers read.
 	const event = Object.assign(new dom.window.Event("keydown", { bubbles: true, cancelable: true }), { key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, isComposing: false, ...init });
 	await act(async () => { target.dispatchEvent(event); });
 };
@@ -70,7 +69,6 @@ describe("the capsule's words (T3's describeUpdateCapsule, updateEverything.logi
 		const done = run({ machines: [machine({ status: "done" })] });
 		assert.equal(describeUpdateCapsule(done, { status: "downloading", percent: 42.7 }, NOW).label, "Downloading 42%");
 		assert.equal(describeUpdateCapsule(run({ machines: [] }), { status: "downloading", percent: null }, NOW).label, "Downloading");
-		// This app alone, waiting for its countdown to show: never "0 of 0 updated".
 		assert.deepEqual(describeUpdateCapsule(run({ machines: [], phase: "countdown", restartAt: null }), { status: "waiting" }, NOW), { tone: "default", label: "Updating this app", action: null });
 		assert.equal(describeUpdateCapsule(run({ machines: [], localVersion: null }), null, NOW).label, "0 of 0 updated", "no app and no server is not a run main starts");
 		assert.equal(describeUpdateCapsule(done, { status: "waiting" }, NOW).label, "1 of 1 updated");
@@ -130,7 +128,6 @@ describe("the capsule (T3's SidebarUpdateCapsule.tsx at df09ced7)", () => {
 		return { calls, actions: { later: () => { calls.push("later"); }, retry: () => { calls.push("retry"); }, dismiss: () => { calls.push("dismiss"); } } };
 	};
 	it("the countdown's first label is the full 5s, whatever the clock read before it started (a fake clock)", async () => {
-		// The capsule mounted 400 ms into a second, with no deadline yet; main then sets one 5 s on.
 		let t = NOW + 400;
 		const clock = () => t;
 		const waiting = run({ phase: "countdown", restartAt: null, awaitingPage: true, machines: [machine({ status: "done" })] });
@@ -145,7 +142,6 @@ describe("the capsule (T3's SidebarUpdateCapsule.tsx at df09ced7)", () => {
 		await draw(counting);
 		assert.equal(q("update-capsule-label")!.textContent, "Restart in 5s", "not 6s from a rounded or stale reading");
 		assert.equal(q("update-capsule-icon")!.textContent, "5s");
-		// The next tick is due as the next whole second to the deadline begins (here 1 s on).
 		t = counting.restartAt - 4_000;
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1_050)); });
 		assert.equal(q("update-capsule-label")!.textContent, "Restart in 4s", "the next second's label");
@@ -154,7 +150,6 @@ describe("the capsule (T3's SidebarUpdateCapsule.tsx at df09ced7)", () => {
 	it("during the countdown in a sidebar narrower than 12rem, Later is still reachable from the keyboard, in the details", async () => {
 		const { calls, actions: a } = actions();
 		await mount(<SidebarUpdateCapsule run={run({ phase: "countdown", restartAt: NOW + 5_000, machines: [machine({ status: "done" })] })} local={{ status: "waiting" }} icon={null} actions={a} clock={() => NOW} />);
-		// Narrower than 12rem the inline Later is hidden (only @min-[12rem] shows it): the details have it.
 		assert.match(q("update-capsule-action")!.getAttribute("class") ?? "", /\bhidden\b.*@min-\[12rem\]\/sidebar-update:block/);
 		const capsule = q("update-capsule-button")!;
 		capsule.focus();
@@ -171,7 +166,6 @@ describe("the capsule (T3's SidebarUpdateCapsule.tsx at df09ced7)", () => {
 			[{ error: null, started: true, keyboard: true, dialog: true }, "capsule"],
 			[{ error: null, started: false, keyboard: true, dialog: true }, "retry"],
 			[{ error: null, started: false, keyboard: false, dialog: true }, "none"],
-			// Refused before any dialog (main's cooldown): focus stays on Retry, to press it again.
 			[{ error: { title: "Update everything", detail: "Try again in a moment." }, started: false, keyboard: false, dialog: false }, "retry"],
 		] as const) {
 			let answered: (value: typeof answer) => void = () => {};

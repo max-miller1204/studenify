@@ -1,4 +1,3 @@
-/** Update UI with a fake preload bridge: no Electron, network or updates. */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,7 +32,6 @@ import { KeyboardShortcuts } from "../components/keyboard-shortcuts.tsx";
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,
 	HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent });
-// A per-tab sessionStorage (linkedom has none): the automatic reload's once-per-version memory.
 const tabStorage = new Map<string, string>();
 const sessionStorageFake = { getItem: (key: string) => tabStorage.get(key) ?? null, setItem: (key: string, value: string) => { tabStorage.set(key, String(value)); } };
 Object.defineProperty(dom.window, "sessionStorage", { configurable: true, writable: true, value: sessionStorageFake });
@@ -44,7 +42,6 @@ const roots: { root: Root; host: HTMLElement }[] = [];
 const state = (over: Partial<UpdateState> = {}): UpdateState => ({ status: "idle", version: null, revision: 0, ...over });
 const props = { version: "0.3.7", homepage: "https://github.com/amosblomqvist/learnharness" };
 const q = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid='${id}']`);
-/** Settings' update buttons can't be pressed (aria-disabled), yet stay focusable (never `disabled`). */
 const inert = (element: HTMLElement | null) => {
 	assert.ok(element, "missing button");
 	assert.equal(element.hasAttribute("disabled"), false, "never natively disabled: the keyboard keeps it");
@@ -93,21 +90,16 @@ async function click(element: HTMLElement | null) {
 	await act(async () => { element.click(); });
 }
 
-/** A mouse over `element`: what opens the notes (pointerenter) and the plain tooltip (pointermove). */
 async function hover(element: HTMLElement) {
 	const pointer = (type: string, bubbles = true) => Object.assign(new window.Event(type, { bubbles, cancelable: true }), { pointerType: "mouse", button: 0, isPrimary: true });
 	await act(async () => { element.dispatchEvent(pointer("pointerover")); element.dispatchEvent(pointer("pointerenter", false)); element.dispatchEvent(pointer("pointermove")); });
 }
 
-/** After the tooltip's open delay, whether the plain tooltip opened: its trigger's state (linkedom
- *  can't lay out the positioned content itself; tests/passive-tooltip.test.tsx covers that). */
 async function plainTooltipOpens(trigger: HTMLElement) {
 	await act(async () => { await new Promise((resolve) => setTimeout(resolve, TOOLTIP_DELAY_MS + 50)); });
 	return trigger.getAttribute("data-state") === "delayed-open";
 }
 
-// linkedom has no capture phase (it runs a window capture listener last, at bubble time), so
-// keydown capture listeners on the window are kept here and `key` runs them first, as a browser does.
 const windowKeyCapture = new Set<EventListenerOrEventListenerObject>();
 const isCapture = (options?: boolean | AddEventListenerOptions | EventListenerOptions) => options === true || (typeof options === "object" && !!options.capture);
 const addWindowListener = dom.window.addEventListener.bind(dom.window);
@@ -121,8 +113,6 @@ dom.window.removeEventListener = ((type: string, listener: EventListenerOrEventL
 	else removeWindowListener(type, listener, options);
 }) as typeof dom.window.removeEventListener;
 
-/** A keydown from `element`: the window's capture listeners, then (unless one stopped it) the
- *  target and the bubble through React's root to the document and the window. */
 async function key(element: Element, name: string, { shiftKey = false, altKey = false, ctrlKey = false, metaKey = false } = {}) {
 	const event = Object.assign(new window.Event("keydown", { bubbles: true, cancelable: true }), { key: name, shiftKey, altKey, ctrlKey, metaKey });
 	let stopped = false;
@@ -137,8 +127,6 @@ async function key(element: Element, name: string, { shiftKey = false, altKey = 
 	});
 }
 
-/** A Tab keydown the way the browser delivers it: the window's capture listeners (the layers
- *  provider prevents native Tab there), then the target and the bubble to the app's shortcuts. */
 async function keyTab(element: Element) {
 	const event = Object.assign(new window.Event("keydown", { bubbles: true, cancelable: true }), { key: "Tab", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false });
 	await act(async () => {
@@ -150,7 +138,6 @@ async function keyTab(element: Element) {
 	return event;
 }
 
-/** Keyboard focus (linkedom can't match :focus-visible). */
 function keyboardFocusable(element: HTMLElement) {
 	const matches = element.matches.bind(element);
 	element.matches = (selector: string) => selector === ":focus-visible" || matches(selector);
@@ -161,7 +148,6 @@ afterEach(async () => {
 	for (const { root, host } of roots.splice(0)) {
 		await act(async () => { root.unmount(); }); host.remove();
 	}
-	// FocusScope's delayed cleanup still needs the installed fixture DOM.
 	await new Promise(resolve => setTimeout(resolve, 5));
 	delete window.lh;
 	globalThis.fetch = originalFetch;
@@ -298,7 +284,6 @@ describe("General update rows", () => {
 		assert.equal(q(failed, "update-button")!.textContent, "Download", "the offer stays");
 		assert.equal(aboutButton(state({ status: "available", availableVersion: "0.3.8", errorContext: "download" })).tooltip, "Download failed for 0.3.8. Click to retry.");
 		assert.equal(q(document, "toast"), null, "the server's updater raises no toasts");
-		// The other pages read it after the server's update-changed event.
 		await unmountAllRoots();
 		globalThis.fetch = async () => Response.json(state({ status: "available", version: "0.3.8", availableVersion: "0.3.8", errorContext: "download", revision: 3 }));
 		const sidebar = await mount(<SidebarUpdatePill />);
@@ -322,7 +307,6 @@ describe("General update rows", () => {
 		assert.match(q(download, "update-problem")?.textContent ?? "", /^Update refused \(hash mismatch\)/);
 		assert.equal(q(download, "update-feed-warning"), null);
 		await unmountAllRoots();
-		// The newest feed was refused while an earlier offer stays on screen: the refusal shows beside it.
 		globalThis.fetch = async () => Response.json(state({ status: "available", version: "0.3.8", availableVersion: "0.3.8", feedRefusal: refused, revision: 2 }));
 		const kept = await mount(<UpdateSettings {...props} />);
 		await tick();
@@ -522,7 +506,6 @@ describe("General update rows", () => {
 		assert.equal(pill().getAttribute("aria-label"), "Check for updates");
 	});
 
-	// Owner decision 2026-11-19 (docs/specs/update-control.md, Restarting).
 	it("after Install and restart the button greys out, spins and reads Restarting to install X… until the restart; a failure gives the normal button back", async () => {
 		const b = bridge(state({ status: "downloaded", version: "0.3.8", revision: 1 }));
 		const host = await mount(<SidebarUpdatePill />);
@@ -544,7 +527,6 @@ describe("General update rows", () => {
 		await click(pill());
 		assert.equal(q(document, "install-update-title"), null, "a second click opens nothing");
 		assert.equal(b.calls.install, 1);
-		// The app's install found a newer build and couldn't download it: offered again, as before.
 		await b.push(state({ status: "available", version: "0.3.9", revision: 2 }));
 		assert.equal(pill().getAttribute("data-action"), "download");
 		assert.equal(pill().getAttribute("aria-disabled"), null);
@@ -600,16 +582,13 @@ describe("General update rows", () => {
 		const host = await mount(<SidebarUpdatePill />);
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 		const before = q(host, "update-pill")!;
-		// Keyboard focus (linkedom can't match :focus-visible).
 		const matches = before.matches.bind(before);
 		before.matches = (selector: string) => selector === ":focus-visible" || matches(selector);
 		await act(async () => { before.focus(); });
 		await click(before);
 		await click(q(document, "install-update-confirm"));
-		// The dialog hands focus back to its opener on the next tick.
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
 		assert.equal(q(host, "update-pill")!.getAttribute("data-action"), "restarting");
-		// assert.ok, not assert.equal: a failing equal would print linkedom's whole node graph.
 		assert.ok(q(host, "update-pill") === before, "not remounted");
 		assert.ok(before.isConnected);
 		assert.ok(document.activeElement === before, "focus is still on the button");
@@ -640,7 +619,6 @@ describe("General update rows", () => {
 			const host = await mount(<SidebarUpdatePill />);
 			await settle();
 			const pill = q(host, "update-pill")!;
-			// Every value React writes to this button (it stays the same element), so even one render shows.
 			const shown: string[] = [];
 			const setAttribute = pill.setAttribute.bind(pill);
 			pill.setAttribute = (name: string, value: string) => { if (name === "data-action" || name === "aria-label") shown.push(value); setAttribute(name, value); };
@@ -723,7 +701,6 @@ describe("General update rows", () => {
 			await b.push(state({ status: "up-to-date", revision: 2, runningVersion: "0.6.1-nightly.20261118.65" }));
 			assert.equal(reloads, 1, "once per version");
 
-			// The fallback button: unsent text asks first.
 			await click(pill());
 			assert.equal(reloads, 1, "asks first");
 			assert.equal(q(document, "reload-confirm-title")!.textContent, "You have an unsent message. Reload anyway?");
@@ -744,11 +721,9 @@ describe("General update rows", () => {
 		await mount(<SidebarUpdatePill pageVersion="0.6.1-nightly.20261118.64" reload={() => { reloads++; }} />);
 		assert.equal(reloads, 1);
 		for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); }
-		// The reloaded page still runs .64 code (a stale cache): same tab, same server version.
 		const host = await mount(<SidebarUpdatePill pageVersion="0.6.1-nightly.20261118.64" reload={() => { reloads++; }} />);
 		assert.equal(reloads, 1, "no second automatic reload for .65");
 		assert.equal(q(host, "update-pill")!.getAttribute("data-action"), "reload", "the button stays");
-		// A later, newer server version reloads by itself again.
 		await b.push(state({ status: "up-to-date", revision: 2, runningVersion: "0.6.1-nightly.20261118.66" }));
 		assert.equal(reloads, 2);
 	});
@@ -910,7 +885,6 @@ describe("General update rows", () => {
 			assert.equal(await plainTooltipOpens(pill), !showsNotes, `${action}: the plain tooltip`);
 			const { root } = roots.pop()!; await act(async () => { root.unmount(); }); host.remove();
 		}
-		// The same states with no notes: the plain tooltip, never an empty popover.
 		bridge(state({ status: "available", version: "0.3.8", revision: 1 }));
 		const plain = await mount(<SidebarUpdatePill />);
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -939,7 +913,6 @@ describe("General update rows", () => {
 		bridge(state({ status: "downloaded", version: "0.3.9", revision: 1, releaseNotes: notes }));
 		const host = await mount(<SidebarUpdatePill homepage="https://github.com/o/r" />);
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-		// What reaches the window: the app's Tab (cycle text fields), Shift+Tab (thinking) and Escape (abort a turn).
 		const reached: string[] = [];
 		const onWindow = (event: Event) => { reached.push(`${(event as KeyboardEvent).shiftKey ? "Shift+" : ""}${(event as KeyboardEvent).key}`); };
 		window.addEventListener("keydown", onWindow);
@@ -974,7 +947,6 @@ describe("General update rows", () => {
 			assert.ok(!q(document, "update-pill-notes"), "and the notes stay closed");
 			assert.deepEqual(reached, [], "Escape never reaches the turn abort");
 
-			// Escape on the button itself closes notes its focus opened.
 			await act(async () => { pill.blur(); });
 			await act(async () => { pill.focus(); });
 			assert.ok(q(document, "update-pill-notes"));
@@ -982,7 +954,6 @@ describe("General update rows", () => {
 			assert.ok(!q(document, "update-pill-notes"));
 			assert.deepEqual(reached, []);
 
-			// Past the last link the notes close onto the button, and the app's Tab goes on.
 			await key(pill, "Tab");
 			const again = [...q(document, "update-pill-notes")!.querySelectorAll("a")];
 			await key(again[0]!, "Tab");
@@ -1004,7 +975,6 @@ describe("General update rows", () => {
 		const reached: string[] = [];
 		const onWindow = (event: Event) => { reached.push((event as KeyboardEvent).key); };
 		window.addEventListener("keydown", onWindow);
-		// React's select plugin reads the selection on a field's keys (linkedom has none).
 		const hadSelection = Object.getOwnPropertyDescriptor(dom.window, "getSelection");
 		Object.assign(dom.window, { getSelection: () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0 }) });
 		try {
@@ -1032,7 +1002,6 @@ describe("General update rows", () => {
 		const reached: string[] = [];
 		const onWindow = (event: Event) => { reached.push((event as KeyboardEvent).key); };
 		window.addEventListener("keydown", onWindow);
-		// React's select plugin reads the selection on a field's keys (linkedom has none).
 		const hadSelection = Object.getOwnPropertyDescriptor(dom.window, "getSelection");
 		Object.assign(dom.window, { getSelection: () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0 }) });
 		try {
@@ -1057,13 +1026,11 @@ describe("General update rows", () => {
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 		const pill = q(host, "update-pill")!;
 		const leave = async (element: Element) => {
-			// React makes pointer leave from pointerout to an element outside.
 			const out = Object.assign(new window.Event("pointerout", { bubbles: true, cancelable: true }), { pointerType: "mouse", relatedTarget: document.body });
 			await act(async () => { element.dispatchEvent(out); await new Promise((resolve) => setTimeout(resolve, 200)); });
 		};
 		await hover(pill);
 		const clicked = q(document, "update-pill-notes")!.querySelector("a")!;
-		// A mouse click focuses the link without :focus-visible.
 		clicked.matches = ((matches) => (selector: string) => selector !== ":focus-visible" && matches(selector))(clicked.matches.bind(clicked));
 		await act(async () => { clicked.focus(); });
 		await leave(q(document, "update-pill-notes")!);
@@ -1085,7 +1052,6 @@ describe("General update rows", () => {
 		await act(async () => { pill.focus(); });
 		await key(pill, "Tab");
 		assert.ok(document.activeElement === q(document, "update-pill-notes")!.querySelector("a"));
-		// The offer goes away (a check found nothing newer): no notes, and focus is not dropped.
 		await b.push(state({ status: "up-to-date", revision: 2 }));
 		assert.ok(!q(document, "update-pill-notes"));
 		assert.ok(document.activeElement === pill, "focus is back on the button");
@@ -1223,7 +1189,6 @@ describe("General update rows", () => {
 		const intro = "y".repeat(600);
 		const cut = `${"y".repeat(217)}...`;
 		const html = renderToStaticMarkup(<ReleaseNoteSections homepage="https://github.com/o/r" omittedReleaseCount={0}
-			// totalItems as main and the server set it: the intro, counted once before the cut.
 			groups={[{ version: "0.3.9", items: [cut], intro, totalItems: 1 }, { version: "0.3.8", items: ["3 bug fixes."], intro: "3 bug fixes.", totalItems: 1 }]} />);
 		const links = [...parseHTML(`<div>${html}</div>`).document.querySelectorAll("a")].map((a) => a.textContent);
 		assert.deepEqual(links, ["1 more change on GitHub", "1 more change on GitHub"], "a long intro's cut copy counts like a short one's");
@@ -1286,7 +1251,6 @@ describe("the update control's toasts (T3's desktopUpdate.toast.tsx and SidebarU
 	const toastTitles = () => [...document.querySelectorAll("[data-testid='toast-title']")].map((node) => node.textContent);
 	const toastLines = () => [...document.querySelectorAll("[data-testid='toast-description']")].map((node) => node.textContent);
 	const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
-	// One pill and one toast region at a time: each case unmounts the one before.
 	const unmountAll = async () => { for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); } };
 	const pillWithToasts = async (initial: UpdateState) => {
 		await unmountAll();
@@ -1344,7 +1308,6 @@ describe("the update control's toasts (T3's desktopUpdate.toast.tsx and SidebarU
 		assert.deepEqual([toastTitles(), toastLines()], [["Could not install update"], ["An unexpected error occurred."]]);
 	});
 
-	// main's claim: true once per key this "launch", whatever page or window asks (electron/main.cjs claimUpdateNotice).
 	const launch = () => {
 		const claimed = new Set<string>();
 		return (key: string) => { const first = !claimed.has(key); claimed.add(key); return Promise.resolve(first); };
@@ -1355,18 +1318,15 @@ describe("the update control's toasts (T3's desktopUpdate.toast.tsx and SidebarU
 		await act(async () => { toastManager.clear(); });
 		const claim = launch();
 		const recovered = { ...downloaded, revision: 3, errorContext: "install" as const, canRetry: true, message: "Couldn’t install the update.", installFailedNotice: 1 };
-		// The page main reloads onto the restarted server reads the notice in its first snapshot.
 		bridge(recovered); window.lh!.claimUpdateNotice = claim;
 		await mount(<><UpdateLaunchNotice /><Toaster /></>);
 		await settle();
 		assert.deepEqual([toastTitles(), toastLines()], [["Could not install update"], ["Couldn’t install the update."]]);
-		// Another reload (or a new local window) doesn't repeat it.
 		await unmountAll(); await act(async () => { toastManager.clear(); });
 		bridge(recovered); window.lh!.claimUpdateNotice = claim;
 		await mount(<><UpdateLaunchNotice /><Toaster /></>);
 		await settle();
 		assert.deepEqual(toastTitles(), [], "once per launch");
-		// An Install whose re-check downloaded a newer build first: the pill left Restarting, the notice still comes.
 		await unmountAll(); await act(async () => { toastManager.clear(); });
 		const b = bridge({ ...downloaded, status: "downloading", revision: 4, downloadedVersion: null, version: "0.3.9", availableVersion: "0.3.9" });
 		window.lh!.claimUpdateNotice = claim;
@@ -1385,14 +1345,12 @@ describe("the update control's toasts (T3's desktopUpdate.toast.tsx and SidebarU
 		await mount(<><UpdateLaunchNotice current="0.3.7" /><Toaster /></>);
 		await settle();
 		assert.deepEqual([toastTitles(), toastLines()], [["Update did not apply"], ["LearnHarness is still on 0.3.7. Install 0.3.8 again from the update button."]]);
-		// A reload, the restarted server's new port, or a new local window: a fresh page, the same launch.
 		tabStorage.clear();
 		await unmountAll(); await act(async () => { toastManager.clear(); });
 		bridge(notApplied); window.lh!.claimUpdateNotice = claim;
 		await mount(<><UpdateLaunchNotice current="0.3.7" /><Toaster /></>);
 		await settle();
 		assert.deepEqual(toastTitles(), [], "not again this launch");
-		// A bridge without the claim says nothing rather than repeating it.
 		await unmountAll();
 		bridge(notApplied);
 		await mount(<><UpdateLaunchNotice current="0.3.7" /><Toaster /></>);
@@ -1593,7 +1551,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		return { ...r, pill: () => q(host, "update-pill")! };
 	};
 
-	// Revision PR 7: an app with its own Update everything dialog, and the page's capsule.
 	function everythingRemote(status: Status & { run?: unknown; result?: number | null }, server: UpdateState, { opened = { started: true } as unknown, results = [] as unknown[] } = {}) {
 		let current = status;
 		const calls = { everything: [] as unknown[][], takeResult: 0, ready: 0, later: 0, retry: 0, dismiss: 0, install: 0 };
@@ -1669,17 +1626,14 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		globalThis.fetch = async (input) => String(input) === "/api/whats-new"
 			? Response.json({ version: V72, releaseNotes: [], omittedReleaseCount: 0 })
 			: Response.json(server);
-		// The reloaded page: focus starts in the composer.
 		const host = await mount(<><textarea data-testid="composer" /><SidebarUpdatePill pageVersion={V72} /><WhatsNewDialog pageVersion={V72} /></>);
 		q(host, "composer")!.focus();
 		await settle();
-		// Then the app's status for the run.
 		r.set(counting);
 		await refreshDesktop(); await settle();
 		assert.equal(r.calls.ready, 1);
 		assert.equal(document.activeElement === q(host, "update-capsule-button"), true, "on the capsule: Later is one Enter away");
 		assert.equal(q(document, "whats-new-dialog") === null, true, "no modal over the countdown");
-		// Later: the run ends, and What's new shows.
 		r.set({ version: V71, target: V72, phase: "downloaded", error: null, run: null });
 		await refreshDesktop(); await settle();
 		assert.equal(q(document, "whats-new-dialog") !== null, true, "held back, not lost");
@@ -1774,7 +1728,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 
 	it("the result toast counts this app by the app's own version, and each new result shows once", async () => {
 		toastManager.clear();
-		// The page is the server's, on an older version than the app that just updated.
 		const r = everythingRemote({ version: V72, target: null, phase: "up-to-date", error: null, result: 1 }, state({ status: "up-to-date", runningVersion: V71 }), {
 			results: [{ localVersion: V72, updatedServers: 1, failures: [] }, { localVersion: null, updatedServers: 0, failures: ["max-desktop: refused"] }],
 		});
@@ -1834,7 +1787,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			["downloading", { version: V71, target: V72, phase: "downloading", error: null, downloadPercent: 20, releaseNotes: appNotes }, true],
 			// T3 shows no notes while an Update everything run is going.
 			["restarting", { version: V71, target: V72, phase: "updating", error: null, releaseNotes: appNotes }, false],
-			// An app from before the bridge carried notes.
 			["app-download", { version: V71, target: V72, phase: "available", error: null }, false],
 		];
 		for (const [action, status, showsNotes] of cases) {
@@ -1864,7 +1816,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			releaseNotes: [good, { version: 3, items: [] }, { version: V71, items: [1] }, null] });
 		assert.deepEqual(read?.releaseNotes, [good]);
 		assert.equal(read?.omittedReleaseCount, 0);
-		// The bridge's caps again: a version of at most 64 characters, a date of at most 40, a bounded count.
 		const capped = readDesktopAppStatus({ version: V71, target: V72, phase: "available", error: null, omittedReleaseCount: 1e9,
 			releaseNotes: [{ version: "9".repeat(65), items: ["a"] }, { version: V72, releasedAt: `2026-11-18T00:00:00Z${"0".repeat(30)}`, items: ["b"] }, { version: V71, releasedAt: "2026-11-18", items: ["c"] }] });
 		assert.deepEqual(capped?.releaseNotes, [{ version: V72, items: ["b"], totalItems: 1 }, { version: V71, releasedAt: "2026-11-18", items: ["c"], totalItems: 1 }]);
@@ -1872,7 +1823,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		const summary = readDesktopAppStatus({ version: V71, target: V72, phase: "available", error: null,
 			releaseNotes: [{ version: V72, items: ["b"], totalItems: 9, stats: "9 changes from 1 contributor", footer: "Plus 1 more bug fix.", intro: "x".repeat(601), extra: "dropped" }] });
 		assert.deepEqual(summary?.releaseNotes, [{ version: V72, items: ["b"], totalItems: 9, stats: "9 changes from 1 contributor", footer: "Plus 1 more bug fix." }]);
-		// Trimmed and collapsed before the bound: padding doesn't push a field over it.
 		const padded = readDesktopAppStatus({ version: V71, target: V72, phase: "available", error: null,
 			releaseNotes: [{ version: V72, items: ["b"], stats: `   ${"x".repeat(60)}     ${"y".repeat(58)}   ` }] });
 		assert.equal(padded?.releaseNotes?.[0]?.stats, `${"x".repeat(60)} ${"y".repeat(58)}`);
@@ -1917,7 +1867,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		assert.equal(q(document, "install-update-title"), null);
 	});
 
-	// This app has nothing newer, but its server runs an older version.
 	describe("only the server is behind this app", () => {
 		const app = (over: Partial<Status & { run?: unknown; result?: number | null }> = {}): Status & { run?: unknown; result?: number | null } => ({ version: V72, target: null, phase: "up-to-date", error: null, serverOnly: true, ...over });
 
@@ -1950,7 +1899,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			const readsAfterMount = reads;
 			const pill = () => q(host, "update-pill")!;
 			assert.equal(pill().getAttribute("aria-label"), "Update 1 server");
-			// The menu's Check for Updates… finds this app's own update: main pushes, the page doesn't ask.
 			await act(async () => { for (const push of subscribers) push(app({ target: V73, phase: "available" })); });
 			assert.equal(pill().getAttribute("aria-label"), "Update this app and 1 server", "the label is what main would plan, before anything polls");
 			assert.equal(reads, readsAfterMount, "no read was needed");
@@ -1963,7 +1911,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			assert.equal(subscribers.size, 0, "unsubscribed when the page unmounts");
 		});
 
-		// The hook itself, with every read held until the test answers it (an IPC reply that is slow to land).
 		function heldReads(first: Status) {
 			const r = everythingRemote(first, state({ status: "up-to-date", runningVersion: V71 }));
 			const subscribers = new Set<(status: unknown) => void>();
@@ -1994,7 +1941,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			await v.answer(app({ revision: 5 }));
 			await settle();
 			assert.equal(seen(host), "available 6", "the mount's older read is dropped");
-			// A visibility refresh is the same read: out first, overtaken, then answered.
 			await act(async () => { document.dispatchEvent(new dom.window.Event("visibilitychange")); });
 			assert.equal(v.reads.length, 1, "the refresh's read is out");
 			await v.push(app({ version: V72, target: V73, phase: "downloading", downloadPercent: 40, revision: 7 }));
@@ -2057,18 +2003,15 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		});
 
 		it("an app from before the flow, a dev build, and a plain version against a nightly server never get the control", async () => {
-			// The app's Update everything would answer "up to date": the pill leaves the server's own actions alone.
 			const older = app(); delete (older as { serverOnly?: boolean }).serverOnly;
 			everythingRemote(older, state({ status: "available", version: V73, runningVersion: V71 }));
 			const host = await mount(<SidebarUpdatePill pageVersion={V71} />);
 			await settle();
 			assert.equal(q(host, "update-pill")!.getAttribute("data-action"), "download", "the server's own Download stays");
-			// The dev status a `electron .` or unpackaged build reports: version "0.7.0", updater disabled.
 			const dev = { version: "0.7.0", phase: "disabled", target: null, error: null, serverOnly: true };
 			const nightly = state({ status: "up-to-date", runningVersion: "0.7.0-nightly.20261118.71" });
 			assert.equal(resolveUpdateControl(nightly, { pageVersion: nightly.runningVersion ?? "", desktop: dev as DesktopAppStatus }), "check", "a disabled updater offers no flow");
 			assert.equal(resolveUpdateControl(nightly, { pageVersion: nightly.runningVersion ?? "", desktop: { ...dev, phase: "up-to-date" } as DesktopAppStatus }), "check", "even with the updater on, a plain 0.7.0 is no update for a nightly (T3 compares within a channel only)");
-			// The disabled guard alone: a nightly app on the server's own track, its updater off.
 			assert.equal(resolveUpdateControl(state({ status: "up-to-date", runningVersion: V71 }), { pageVersion: V71, desktop: { ...dev, version: V72 } as DesktopAppStatus }), "check", "a disabled updater alone");
 		});
 
@@ -2121,7 +2064,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			assert.equal(kind(downloaded, desktop, { installing: true }), "restarting", "after a confirmed Install the restart state wins over everything");
 			assert.equal(kind({ ...behind, status: "disabled" }), "unavailable", "a server that can't update itself is no machine to update");
 			assert.equal(kind({ ...behind, notice: { kind: "rolled-back", version: V72, text: "x", at: 1 } }), "dismiss-notice", "the rollback notice is read first");
-			// Not behind: the server runs this app's version, a newer one, or no exact version.
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: V72 }), desktop), "check");
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: V73 }), desktop), "check");
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: "dev" }), desktop), "check");
@@ -2131,15 +2073,12 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			assert.equal(kind(behind, { ...desktop, serverOnly: undefined }), "check", "an app that doesn't plan the flow");
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: "0.7.0-nightly.20261118.71" }), { ...desktop, version: "0.7.0" }), "check", "a plain version is not newer than a nightly of the same core");
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: "0.6.9" }), { ...desktop, version: "0.7.0-nightly.20261118.71" }), "check", "nothing is compared across channels");
-			// Preview and nightly are separate tracks, in both directions.
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: "0.6.9-preview.20261001.1" }), { ...desktop, version: "0.7.0-nightly.20261118.71" }), "check", "a preview server is not moved to a nightly");
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: "0.6.9-nightly.20261001.1" }), { ...desktop, version: "0.7.0-preview.20261119.5" }), "check", "a nightly server is not moved to a preview");
 			assert.equal(kind(state({ status: "up-to-date", runningVersion: "0.7.0-preview.20261101.2" }), { ...desktop, version: "0.7.0-preview.20261119.5" }), "everything", "within a track it is");
 			assert.equal(kind(behind, { ...desktop, target: V73, phase: "error" }), "everything", "a target left by a failed check is no offer");
 			assert.equal(updateControlTooltip(behind, "everything", V71, { ...desktop, target: V73, phase: "error" }), "Update 1 server");
-			// Only the window onto a self-hosted server has this app's status.
 			assert.equal(kind(behind, null), "check");
-			// An offer that isn't newer than this app is no update either.
 			assert.equal(kind(behind, { ...desktop, target: V71, phase: "available" }), "everything");
 			assert.equal(kind(behind, { ...desktop, target: V73, phase: "available" }), "everything", "an offer on the table: this app's own flow, with its notes");
 			assert.equal(updateControlTooltip(behind, "everything", V71, { ...desktop, target: V71, phase: "available" }), "Update 1 server");
@@ -2180,7 +2119,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		assert.equal(q(document, "update-control-restart-icon")!.getAttribute("data-spinning"), "true");
 		await click(r.pill()); await settle();
 		assert.equal(r.calls.install, 0);
-		// Later, or a failed install: the app offers its downloaded update again.
 		r.set({ version: V71, target: V72, phase: "downloaded", error: null });
 		await act(async () => { document.dispatchEvent(new dom.window.Event("visibilitychange")); });
 		await settle();
@@ -2201,7 +2139,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		const shell = createRequire(import.meta.url)("../electron/server-list.cjs");
 		assert.equal(shell.AUTO_RELOAD_KEY, AUTO_RELOAD_KEY);
 		assert.equal(shell.AUTO_RELOAD_MEMORY, AUTO_RELOAD_MEMORY);
-		// Run the script main injects before Later's reload, then ask the page's own rule.
 		new Function("sessionStorage", shell.claimReloadScript(V72))(window.sessionStorage);
 		assert.equal(claimAutoReload(V72), false, "already reloaded for V72: no second reload");
 		assert.equal(claimAutoReload("0.6.1-nightly.20261118.73"), true, "a later version still reloads by itself");
@@ -2319,20 +2256,17 @@ describe("What's new waits for the reload", () => {
 			return Response.json(seen ? null : { version: "0.6.1-nightly.20261118.65", releaseNotes: [], omittedReleaseCount: 0 });
 		};
 		const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-		// The old tab: page code .64, server .65. Nothing shows, nothing is recorded.
 		await mount(<WhatsNewDialog pageVersion="0.6.1-nightly.20261118.64" />);
 		await settle();
 		assert.equal(q(document, "whats-new-dialog"), null, "held back: the reload button stays visible");
 		assert.deepEqual(posts, [], "not marked seen while held back");
 		for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); }
-		// After the reload (or the next time the app opens): page code .65. Shows once.
 		await mount(<WhatsNewDialog pageVersion="0.6.1-nightly.20261118.65" />);
 		await settle();
 		assert.equal(q(document, "whats-new-title")!.textContent, "What's new in 0.6.1-nightly.20261118.65");
 		await click(q(document, "whats-new-done"));
 		assert.deepEqual(posts, [{ version: "0.6.1-nightly.20261118.65" }]);
 		for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); }
-		// Another load later: already seen on the server, so never again.
 		await mount(<WhatsNewDialog pageVersion="0.6.1-nightly.20261118.65" />);
 		await settle();
 		assert.equal(q(document, "whats-new-dialog"), null, "exactly once");
@@ -2373,7 +2307,6 @@ describe("Settings integration", () => {
 		const start = q(host, "settings-nav-general")!;
 		const button = keyboardFocusable(q(host, "update-button")!);
 		assert.equal(button.textContent, "Downloading…");
-		/** Tab from `from` until focus is on the button (or a full lap): the controls passed on the way. */
 		const tabToButton = async (from: HTMLElement) => {
 			await act(async () => { from.focus(); });
 			const passed: Element[] = [];
@@ -2394,7 +2327,6 @@ describe("Settings integration", () => {
 		assert.notEqual(document.activeElement, button, "the next Tab moves on");
 		assert.ok(q(host, "settings-dialog")!.contains(document.activeElement), "within Settings");
 		assert.deepEqual([b.calls.check, b.calls.download, b.calls.install], [0, 0, 0], "moving through it presses nothing");
-		// An idle button is in the same order.
 		await b.push(state({ status: "idle", revision: 2 }));
 		await tabToButton(start);
 		assert.equal(document.activeElement, button);

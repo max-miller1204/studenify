@@ -1,5 +1,3 @@
-// The SSE helper the e2e protocol tests read streams with (tests/e2e/support/sse.ts),
-// against a local server whose streams behave badly on purpose.
 import assert from "node:assert/strict";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -8,17 +6,16 @@ import { openStream, StreamBag, streamStatus } from "./e2e/support/sse.ts";
 
 let server: http.Server;
 let base = "";
-/** Which requests the server saw closed from the client's side. */
 const closed = new Set<string>();
 
 before(async () => {
 	server = http.createServer((req, res) => {
 		const path = req.url ?? "";
 		res.on("close", () => closed.add(path));
-		if (path === "/silent") return; // no head, ever
+		if (path === "/silent") return;
 		res.writeHead(200, { "content-type": "text/event-stream" });
 		if (path === "/ends") { res.write("event: a\ndata: {\"n\":1}\n\ndata: [DONE]\n\n"); res.end(); return; }
-		if (path === "/done-but-open") { res.write("data: [DONE]\n\n"); return; } // [DONE], then the connection stays open
+		if (path === "/done-but-open") { res.write("data: [DONE]\n\n"); return; }
 		if (path === "/short") { res.write("data: 1\n\n"); res.end(); return; }
 		if (path === "/status") { res.end(); return; }
 		res.write(": hello\n\n");

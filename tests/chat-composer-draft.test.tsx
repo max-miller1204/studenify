@@ -1,11 +1,3 @@
-/**
- * Issue #347 through the production Chat: a draft typed in session A comes
- * back after visiting session B and returning (each visit remounts Chat, as
- * app/chat/[id]/page.tsx keys it by session), B never shows A's draft, a
- * restored draft is never saved back, a corrupt stored value gives an empty
- * composer, and an owed opening message wins over an older draft, whether it
- * comes by ?prompt= or by SessionStarter's sessionStorage handover.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -16,8 +8,8 @@ import { COMPOSER_DRAFT_KEY_PREFIX, flushComposerDrafts } from "../lib/composer-
 import type { LhMessage } from "../src/core/native-messages.ts";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 
-const values = new Map<string, string>(); // localStorage
-const session = new Map<string, string>(); // sessionStorage
+const values = new Map<string, string>();
+const session = new Map<string, string>();
 const mapStorage = (map: Map<string, string>) => ({
 	get length() { return map.size; },
 	key: (i: number) => [...map.keys()][i] ?? null,
@@ -26,7 +18,7 @@ const mapStorage = (map: Map<string, string>) => ({
 	removeItem: (key: string) => { map.delete(key); },
 });
 const keyOf = (id: string) => COMPOSER_DRAFT_KEY_PREFIX + id;
-const writes: string[] = []; // every request that isn't a read (a send would be one)
+const writes: string[] = [];
 let modelsReady = false;
 let holdChatPost: (() => Promise<Response>) | null = null;
 const storedText = (id: string) => { const raw = values.get(keyOf(id)); return raw === undefined ? undefined : (JSON.parse(raw) as { text: string }).text; };
@@ -99,10 +91,10 @@ describe("the composer draft in the production Chat", () => {
 		await open("a");
 		assert.equal(composer().textContent, "");
 		await type("half a thought about A");
-		await open("b"); // navigate away: A unmounts and saves its draft
+		await open("b");
 		assert.equal(composer().textContent, "", "B never shows A's draft");
 		await type("B's own draft");
-		await open("a"); // Back
+		await open("a");
 		assert.equal(composer().textContent, "half a thought about A");
 		await open("b");
 		assert.equal(composer().textContent, "B's own draft");
@@ -117,8 +109,8 @@ describe("the composer draft in the production Chat", () => {
 		saveDraft("a", "old");
 		await open("a");
 		assert.equal(composer().textContent, "old");
-		values.delete(keyOf("a")); // another tab sent it
-		await open("b"); // leaving A flushes
+		values.delete(keyOf("a"));
+		await open("b");
 		await settle();
 		assert.equal(storedText("a"), undefined);
 	});
@@ -132,17 +124,16 @@ describe("the composer draft in the production Chat", () => {
 	it("puts an owed opening message (sessionStorage handover, no ?prompt=) ahead of an older draft; a failed delivery leaves it in the composer", async () => {
 		saveDraft("a", "an older draft");
 		assert.ok(stashOpeningPrompt("a", "the opening message"));
-		await open("a"); // the session the page is on: its opening runs
+		await open("a");
 		await settle();
-		// No models are set up here, so delivery is refused and the opening message waits in the composer.
 		assert.equal(composer().textContent, "the opening message");
-		await open("b"); // leaving saves it
+		await open("b");
 		assert.equal(storedText("a"), "the opening message", "it is now the session's draft");
 	});
 
 	it("shows an interrupted opening (already attempted) for the learner to resend, never reposting it", async () => {
 		assert.ok(stashOpeningPrompt("a", "the opening message", true));
-		await open("a"); // the session the page is on: its opening runs
+		await open("a");
 		await settle();
 		assert.equal(composer().textContent, "the opening message");
 		assert.deepEqual(writes, [], "nothing was sent");
@@ -154,9 +145,9 @@ describe("the composer draft in the production Chat", () => {
 		await settle();
 		assert.equal(composer().textContent, "the opening message", "delivery failed: the text waits for a retry");
 		await type("the opening message, edited for the retry");
-		await open("b"); // leaving saves the edit
+		await open("b");
 		assert.equal(storedText("a"), "the opening message, edited for the retry");
-		await open("a"); // back: the attempted handover is still stashed
+		await open("a");
 		await settle();
 		assert.equal(composer().textContent, "the opening message, edited for the retry", "the edit wins");
 		await open("b");
@@ -177,7 +168,6 @@ describe("the composer draft in the production Chat", () => {
 		});
 		modelsReady = true;
 
-		// Case 1: draft in storage still matches the sent text -> cleared once POST /api/chat accepts.
 		let resolvePost!: (response: Response) => void;
 		holdChatPost = () => new Promise<Response>((resolve) => { resolvePost = resolve; });
 		await open("a");
@@ -195,7 +185,6 @@ describe("the composer draft in the production Chat", () => {
 		assert.equal(storedText("a"), undefined, "accepted send clears the unmounted chat's matching draft");
 		assert.equal(composer().textContent, "staying on B", "the active chat's composer is untouched");
 
-		// Case 2: a newer draft replaced the stored text before acceptance -> newer draft is preserved.
 		writes.length = 0;
 		holdChatPost = () => new Promise<Response>((resolve) => { resolvePost = resolve; });
 		await open("a");

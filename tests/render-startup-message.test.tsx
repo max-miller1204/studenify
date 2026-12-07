@@ -42,7 +42,7 @@ function fixture({ dismissSaved = true } = {}) {
 			await act(async () => {
 				resolve({ message, deadlineAt });
 				await request;
-				await Promise.resolve(); // Let the offer's catch/then chain run before React commits.
+				await Promise.resolve();
 				beforeCommit?.();
 			});
 		},

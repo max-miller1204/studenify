@@ -1,9 +1,3 @@
-/**
- * Claude Code provider catalog (src/agent/claude-code/provider.ts).
- *
- * Registered on a fresh pi model collection with a stub stream function, so
- * only the catalog and auth surface are under test here.
- */
 import assert from "node:assert/strict";
 import test from "node:test";
 

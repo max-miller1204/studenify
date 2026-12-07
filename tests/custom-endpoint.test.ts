@@ -1,12 +1,3 @@
-/**
- * Tests for the custom OpenAI-compatible endpoint (custom-endpoint wave).
- * Covers the pure core (normalizeBaseUrl, customProviderUsable, the sanitizer,
- * resolution), the deep server module (provider build + live sync + model
- * discovery incl. image-modality, reasoning detection and the per-model user
- * pins), the pins' strict write-side parser, and the catalog federation row.
- * No network: the discovery probe runs against a stubbed fetch.
- */
-
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import {
@@ -30,7 +21,6 @@ import {
 import { piModels } from "../src/agent/models.ts";
 import { getSupportedThinkingLevels, normalizeContext } from "@earendil-works/pi-ai";
 
-// ─── normalizeBaseUrl ────────────────────────────────────────────────────────
 describe("normalizeBaseUrl", () => {
 	it("drops trailing slashes and keeps the path", () => {
 		assert.equal(normalizeBaseUrl("https://host:8000/v1/"), "https://host:8000/v1");
@@ -44,7 +34,6 @@ describe("normalizeBaseUrl", () => {
 	});
 });
 
-// ─── customProviderUsable ────────────────────────────────────────────────────
 describe("customProviderUsable", () => {
 	it("is true exactly when a base URL is set (the key is optional)", () => {
 		assert.equal(customProviderUsable({ baseUrl: "https://h/v1" }), true);
@@ -54,18 +43,17 @@ describe("customProviderUsable", () => {
 	});
 });
 
-// ─── sanitizer ───────────────────────────────────────────────────────────────
 describe("sanitizeUserSettings — customProvider", () => {
 	it("normalizes the base URL and cleans the model list (trim, dedupe, image flag)", () => {
 		const out = sanitizeUserSettings({
 			customProvider: {
 				baseUrl: "https://host:8000/v1/",
 				models: [
-					{ id: " llama-3 " }, // trims id; image absent
+					{ id: " llama-3 " },
 					{ id: "gpt", image: true },
-					{ id: "gpt", image: false }, // dup id wins (last) → image dropped
-					{ id: "" }, // dropped: no usable id
-					"not-an-object", // dropped
+					{ id: "gpt", image: false },
+					{ id: "" },
+					"not-an-object",
 				],
 			},
 		});
@@ -89,7 +77,6 @@ describe("sanitizeUserSettings — customProvider", () => {
 	});
 });
 
-// ─── per-model pins: the read side + THE prune law ───────────────────────────
 describe("sanitizeUserSettings / sanitizeCustomModelOverrides — pins", () => {
 	it("keeps all positive integer pins and reasoning:false", () => {
 		const out = sanitizeUserSettings({
@@ -97,10 +84,10 @@ describe("sanitizeUserSettings / sanitizeCustomModelOverrides — pins", () => {
 				baseUrl: "https://h/v1",
 				overrides: {
 					llama: { context: 131072, maxTokens: 8192, reasoning: true },
-					qwen: { context: 10 }, // Small positive budgets are preserved.
-					quiet: { reasoning: false }, // a real pin, not an absent one
-					junk: { context: "big", maxTokens: -1, reasoning: "yes" }, // every field junk
-					" ": { context: 4096 }, // no usable id
+					qwen: { context: 10 },
+					quiet: { reasoning: false },
+					junk: { context: "big", maxTokens: -1, reasoning: "yes" },
+					" ": { context: 4096 },
 					nope: "not-an-object",
 				},
 			},
@@ -127,14 +114,13 @@ describe("sanitizeUserSettings / sanitizeCustomModelOverrides — pins", () => {
 	});
 });
 
-// ─── pins: the strict write side (PATCH) ──────────────────────────────────
 describe("parseCustomModelOverridesBody — the strict write side", () => {
 	it("accepts whole counts at or above the floor and the tri-state reasoning pin", () => {
 		const r = parseCustomModelOverridesBody({
 			overrides: {
 				a: { context: CUSTOM_MODEL_PIN_FLOOR, reasoning: false },
 				b: { maxTokens: 8192 },
-				c: {}, // an empty pin is legal — the sanitizer drops it on write
+				c: {},
 			},
 		});
 		assert.ok(r.ok);
@@ -158,7 +144,6 @@ describe("parseCustomModelOverridesBody — the strict write side", () => {
 	});
 });
 
-// ─── resolution ──────────────────────────────────────────────────────────
 describe("resolveSettings — customProvider", () => {
 	it("resolves an absent section to concrete defaults", () => {
 		assert.deepEqual(resolveSettings(null).customProvider, { baseUrl: "", models: [], overrides: {}, manualModels: [] });
@@ -207,7 +192,6 @@ describe("manual model ids", () => {
 	});
 });
 
-// ─── provider build + live sync ──────────────────────────────────────────────
 describe("buildOpenAiCompatibleProvider / syncCustomProvider", () => {
 	after(() => piModels().deleteProvider(CUSTOM_PROVIDER.id));
 
@@ -224,9 +208,9 @@ describe("buildOpenAiCompatibleProvider / syncCustomProvider", () => {
 		assert.equal(m1!.baseUrl, "http://h/v1");
 		assert.equal(m1!.contextWindow, CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW);
 		assert.equal(m1!.maxTokens, CUSTOM_MODEL_DEFAULT_MAX_TOKENS);
-		assert.deepEqual(m1!.input, ["text"]); // text-only by default
-		assert.deepEqual(m2!.input, ["text", "image"]); // image-capable → Vision-eligible
-		assert.equal(m1!.contextWindow, CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW); // no endpoint value → default
+		assert.deepEqual(m1!.input, ["text"]);
+		assert.deepEqual(m2!.input, ["text", "image"]);
+		assert.equal(m1!.contextWindow, CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW);
 		assert.equal(m1!.maxTokens, CUSTOM_MODEL_DEFAULT_MAX_TOKENS);
 	});
 
@@ -236,7 +220,7 @@ describe("buildOpenAiCompatibleProvider / syncCustomProvider", () => {
 			models: [{ id: "big", context: 196608, maxTokens: 393216 }],
 		});
 		const [big] = provider.getModels();
-		assert.equal(big!.contextWindow, 196608); // 192k from the endpoint
+		assert.equal(big!.contextWindow, 196608);
 		assert.equal(big!.maxTokens, 393216);
 	});
 
@@ -274,7 +258,6 @@ describe("buildOpenAiCompatibleProvider / syncCustomProvider", () => {
 		});
 		const [thinker, plain] = provider.getModels();
 		assert.equal(thinker!.reasoning, true);
-		// No thinkingLevelMap → pi-ai's default set, same as any reasoning model.
 		assert.deepEqual(getSupportedThinkingLevels(thinker!), ["off", "minimal", "low", "medium", "high"]);
 		assert.equal(plain!.reasoning, false);
 		assert.deepEqual(getSupportedThinkingLevels(plain!), ["off"]);
@@ -289,7 +272,6 @@ describe("buildOpenAiCompatibleProvider / syncCustomProvider", () => {
 	});
 });
 
-// ─── discovery (stubbed fetch) ───────────────────────────────────────────────
 describe("discoverModels", () => {
 	const realFetch = globalThis.fetch;
 	after(() => {
@@ -437,7 +419,7 @@ describe("discoverModels", () => {
 					{ id: "bool-reasoner", reasoning: true },
 					{ id: "thinking-flag", thinking: true },
 					{ id: "cap-reasoner", capabilities: ["completion", "reasoning"] },
-					{ id: "deepseek-r1-distill" }, // a reasoning-sounding NAME, no metadata → stays off
+					{ id: "deepseek-r1-distill" },
 				],
 			},
 		}));

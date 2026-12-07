@@ -18,8 +18,6 @@ const documentFor = (element: React.ReactElement) =>
 	parseHTML(`<html><body>${renderToStaticMarkup(element)}</body></html>`).document;
 const annotations = (root: ParentNode) => [...root.querySelectorAll('.katex[data-tex]')].map(node => node.getAttribute('data-tex'));
 
-// PR266 identified the less-than + letter trigger. Test the actual streaming
-// render seam, not a TeX-space workaround: valid TeX must remain byte-identical.
 for (const [name, surface] of Object.entries(surfaces)) describe(`streaming math — ${name}`, () => {
 	for (const [source, tex] of [
 		["$a<b$", "a<b"],
@@ -103,12 +101,8 @@ it("preserves native TeX source in both streaming and static modes", () => {
 		[...staticDocument.querySelectorAll(".katex-html")].map(node => node.innerHTML));
 });
 
-// Exercise successive updates on the SAME mounted components, rather than
-// mistaking independent server renders for incremental streaming coverage.
 it("retains less-than prefixes through mounted streaming updates on every entry point", async () => {
 	const dom = parseHTML("<html><body></body></html>");
-	// linkedom has no layout/animation engine; Radix's open reasoning panel
-	// only needs these inert browser hooks. This test checks text, not layout.
 	const globals = { window: dom.window, document: dom.document, Element: dom.window.Element,
 		HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
 		getComputedStyle: () => ({ display: "block", animationName: "none" }),

@@ -12,8 +12,6 @@ const rendered = (props: { models: typeof models | undefined; effectiveProvider:
 	renderToStaticMarkup(<ModelMenuList {...props} onPick={() => {}} />);
 const escaped = (text: string) => text.replaceAll("'", "&#x27;");
 
-// The picker only sees which models the loaded catalog lists, never why one is
-// missing, so every missing-model state shows the one sentence.
 const cases: Array<[string, { models: typeof models | undefined; effectiveProvider: string; effectiveId: string }]> = [
 	["a connected provider whose model was removed", { models, effectiveProvider: "opencode-go", effectiveId: "gemini-4-argon-contributor" }],
 	["a key provider that is disconnected (its models are dropped from the catalog)", { models: [], effectiveProvider: "opencode-go", effectiveId: "gemini-4-argon" }],

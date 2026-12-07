@@ -1,9 +1,3 @@
-/**
- * Demo pages run model-written markup. They must load in
- * memory (opaque origin), never as a file:// document that can read local
- * files, and requests for schemes other than web/data ones are aborted while
- * they run. The helper's page is reused, so the filter must come off again.
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isIsolatedPageRequestAllowed, loadIsolatedPage } from "../src/agent/subagents/headless.ts";
@@ -40,7 +34,6 @@ function fakePage(opts: { url?: string; setContentError?: Error; resetError?: Er
 			return page;
 		},
 	};
-	/** Send one request through every registered handler; returns what they decided. */
 	const request = (url: string) => {
 		const decisions: string[] = [];
 		const req = {

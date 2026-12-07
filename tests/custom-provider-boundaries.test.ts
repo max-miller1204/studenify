@@ -185,7 +185,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 	const postHeaders = () => ({ origin: "http://localhost", "content-type": "application/json", "if-match": get().headers.get("etag")! });
 	const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-	// Advertised oversized request awaits body.cancel() before returning 413.
 	{
 		let pulled = 0;
 		let cancelCalled = false;
@@ -210,7 +209,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.equal((await pending).status, 413);
 	}
 
-	// Advertised oversized request whose body.cancel() rejects surfaces as 500 (not 413).
 	{
 		let pulled = 0;
 		let cancelCalled = false;
@@ -228,7 +226,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.equal(cancelCalled, true);
 	}
 
-	// Streamed oversized request awaits reader.cancel() before returning 413.
 	{
 		let streamed = false;
 		let cancelCalled = false;
@@ -254,7 +251,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.equal((await pending).status, 413);
 	}
 
-	// Streamed oversized request swallows reader.cancel() rejection in finally and still returns 413.
 	{
 		let streamed = false;
 		let cancelCalled = false;
@@ -273,7 +269,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.equal(cancelCalled, true);
 	}
 
-	// Discovery advertised oversize awaits body.cancel() before failing fatally (502).
 	{
 		let cancelCalled = false;
 		let resolveCancel!: () => void;
@@ -290,7 +285,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.equal((await pending).status, 502);
 	}
 
-	// Discovery advertised oversize whose body.cancel() rejects is non-fatal, allowing manual-model fallback.
 	{
 		let cancelCalled = false;
 		globalThis.fetch = async () => new Response(new ReadableStream({
@@ -302,7 +296,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.deepEqual(current().customProvider.models, [{ id: "fallback-model" }]);
 	}
 
-	// Discovery streamed oversize swallows reader.cancel() rejection so the byte limit stays fatal (502).
 	{
 		let streamed = false;
 		let cancelCalled = false;
@@ -319,7 +312,6 @@ test("custom-provider bounded JSON awaits cancellation, distinguishes cancel err
 		assert.deepEqual(current(), before);
 	}
 
-	// UTF-8 BOM-prefixed JSON is accepted for both request bodies and discovery responses.
 	{
 		const bom = [0xef, 0xbb, 0xbf];
 		globalThis.fetch = async () => new Response(

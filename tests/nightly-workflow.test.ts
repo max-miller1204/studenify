@@ -1,11 +1,3 @@
-/**
- * The nightly's feed signing (docs/decisions/0001-signed-self-host-updates.md,
- * invariant I2): parses .github/workflows/nightly.yml and holds the signing
- * job to running no repo or build code and reading no release data, then runs
- * its inline script for real with a throwaway key: it recomputes every archive
- * hash from this run's archives before it signs, and refuses a feed that
- * doesn't match them.
- */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -29,7 +21,6 @@ const workflowText = (name: string) => fs.readFileSync(path.join(REPO, ".github"
 const nightly = yaml.load(workflowText("nightly.yml")) as Workflow;
 const sign = nightly.jobs.sign!;
 
-/** The signing step's script: the heredoc body of its `node <<'EOF'` run. */
 function signingScript(): string {
 	const runs = sign.steps.filter((step) => step.run !== undefined);
 	assert.equal(runs.length, 1, "one run step");

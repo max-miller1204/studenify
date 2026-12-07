@@ -19,9 +19,6 @@ import {
 } from "../components/question-layout.ts";
 import type { AskToolInput, QuizToolInput } from "../src/core/question-core.ts";
 
-// Synthetic geometry seam (linkedom has no layout): every box is 100px tall
-// and as wide as its inline width. Proves the card's arrangement and WHEN it
-// measures — not real line wrapping, which the browser check covers.
 const dom = parseHTML("<html><body></body></html>");
 let measurements = 0;
 const style = (el: Element) => ({
@@ -75,11 +72,8 @@ test("adaptation off: today's stacked card, nothing measured, no layout reported
 		assert.equal(host.querySelector('[data-testid="question-columns"]'), null);
 		const scroll = dock.querySelector("[data-dock-scroll-area]")!;
 		assert.ok(scroll.querySelector("[data-question-part]") && scroll.querySelector("[data-question-options]"));
-		// Confidence has no box of its own: it follows the options inside the
-		// scrolling area (sharing its padding), above "Your thinking".
 		const confidence = scroll.querySelector<HTMLElement>("[data-question-confidence]")!;
 		assert.ok(confidence, "confidence scrolls with the options");
-		// Next in reading order after the options (wrappers are display: contents).
 		const order = [...scroll.querySelectorAll("[data-question-options], [data-question-confidence]")];
 		assert.deepEqual(order, [scroll.querySelector("[data-question-options]"), confidence]);
 		assert.equal(/border-t|px-4/.test(confidence.className), false, "no separator, no second side padding");
@@ -104,18 +98,14 @@ test("adaptation on: question left, options + confidence right (one scroller), t
 		assert.ok(left!.querySelector("[data-question-part]"));
 		assert.equal(left!.querySelector("[data-question-options]"), null);
 		assert.ok(right!.querySelector("[data-question-options]"));
-		// Confidence scrolls with the options, as stacked (owner): both
-		// inside the answer column's one scroller, nothing pinned beside it.
 		const scroller = right!.querySelector<HTMLElement>("[data-dock-scroll-area]")!;
 		assert.equal(right!.children.length, 1, "nothing pinned outside the scroller");
 		assert.ok(scroller.querySelector("[data-question-options]"));
 		const confidence = scroller.querySelector<HTMLElement>("[data-question-confidence]")!;
 		assert.equal(confidence.previousElementSibling?.hasAttribute("data-question-options"), true);
-		// No divider; options and confidence centered together vertically.
 		assert.equal(right!.className.includes("border-l"), false);
 		assert.equal(confidence.className.includes("border-t"), false);
 		assert.ok(right!.className.split(" ").includes("justify-center"));
-		// "Your thinking" stays outside the columns.
 		assert.equal(grid.querySelector('[data-testid="thinking-field"]'), null);
 		assert.ok(dock.querySelector('[data-testid="thinking-field"]'));
 		assert.equal(document.querySelector("[data-question-layout-probe]"), null, "the probe is removed after measuring");
@@ -131,8 +121,6 @@ test("adaptation on: question left, options + confidence right (one scroller), t
 		assert.equal(measurements, before, "selection and typing never measure");
 		assert.equal(layouts.length, reported);
 
-		// A width change DECIDES from the saved measurements: no content
-		// measuring (window resizes stay arithmetic), whatever the budget.
 		await render({ ...request });
 		assert.equal(measurements, before);
 		await render({ ...request, available: 1190 });
@@ -144,14 +132,12 @@ test("adaptation on: question left, options + confidence right (one scroller), t
 		await render({ ...request, available: 1100 });
 		assert.equal(measurements, before, "and back");
 		assert.equal(layouts.at(-1)?.kind, "columns");
-		// Any probe lives in the persistent contained host, never loose in the card.
 		const probeHost = dock.querySelector<HTMLElement>("[data-question-layout-host]")!;
 		assert.ok(probeHost, "a persistent measuring host");
 		assert.equal(probeHost.style.contain, "strict");
 		assert.equal(probeHost.childElementCount, 0, "probes are removed after measuring");
 		assert.equal(dock.getAttribute("data-question-layout"), "columns");
 
-		// Turning adaptation off reports no layout.
 		await render(null);
 		assert.equal(layouts.at(-1), null);
 	} finally { await act(async () => root.unmount()); host.remove(); }
@@ -201,15 +187,12 @@ test("a content change after solving (a font finished loading) re-measures; the 
 		const a = await mount(request, layouts, "q-font");
 		const afterFirst = measurements;
 		assert.ok(afterFirst > 0);
-		// The KaTeX font arrives: same element tree, different fingerprint.
 		faces.push({ status: "loaded" });
 		await act(async () => {
 			fonts.dispatchEvent(new dom.window.Event("loadingdone"));
 			await new Promise((r) => setTimeout(r, 5));
 		});
 		assert.ok(measurements > afterFirst, "the bump bypasses the cached layout");
-		// Chrome repeats "loadingdone" during window resizes for fonts that
-		// loaded long ago: nothing new loaded, nothing re-measured.
 		const settled = measurements;
 		await act(async () => {
 			fonts.dispatchEvent(new dom.window.Event("loadingdone"));
@@ -258,7 +241,6 @@ test("crossing the threshold keeps the same nodes both ways: focus, caret, scrol
 		assert.equal(dock.getAttribute("data-question-layout"), "columns");
 		const again = pick();
 		for (const key of Object.keys(wide) as (keyof typeof wide)[]) assert.equal(again[key], wide[key], `${key}: and narrow → wide`);
-		// Stacked: one scroll area holds question, options and confidence.
 		await render({ ...request, available: 700 });
 		const area = dock.querySelector<HTMLElement>("[data-dock-scroll-area]")!;
 		assert.equal(dock.querySelectorAll("[data-dock-scroll-area]").length, 1);
@@ -291,7 +273,6 @@ test("an Other draft is never measured: typing, shrinking and growing decide fro
 		assert.equal(measurements, measured);
 		assert.equal(dock.getAttribute("data-question-layout"), "columns");
 		assert.equal(host.querySelector('[data-testid="other-option"] [role="textbox"]'), field, "the field (and its caret) survived both switches");
-		// The probe's clone carries the empty field, never the draft.
 		const probe = createQuestionProbe({ root: dock as HTMLElement, question: host.querySelector<HTMLElement>("[data-question-part]")!, options, confidence: null });
 		try {
 			const clone = probe.stacked.querySelector<HTMLElement>('[role="textbox"]')!;
@@ -307,8 +288,6 @@ test("a deferred re-measure still obeys the current budget", async () => {
 	try {
 		const dock = host.querySelector('[data-testid="question-dock"]')!;
 		assert.equal(dock.getAttribute("data-question-layout"), "columns");
-		// New rich content starts rendering: the fingerprint changes, the
-		// replacement measurement must wait for it.
 		const busy = document.createElement("div");
 		busy.setAttribute("data-testid", "md-mermaid");
 		busy.setAttribute("aria-busy", "true");
@@ -323,8 +302,6 @@ test("a deferred re-measure still obeys the current budget", async () => {
 		busy.removeAttribute("aria-busy");
 		await render({ ...request, available: 1090 });
 		assert.ok(measurements > measured, "settled: measured afresh");
-		// A new reading font has no measurements yet; unsettled content
-		// defers them, and columns wider than the budget still give way.
 		busy.setAttribute("aria-busy", "true");
 		await render({ ...request, key: "font-2", available: 700 });
 		assert.equal(dock.getAttribute("data-question-layout"), "stacked");
@@ -354,7 +331,6 @@ test("fonts that finish loading with nothing new — or fail — still complete 
 test("geometry follows the root font size; text-metric styles are part of the layout key", () => {
 	assert.deepEqual(questionCardGeometry(16), { container: 736, chrome: 34, base: 702, floor: 368 });
 	assert.deepEqual(questionCardGeometry(20), { container: 920, chrome: 42, base: 878, floor: 460 });
-	// Full: px-6 vs px-4 is 0.5rem per side — 1rem in all, at any root size.
 	assert.equal(dockContainerMax(1330, 16, null), 1314);
 	assert.equal(dockContainerMax(1330, 20, null), 1310);
 	assert.equal(dockContainerMax(1330, 20, 46), 920, "a set width caps in rem");
@@ -371,7 +347,6 @@ test("the trigger measures the stacked card's own box model; columns use theirs"
 	const confidence = document.createElement("div"); confidence.className = "pl-3 pr-4 pt-1.5 pb-3.5";
 	const probe = createQuestionProbe({ root, question, options, confidence });
 	try {
-		// Stacked: question, options, confidence share the 16px-sided area.
 		assert.equal(probe.stacked.className, STACKED_AREA_PAD);
 		const [q, a] = [...probe.stacked.children] as HTMLElement[];
 		assert.equal(q!.textContent, "Q");

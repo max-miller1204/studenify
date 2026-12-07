@@ -1,10 +1,3 @@
-/**
- * Failed-response Retry (issue #110). Input is already durable. Retry
- * omits the trailing failures from the temporary agent context, never
- * deletes them from the transcript, and appends only genuinely new output.
- * Scripted faux engines: no real provider calls or learning data.
- */
-
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -19,7 +12,6 @@ import type { LhMessage } from "../src/core/native-messages.ts";
 import type { QuestionData } from "../src/core/question-core.ts";
 import type { SteerMessage } from "../src/core/contracts.ts";
 
-// Set the storage/auth seams BEFORE any app/config-loading imports.
 assert.equal(process.env.NODE_ENV, "test", "Run with NODE_ENV=test; these tests must not invoke real providers.");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-retry-failed-turn-"));
 process.env.LH_DATA_DIR = path.join(scratch, "data");
@@ -56,7 +48,6 @@ const QUIZ_INPUT = {
 
 const networkFailure: FauxResponseStep = () => { throw new Error("fetch failed"); };
 
-/** Record the actual model context after the app's native conversion. */
 function scripted(steps: FauxResponseStep[]) {
 	const contexts: string[][] = [];
 	const histories: string[] = [];
@@ -80,7 +71,6 @@ function post(chatId: string, input: unknown): Request {
 
 type AgentFactory = (opts: AgentBuildOptions & { teaching: boolean }) => TeachingAgent;
 
-/** POST one event; after acceptance drain the server-owned turn. */
 async function turn(engine: PiEngine, chatId: string, input: unknown, buildAgent?: AgentFactory): Promise<Response> {
 	const ack = await handleChatRequest(
 		post(chatId, input),
@@ -478,8 +468,6 @@ describe("Retry refusal and revalidation", () => {
 			const appended = later === "compaction" ? compaction("failed-response") : newUserMessage("A newer input");
 			const read = chatStore.getChat;
 			let reads = 0;
-			// Simulate another writer landing during the awaited gate. Do not
-			// change or invoke the compaction implementation to exercise Retry.
 			const reader = mock.method(chatStore, "getChat", (id: string) => {
 				if (id === chat.id && ++reads === 2) chatStore.saveMessages(id, [...before, appended]);
 				return read(id);

@@ -43,7 +43,6 @@ it("supports globstars, classes, escapes, and folder-only patterns", () => {
 });
 
 it("matches adversarial patterns in linear time", () => {
-	// A backtracking regex takes seconds to reject this pair; the vitest timeout catches that.
 	const pattern = `${"a*".repeat(20)}b\n`;
 	assert.equal(decide(pattern, `${"a".repeat(200)}c`), undefined);
 	assert.equal(decide(pattern.repeat(50), `${"a".repeat(1_000)}c`), undefined);
@@ -51,7 +50,6 @@ it("matches adversarial patterns in linear time", () => {
 });
 
 it("parses unclosed classes in linear time", () => {
-	// Rescanning the rest of the line for each `[` stalls for over a minute here; linear takes ms.
 	assert.equal(decide("[".repeat(30_000), "[".repeat(30_000)), "ignored");
 	assert.equal(decide(`${"[".repeat(30_000)}]`, "x"), undefined);
 	assert.equal(decide("[a][", "a["), "ignored");

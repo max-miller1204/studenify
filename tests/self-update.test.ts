@@ -1,13 +1,3 @@
-/**
- * The self-hosted in-app updater (src/server/self-update.ts) with fake
- * deps: disabled outside self-hosting, no toggle, a check offering a newer
- * version that downloads only on a click (docs/specs/t3-style-updates.md,
- * revision PR 5), never applying on its own, a newer version replacing an
- * offered or ready one, install re-checking first, release
- * notes from the feed, the handshake with the launcher, and the rollback
- * notice (dismissible per server). Plus the one-server-per-data-folder lock
- * (src/server/data-lock.ts).
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -73,7 +63,6 @@ function fake(overrides: Partial<SelfUpdaterDeps> = {}) {
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-/** The refusal, or how staging ended. */
 const pin = async (u: ReturnType<typeof createSelfUpdater>, version: string) => {
 	const started = u.startInstallVersion(version);
 	return started.refused ?? await started.done;
@@ -159,7 +148,6 @@ describe("self-hosted updater", () => {
 
 	it("dates the offered note from the feed's own pointer time when its own is unreadable, and an older note by its build day", async () => {
 		for (const c of DATE_CASES) for (const shape of noteTimeShapes(c)) {
-			// latest.json as the feed serves it, read the way the launcher reads it.
 			const latest = parseFeed({
 				version: OFFERED, tag: `v${OFFERED}`, sha: "x", publishedAt: c.pointer, launcherProtocol: 1, minLauncherProtocol: 1, assets: {},
 				notes: [OFFERED, OLDER_NOTE].map((version) => ({ version, ...(shape === "missing" ? {} : { publishedAt: c.own }), items: ["changed"] })),
@@ -235,7 +223,6 @@ describe("self-hosted updater", () => {
 		await Promise.all([checking, downloading]);
 		assert.deepEqual(f.flags.staged, [NEXT]);
 		assert.equal(u.state().status, "downloaded");
-		// An offer replaced by a newer one while the click waits: the newer one downloads.
 		f.flags.latest = NEWER;
 		const recheck = u.check();
 		const next = u.download();
@@ -279,7 +266,6 @@ describe("self-hosted updater", () => {
 		assert.deepEqual([u.state().status, u.state().version, u.state().availableVersion, u.state().releaseNotes.length], ["up-to-date", null, null, 0], "T3's reduceOnNoUpdate with nothing downloaded");
 		await u.download();
 		assert.deepEqual(f.flags.staged, [], "nothing left to download");
-		// A feed rolled back to an older nightly that is still newer than the running one: that one is offered.
 		f.flags.latest = NEWER;
 		await u.check();
 		f.flags.latest = NEXT;
@@ -287,14 +273,12 @@ describe("self-hosted updater", () => {
 		assert.equal(u.state().version, NEXT);
 		await u.download();
 		assert.deepEqual(f.flags.staged, [NEXT], "the version the feed now names");
-		// A version marked bad since it was offered is dropped too.
 		const g = fake();
 		const v = createSelfUpdater(g.deps);
 		await v.check();
 		g.flags.state = { protocol: 1, activeVersion: CURRENT, badVersions: [NEXT] };
 		await v.check();
 		assert.equal(v.state().status, "up-to-date");
-		// A staged version stays as it was.
 		const h = fake();
 		const w = createSelfUpdater(h.deps);
 		await w.check(); await w.download();
@@ -356,7 +340,6 @@ describe("self-hosted updater", () => {
 		assert.deepEqual([u.state().status, u.state().version], ["available", NEWER], "the newer one is offered");
 		await u.install();
 		assert.deepEqual(f.sent, [{ type: "request-update", targetVersion: NEXT }], "the staged one installs (as `lh update --now` did)");
-		// Nothing staged to fall back to: nothing installs.
 		const g = fake();
 		g.deps.stage = async () => { throw new Error("HTTP 503"); };
 		const v = createSelfUpdater(g.deps);
@@ -365,7 +348,6 @@ describe("self-hosted updater", () => {
 		assert.deepEqual([v.state().status, v.state().errorContext], ["available", "download"]);
 	});
 
-	/** A fake whose disk holds what it staged, from which archive, and whose stage fails for `failing`. */
 	const disk = (failing: string[] = []) => {
 		const f = fake();
 		const archives = new Map<string, string>();
@@ -389,7 +371,6 @@ describe("self-hosted updater", () => {
 	});
 
 	it("a staged version the feed went below is withdrawn for good: never a fallback, unless the feed names it again", async () => {
-		// The V2, V3, V4, V2, V4 sequence: the feed went below NEWER, so NEXT is the newest valid one.
 		const a = disk([NEWEST]);
 		const u = createSelfUpdater(a.f.deps);
 		for (const version of [NEXT, NEWER]) { a.f.flags.latest = version; await u.check(); await u.download(); }
@@ -398,11 +379,10 @@ describe("self-hosted updater", () => {
 		a.f.flags.latest = NEXT;
 		await u.check();
 		a.f.flags.latest = NEWEST;
-		await u.check(); // the feed comes back above it: NEWER stays withdrawn
+		await u.check();
 		await u.install();
 		assert.deepEqual(a.f.sent, [{ type: "request-update", targetVersion: NEXT }], "never the withdrawn NEWER");
 		assert.deepEqual(u.state().releaseNotes.map((g) => g.version), [NEXT]);
-		// V3 ready, the feed drops to V2 (not staged), then V4 fails: nothing valid to fall back to.
 		const b = disk([NEXT, NEWEST]);
 		const v = createSelfUpdater(b.f.deps);
 		b.f.flags.latest = NEWER;
@@ -412,7 +392,6 @@ describe("self-hosted updater", () => {
 		b.f.flags.latest = NEWEST;
 		await v.install();
 		assert.deepEqual(b.f.sent, [], "the withdrawn NEWER is not installed");
-		// Named again by the feed, it is a candidate again.
 		const c = disk([NEWEST]);
 		const w = createSelfUpdater(c.f.deps);
 		for (const version of [NEXT, NEWER]) { c.f.flags.latest = version; await w.check(); await w.download(); }
@@ -436,11 +415,9 @@ describe("self-hosted updater", () => {
 		await u.check();
 		assert.deepEqual([u.state().status, u.state().version, u.state().availableVersion], ["available", NEXT, NEXT], "the feed now names NEXT (T3's reduceOnUpdateAvailable)");
 		assert.deepEqual(u.state().releaseNotes.map((g) => g.version), [NEXT], "the version and its notes agree");
-		// NEXT's download fails at Install: NEWER was withdrawn, so nothing installs.
 		failing.push(NEXT);
 		await u.install();
 		assert.deepEqual(f.sent, [], "a withdrawn version is never a fallback");
-		// NEXT once it is staged: it shows as downloaded, and Install takes it.
 		failing.splice(0);
 		await u.download();
 		assert.deepEqual([u.state().status, u.state().version], ["downloaded", NEXT]);
@@ -506,7 +483,6 @@ describe("self-hosted updater", () => {
 		assert.equal(u.state().errorContext, "download");
 	});
 
-	/** An offer whose download failed: the state shows Download with the retry. */
 	const failedDownload = async (f: ReturnType<typeof fake>) => {
 		const u = createSelfUpdater(f.deps);
 		u.start();
@@ -560,7 +536,6 @@ describe("self-hosted updater", () => {
 		assert.deepEqual(g.sent, [], "Install needs a check that read a verified feed");
 		assert.equal(v.state().status, "error");
 
-		// `lh update --now` on a server that only offered it: the one click downloads and installs.
 		const h = fake();
 		const w = createSelfUpdater(h.deps);
 		await w.check();
@@ -720,7 +695,6 @@ describe("self-hosted updater", () => {
 		u.start();
 		assert.equal(await pin(u, NEXT), "offline");
 		const stale = u.state().pinned!.id;
-		// The server's own Install then switches to NEXT; a desktop run joins it.
 		f.flags.fetchFails = false;
 		await u.install();
 		assert.deepEqual(f.sent, [{ type: "request-update", targetVersion: NEXT }]);
@@ -746,7 +720,6 @@ describe("self-hosted updater", () => {
 		f.deps.fetchLatest = async () => { await new Promise<void>((resolve) => { release = resolve; }); return feed(NEXT); };
 		const u = createSelfUpdater(f.deps);
 		u.start();
-		// Install's re-check is in flight; Update everything asks for the same version meanwhile.
 		const installing = u.install();
 		await settle();
 		const started = u.startInstallVersion(NEXT);
@@ -928,7 +901,6 @@ describe("self-hosted updater", () => {
 	});
 
 	it("Install never advances on a kept download or offer when its own check is refused or fails", async () => {
-		// A version downloaded earlier, then the feed is replaced with one that doesn't verify.
 		let refuse = false;
 		const f = fake();
 		f.deps.fetchLatest = async () => {
@@ -947,7 +919,6 @@ describe("self-hosted updater", () => {
 		assert.equal(u.state().status, "error");
 		assert.match(u.state().message ?? "", /^Update refused \(bad signature\)/);
 
-		// An offer kept from before, and the fresh check can't read the feed at all.
 		const g = fake();
 		const v = createSelfUpdater(g.deps);
 		await v.check();
@@ -1042,7 +1013,6 @@ describe("GET /api/health's update fields", () => {
 		assert.doesNotMatch(JSON.stringify(open), /ENOSPC|someone/);
 		assert.equal(open.runningVersion, CURRENT, "runningVersion stays public");
 
-		// A rejected install request: error text from the launcher.
 		const g = fake();
 		const v = createSelfUpdater(g.deps);
 		v.start();
@@ -1052,7 +1022,6 @@ describe("GET /api/health's update fields", () => {
 		assert.match(v.state().message ?? "", /disk space/);
 		assert.equal(publicUpdateState(v.state()).message, null);
 		assert.equal(publicUpdateState(v.state()).status, "error");
-		// Non-error messages are not error details.
 		assert.equal(publicUpdateState({ ...v.state(), status: "downloaded", message: "Restarting to install version x…" }).message, "Restarting to install version x…");
 	});
 
@@ -1086,7 +1055,6 @@ describe("GET /api/health's update fields", () => {
 		assert.equal(u.busy(), false);
 		assert.equal(healthIdle(true, u.busy()), true);
 
-		// A manual check while ready, and the plain checking/downloading case, count too.
 		let releaseFetch: () => void = () => {};
 		const g = fake({ fetchLatest: async () => { await new Promise<void>((resolve) => { releaseFetch = resolve; }); return feed(NEXT); } });
 		const v = createSelfUpdater(g.deps);

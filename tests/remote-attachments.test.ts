@@ -278,8 +278,6 @@ test("PDF dispatch and recovery use the current chat's opaque reference for a ci
 
 test("show_image and visual save uploaded image snapshots with opaque provenance", async t => {
 	setFileAccessPolicy(() => ({ restricted: true, folders: [] }));
-	// The annotation uses the real native SVG renderer. Skip the browser
-	// availability probe so this test never downloads or requires Electron.
 	headlessOverride.current = { ...realHeadless, unavailableReason: () => null };
 	t.after(() => { headlessOverride.current = undefined; });
 	const chat = chatStore.createChat("Uploaded image");
@@ -403,7 +401,7 @@ test("a cleanup marker failure preserves chat traces for direct and source delet
 	stores.graphStore.appendNode(node);
 	const saved = chatStore.getChat(chat.id);
 	const marker = path.join(PATHS.attachments, "cleanup", id);
-	fs.mkdirSync(marker, { recursive: true }); // A directory at the marker path forces the write to fail.
+	fs.mkdirSync(marker, { recursive: true });
 	try {
 		await assert.rejects(deleteChatSession(chat.id, "delete-nodes"));
 		assert.deepEqual(chatStore.getChat(chat.id), saved);

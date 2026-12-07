@@ -1,11 +1,3 @@
-/**
- * Claude Code stream function (src/agent/claude-code/stream.ts) and CLI line
- * parser (src/agent/claude-code/cli-events.ts).
- *
- * The runClaude seam spawns tests/fixtures/claude-code/fake-claude.mjs, which
- * replays recorded or synthetic stream-json lines, so the real process
- * plumbing (argv, stdin, stdout lines, stderr, exit, kill) runs end to end.
- */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
@@ -965,7 +957,7 @@ test("sequential identical calls split one response and correlate results by id,
 function admittedClaude(runClaude: RunClaude): StreamFunction {
 	const models = createModels();
 	models.setProvider(createClaudeCodeProvider(createClaudeCodeStreamFunction(runClaude)));
-	return models.streamSimple.bind(models); // Same lazy forwarding as the production engine.
+	return models.streamSimple.bind(models);
 }
 
 function singleWorkerSlot(t: TestContext): void {
@@ -993,7 +985,6 @@ test("worker releases its only permit before tools but continues in the same Cla
 		const { child } = getOnlyCall(calls);
 		assert.equal(child.exitCode, null);
 		assert.equal(child.signalCode, null);
-		// A new admitted request must fit while the Claude tool is still running.
 		const competing = workerRequestStream(() => {
 			const stream = createAssistantMessageEventStream();
 			stream.end(fauxAssistantMessage("admitted", { stopReason: "stop" }) as AssistantMessage);
@@ -1019,8 +1010,6 @@ test("uncapped research through normal admission delivers a brief after thirteen
 		}));
 		const source = toToolUseMessage(calls);
 		source[0] = streamEvent({ type: "message_start", message: { usage: { input_tokens: 7, output_tokens: 10 } } });
-		// The fake CLI waits for each MCP result before proceeding. Two tool calls
-		// from one Claude response become separate Pi assistant turns.
 		scenario.push(...source, ...calls.map(callTool));
 	}
 	const url = "https://example.invalid/research-fixture";
@@ -1075,7 +1064,7 @@ for (const outcome of ["stop", "cancel", "error"] as const) {
 			assert.equal(call.child.signalCode, null);
 			if (outcome === "cancel") {
 				controller.abort();
-				await assertCleanedUp(call); // Must retire even before the tool returns.
+				await assertCleanedUp(call);
 			}
 			return "result";
 		})], {
@@ -1128,11 +1117,11 @@ test("abandoning the worker iterator before consuming the tool slice retires the
 	t.after(() => scope.close());
 	const stream = scope.streamFn(getModel(), normalizeContext({ messages: [HI], tools: [READ_TOOL] }), { sessionId: SESSION_ID });
 	const iterator = stream[Symbol.asyncIterator]();
-	assert.equal((await stream.result()).stopReason, "toolUse"); // The iterator has not consumed the event.
+	assert.equal((await stream.result()).stopReason, "toolUse");
 	const call = getOnlyCall(calls);
 	assert.equal(call.child.signalCode, null);
 	await iterator.return?.();
-	await assertCleanedUp(call); // Before closing the run scope.
+	await assertCleanedUp(call);
 });
 
 test("mismatched result id starts fresh and kills the old process", async (t) => {
@@ -1214,8 +1203,6 @@ test("a CLI-rejected malformed call is not exposed for execution", async (t) => 
 	await assertCleanedUp(getOnlyCall(calls));
 });
 
-// The CLI answers a call whose input it cannot use (here: JSON it cannot parse) itself, with an
-// InputValidationError result the model sees; the call never reaches MCP.
 function rejectInvalidInput(toolUse: ToolUse, asBlocks = false): string {
 	const text = `<tool_use_error>InputValidationError: mcp__learnharness__${toolUse.name} was called with input that could not be parsed as JSON.</tool_use_error>`;
 	const content = asBlocks ? [{ type: "text", text }] : text;
@@ -1225,8 +1212,6 @@ function rejectInvalidInput(toolUse: ToolUse, asBlocks = false): string {
 const SUBMIT_TOOL: Tool = { name: "submit", description: "Submit.", parameters: { type: "object", properties: { items: { type: "array", items: { type: "number" } } } } };
 
 test("a call the CLI rejects as unparseable before message_stop waits for the model's retry (recorded CLI order)", async (t) => {
-	// Recorded from claude 2.1.327 against a scripted API: the CLI prints the rejection between
-	// content_block_stop and message_delta, then streams the model's retry.
 	const retry: ToolUse = { id: "toolu_good2", name: "submit", arguments: { items: [1, 2, 3] } };
 	const { runClaude, calls } = createFakeRun(t, [...readFixtureLines("invalid-input.jsonl"), callTool(retry), REPLY]);
 	const stream = createClaudeCodeStreamFunction(runClaude);
@@ -1259,7 +1244,6 @@ test("an unparseable call rejected after message_stop also waits for the retry",
 });
 
 test("an unparseable call beside a valid one admits only the valid one, and its later rejection does not fail the continuation", async (t) => {
-	// The CLI runs harness calls one at a time, so it rejects the second only after the first's result.
 	const good: ToolUse = { id: "toolu_invalid_sibling_good", name: "read", arguments: { path: "a" } };
 	const bad: ToolUse = { id: "toolu_invalid_sibling_bad", name: "read", arguments: { path: "b" } };
 	const { runClaude, calls } = createFakeRun(t, [...toToolUseMessage([good, bad]), callTool(good), rejectInvalidInput(bad), REPLY]);
@@ -1297,8 +1281,6 @@ test("an MCP request for a call the CLI rejected as unparseable is never admitte
 	await assertCleanedUp(getOnlyCall(calls));
 });
 
-// A tool-use message whose MCP request reaches the bridge before its own message_stop (the CLI
-// runs harness calls while the message is still streaming).
 function toEarlyMcpToolUseMessage(toolUse: ToolUse): string[] {
 	const lines = toToolUseMessage([toolUse]);
 	return [
@@ -1532,7 +1514,7 @@ for (const worker of [false, true]) test(`a parallel identity failure after a ${
 test("a late MCP compatibility error cannot restore a cancelled worker continuation", { timeout: 8000 }, async t => {
 	const retiring = createFakeRun(t, [JSON.stringify({ fake: "ignore-term" }), ...toToolUseMessage([HELD_READ]),
 		JSON.stringify({ fake: "start-call", ...HELD_READ }), JSON.stringify({ fake: "wait-for-message" }),
-		JSON.stringify({ fake: "call", name: HELD_READ.name, arguments: HELD_READ.arguments })]); // Missing tool identity.
+		JSON.stringify({ fake: "call", name: HELD_READ.name, arguments: HELD_READ.arguments })]);
 	const fresh = createFakeRun(t, readFixtureLines("text.jsonl"));
 	const transport = admittedClaude((args, options) => (retiring.calls.length === 0 ? retiring : fresh).runClaude(args, options));
 	const controller = new AbortController();
@@ -1551,7 +1533,6 @@ test("a late MCP compatibility error cannot restore a cancelled worker continuat
 		"the authenticated request reached the compatibility callback during shutdown");
 	await assert.rejects(fetch(getMcpUrl(retired)), "the retired bridge is closed");
 
-	// A synthetic probe reuses the exact lookup key; real worker runs use new IDs.
 	const probe = createWorkerRequestScope(transport);
 	t.after(() => probe.close());
 	const reply = await runTurn(probe.streamFn, [HI, parked, toToolResult(HELD_READ, "evidence")]);
@@ -1660,8 +1641,6 @@ for (const identicalHistory of [false, true]) test(`one registered stream isolat
 	const historyTwo: Message[] = identicalHistory ? [HI] : [{ role: "user", content: "another conversation", timestamp: 0 }];
 	const messageOne = await runTurn(stream, historyOne, { sessionId: "chat-one" });
 	const messageTwo = await runTurn(stream, historyTwo, { sessionId: "chat-two" });
-	// B returns first while A is earlier in the registry: IDs and even full
-	// history must not let B resolve A's authenticated MCP request.
 	const replyTwo = await runTurn(stream, [...historyTwo, messageTwo, toToolResult(call, "from two")], { sessionId: "chat-two" });
 	const replyOne = await runTurn(stream, [...historyOne, messageOne, toToolResult(call, "from one")], { sessionId: "chat-one" });
 	assert.equal(getText(replyTwo), "from two");

@@ -1,8 +1,3 @@
-/**
- * Issue #367, server side: `GET /api/attachments/:id?chatId=` says whether a
- * send in that chat could claim a pending file or folder right now, so a
- * restored draft chip can be dropped when its upload is gone.
- */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -64,7 +59,6 @@ test("a pending file is sendable only once all its bytes arrived, and only in it
 	assert.equal((await status("not-an-id", chat.id)).status, 404, "malformed");
 	for (const long of ["a".repeat(300), "a".repeat(5000), "%2e%2e", "x/y"]) assert.equal((await status(long, chat.id)).status, 404, `a malformed id never reaches the filesystem: ${long.slice(0, 12)}`);
 	assert.equal((await attachmentStatusRequest(new Request(new URL(PROTOCOL_ROUTES.attachmentStatus(grant.id, chat.id), base), { headers: { "X-LearnHarness-Protocol": "1" } }), Promise.resolve({ id: grant.id }))).status, 401, "no pairing");
-	// Removed: gone.
 	assert.equal((await discardAttachmentRequest(request(`/api/attachments/${grant.id}`, "DELETE"), Promise.resolve({ id: grant.id }))).status, 204);
 	assert.equal((await status(grant.id, chat.id)).status, 404);
 	chatStore.deleteChat(chat.id);
@@ -95,7 +89,6 @@ test("a deleted chat, and a file its transcript already holds, are no longer sen
 	chatStore.deleteChat(chat.id);
 	assert.equal((await status(grant.id, chat.id)).status, 404, "the owning chat is gone");
 
-	// A crash can leave a claimed copy and its pending files side by side.
 	const held = chatStore.createChat("zz-prove-it held status chat");
 	const again = await (await reserve({ chatId: held.id, name: "held.txt", mimeType: "text/plain", size: 2 })).json();
 	assert.equal((await put(again.uploadUrl, "hi")).status, 204);
@@ -118,7 +111,6 @@ test("a folder is sendable once every file arrived", async () => {
 	chatStore.deleteChat(chat.id);
 });
 
-/** A PUT whose bytes the test hands over by hand, so a transfer can outlast other requests. */
 function streamingPut(uploadUrl: string, size: number) {
 	let body!: ReadableStreamDefaultController<Uint8Array>;
 	const stream = new ReadableStream<Uint8Array>({ start(controller) { body = controller; } });
@@ -137,7 +129,7 @@ test("removing a file while its bytes are still arriving removes it when the tra
 	transfer.send("ab");
 	await delay(50);
 	assert.equal((await discard(grant.id)).status, 409, "still uploading: the client's answer is unchanged");
-	await delay(300); // longer than any client retry would wait
+	await delay(300);
 	assert.equal((await status(grant.id, chat.id)).status, 404, "never sendable while it transfers");
 	transfer.send("cd");
 	transfer.end();

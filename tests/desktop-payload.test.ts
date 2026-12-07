@@ -1,4 +1,3 @@
-/** Run the real payload-curation script in throwaway repository fixtures. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -46,8 +45,6 @@ function withPayload(test: (fixture: {
 			write(`core-plugins/${id}/LICENSE`, "bundled-license");
 		}
 		write(path.join("scripts", "plugin-loader.cjs"), "exports.load = () => {};\n");
-		// Declaration generation is tested separately. This fixture tests payload
-		// curation, not the TypeScript compiler or the full application sources.
 		write(path.join("scripts", "build-plugin-types.mjs"), `import fs from 'node:fs'; import path from 'node:path'; fs.mkdirSync(process.argv[2], {recursive:true}); fs.writeFileSync(path.join(process.argv[2], 'index.d.ts'), 'export interface Example {}'); fs.writeFileSync(path.join(process.argv[2], 'package.json'), JSON.stringify({version:'1.0.0'}));`);
 		write(path.join("public", "plugin-loader.js"), "export {};\n");
 		for (const file of AUTHORING_DOCS) {
@@ -107,7 +104,6 @@ describe("desktop standalone payload", () => {
 	it("removes traced authoring sources/installers/dev Electron, preserving runtime modules and native binaries", () => {
 		withPayload(({ root, write, run }) => {
 			for (const extra of [path.join("dist", "old.app", "nested.dmg"), path.join("node_modules", "electron", "dist", "electron.exe"), path.join("plugins", "rich-code-blocks", "tests", "browser.mjs")]) {
-				// BOTH copies exist: curation must not touch the real repo's build/runtime.
 				write(extra);
 				write(path.join(STANDALONE, extra));
 			}

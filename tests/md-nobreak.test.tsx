@@ -1,8 +1,3 @@
-/**
- * Punctuation glue (components/md-nobreak.ts): inline code/math and the
- * punctuation touching them render inside one span.lh-nobreak, which the
- * session page keeps on one line. Static render through MessageResponse.
- */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 
@@ -58,12 +53,10 @@ describe("punctuation glue", () => {
 		const { glued, root } = groups("see [`foo()`](https://example.com/x), then");
 		assert.equal(glued.length, 1);
 		const group = root.querySelector(".lh-nobreak")!;
-		// (Streamdown renders links as its link-safety button.)
 		const link = group.querySelector('[data-streamdown="link"]')!;
 		assert.ok(link, "the link itself is inside the group");
 		assert.equal(link.textContent, "foo()", "the link's text is exactly its code");
 		assert.ok(group.textContent!.endsWith(","), "the comma rides beside the link, outside it");
-		// A link with more than the span is not a unit: nothing is pulled in.
 		const mixed = groups("see [the `foo()` call](https://example.com/x), then").root;
 		assert.equal(mixed.querySelector('[data-streamdown="link"]')!.textContent, "the foo() call");
 		assert.equal(mixed.querySelector('.lh-nobreak [data-streamdown="link"]'), null);
