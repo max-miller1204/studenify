@@ -1,4 +1,3 @@
-/** POST /api/whats-new/seen { version }: mark What's new seen for this server and tell every open client. */
 import { emit } from "@/src/core";
 import { writeUpdateRecord } from "@/src/server";
 

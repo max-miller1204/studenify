@@ -1,31 +1,3 @@
-/**
- * POST /api/graph/import — the format-agnostic front door's transport
- * (2026-09-13): raw personal-notes files in, one extraction run
- * per file through the SAME pipeline the sessions use. Multipart form data
- * (field "files"); the pipeline mints a deterministic source id per file
- * path, persists the source record (the file's provenance + the run's usage),
- * and runs
- * extractor → auditor → merger over the raw text.
- *
- * Only file names lib/notes-import-limits.ts gives a kind are taken
- * (docs/specs/extract-more-types.md). A PDF (spotted by its %PDF- header)
- * is converted to Markdown; Office, OpenDocument, RTF, EPUB and notebook
- * files go through item 25's converter; an image is described by the
- * Vision slot inside the pipeline; code is extracted with the code prompt.
- * Notes and code are decoded as UTF-8 unless a zero byte in their first
- * 8 KiB causes refusal (a binary-file heuristic, not complete text or
- * encoding validation). These refusals occur before any source record or
- * model call.
- *
- * A request with the form field "group" is one folder's code: every file is
- * a code file under that folder, and they become ONE source named after it.
- *
- * Small concurrency cap: the model calls are the slow part, and a burst of
- * 25 simultaneous runs would trip provider rate limits — a 3-wide worker
- * pool keeps the run registry (the dock's status chips) and the ledgers
- * healthy. The dock's chips + graph refetch track progress live through
- * /api/graph/status, as with session runs.
- */
 import {
 	convertDocument, conversionFailureMessage, convertPdf, detectDocumentFormat, detectSupportedImageMimeType, DocumentConversionError,
 	extraction, isOleCompound, joinPages, looksBinary, ModelUnavailableError, NotesImportError, sourceDirectory,
@@ -55,29 +27,21 @@ interface ImportResult {
 	ok: boolean;
 	stats?: EmissionStats;
 	error?: string;
-	/** The machine discriminator when ok:false is a config refusal: the BYOK
-	 * models refusal (owner, 2026-09-22), a saved model the catalog dropped
-	 * (model_unavailable) or the provider-key refusal (2026-09-25). Callers
-	 * can branch on it; the import dialog shows the row's message. An
-	 * unreachable subscription is an outage, not setup: import again later. */
 	code?: "models_not_configured" | (typeof MODEL_UNAVAILABLE) | (typeof PROVIDER_KEY_MISSING_CODE) | (typeof SUBSCRIPTION_UNREACHABLE_CODE);
 	missing?: string[];
-	/** Whose key or connection (provider_key_missing, subscription_unreachable). */
 	provider?: string;
 	slots?: string[];
-	/** Shown beside a completed import (every PDF: scanner text may be wrong). */
 	notice?: string;
 }
 
 const MAX_PDF_PAGES = 1000;
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
 
 type NotesInput = Omit<Parameters<typeof extraction.importNotes>[0], "filePath">;
 type NotesFile = { kind: "notes"; input: NotesInput; notice?: string } | { kind: "refused"; error: string };
 const NOT_TEXT = "This file isn't plain text.";
 const OLD_OFFICE = "This is an old binary Office file. Save it as .docx or .pptx first.";
 
-/** Each accepted kind becomes the pipeline's input (spec "Server, per file"). */
 async function readNotesFile(file: File, filePath: string): Promise<NotesFile> {
 	const kind = importKind(file.name);
 	if (!kind) return { kind: "refused", error: UNSUPPORTED_TYPE_MESSAGE };
@@ -85,7 +49,6 @@ async function readNotesFile(file: File, filePath: string): Promise<NotesFile> {
 	const text = () => new TextDecoder().decode(bytes);
 	if (PDF_MAGIC.every((byte, i) => bytes[i] === byte)) return readPdf(bytes);
 	switch (kind) {
-		// A .pdf without the PDF header is read as text, as before item 26.
 		case "pdf":
 		case "notes":
 			return looksBinary(bytes) ? { kind: "refused", error: NOT_TEXT } : { kind: "notes", input: { text: text() } };
@@ -104,7 +67,6 @@ async function readNotesFile(file: File, filePath: string): Promise<NotesFile> {
 				return { kind: "notes", input: { text: converted.text }, ...(converted.truncated ? { notice: "Text was cut at the conversion limits." } : {}) };
 			} catch (error) {
 				if (!(error instanceof DocumentConversionError)) throw error;
-				// The two text-based formats stay useful raw when they don't parse (as `read` does).
 				if (error.reason === "invalid" && (format === "rtf" || format === "ipynb") && !looksBinary(bytes)) return { kind: "notes", input: { text: text() } };
 				return { kind: "refused", error: conversionFailureMessage(file.name, format, error.reason) };
 			}
@@ -147,8 +109,6 @@ export async function POST(request: Request) {
 		return Response.json({ results: [] as ImportResult[], error: "no files" }, { status: 400 });
 	}
 
-	// PR198: folder-relative identity, matched to either browser filename form.
-	// Validate every path before conversions, metadata writes, or model calls.
 	const suppliedPaths = form.getAll("paths");
 	if (suppliedPaths.length > 0 && (suppliedPaths.length !== files.length || suppliedPaths.some((p) => typeof p !== "string"))) {
 		return Response.json({ results: [], error: "Invalid import paths" }, { status: 400 });
@@ -180,7 +140,6 @@ export async function POST(request: Request) {
 	return Response.json({ results });
 }
 
-/** One source through the pipeline, with every failure mapped to its result row. */
 async function runImport(filePath: string, requestIndex: number, input: NotesInput, notice?: string): Promise<ImportResult> {
 	try {
 		sourceDirectory.registerImport(filePath);
@@ -209,7 +168,6 @@ async function runImport(filePath: string, requestIndex: number, input: NotesInp
 	}
 }
 
-/** A folder's code as ONE source named after the folder (spec "Grouped code"). The caps are re-checked here. */
 async function importCodeGroup(group: FormDataEntryValue, files: File[], paths: string[]): Promise<Response> {
 	if (typeof group !== "string" || !validNotesPath(group, group) || group.includes("/")
 		|| files.some((file, i) => importKind(file.name) !== "code" || !paths[i]!.startsWith(`${group}/`))) {
