@@ -1,3 +1,4 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at f9b19a7f. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { composingQuestionKey, pluginQuestionKeySuppressed } from "./plugin-question-keys.ts";
 import { buttonKeepsNativeEnter, setPointerFocusedSidebarControl } from "./enter-submits";
 

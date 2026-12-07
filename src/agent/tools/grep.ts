@@ -1,3 +1,4 @@
+// Ported from pi-coding-agent (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Type } from "typebox";

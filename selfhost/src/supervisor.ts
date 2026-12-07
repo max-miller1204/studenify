@@ -1,3 +1,4 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import { EXIT_DATA_DIR_IN_USE, EXIT_RELAUNCH, LAUNCHER_PROTOCOL, parseChildMessage, type ParentMessage } from "./protocol.ts";

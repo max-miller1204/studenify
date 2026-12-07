@@ -1,3 +1,4 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at 8cf97b5. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use strict";
 
 const { compareVersions, isExactVersion, isNewerVersion, sameReleaseTrack: sameTrack, bridgeNotes } = require("./release-notes.cjs");

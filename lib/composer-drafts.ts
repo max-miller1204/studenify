@@ -1,3 +1,4 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at f9b19a7f. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export const COMPOSER_DRAFT_KEY_PREFIX = "lh:composer-draft:v1:";
 const WRITE_DEBOUNCE_MS = 300;
 export const MAX_COMPOSER_DRAFTS = 50;

@@ -1,3 +1,4 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { QrCode } from "@/selfhost/src/qr.ts";

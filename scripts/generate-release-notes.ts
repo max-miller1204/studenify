@@ -1,4 +1,4 @@
-// Adapted from T3 Code (github.com/pingdotgg/t3code) at 54ad956. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at 54ad956 and df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import { parseArgs } from "node:util";
