@@ -2794,8 +2794,8 @@
 		{
 			"id": "components/session-core.ts:1250",
 			"outcome": "test",
-			"ref": "tests/session-core.test.ts:1749",
-			"reason": "Adoption without absorbing optimistic entries doubles messages; the test asserts content/toolCallId absorption (1739 pins the append-only bail)."
+			"ref": "tests/session-core.test.ts:2039",
+			"reason": "Adoption without absorbing optimistic entries doubles messages; the test drives adoptRecord through appendMessages and asserts the card is not doubled."
 		},
 		{
 			"id": "components/session-core.ts:1277",
