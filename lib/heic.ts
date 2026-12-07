@@ -11,7 +11,6 @@ const JPEG_QUALITY = 0.92;
 
 export type HeicFailure = "too-large" | "unreadable";
 
-/** Finder and some browsers omit the MIME type when dragging HEIC photos. */
 export function isHeicImageFile(file: Pick<File, "name" | "type">): boolean {
 	if (HEIC_IMAGE_MIME_TYPE.test(file.type)) return true;
 	return (file.type === "" || file.type.toLowerCase() === "application/octet-stream") && HEIC_IMAGE_EXTENSION.test(file.name);
@@ -44,7 +43,6 @@ function findHeicMetadataBox(view: DataView, startOffset: number, endOffset: num
 	return null;
 }
 
-/** Refuses photos over 64 megapixels from their metadata, before anything is decoded. */
 export async function validateHeicImageDimensions(file: Blob): Promise<HeicFailure | null> {
 	const metadata = await file.slice(0, MAX_HEIC_METADATA_BYTES).arrayBuffer();
 	const view = new DataView(metadata);
@@ -70,8 +68,6 @@ export async function validateHeicImageDimensions(file: Blob): Promise<HeicFailu
 	return foundImageDimensions ? null : "unreadable";
 }
 
-/** HEIC to JPEG (quality 0.92). The result keeps the original file name so its import path stays
- * `photo.heic`; the server reads the JPEG by its signature. */
 export async function convertHeicToJpeg(file: File): Promise<{ ok: true; file: File } | { ok: false; reason: HeicFailure }> {
 	try {
 		const dimensionError = await validateHeicImageDimensions(file);

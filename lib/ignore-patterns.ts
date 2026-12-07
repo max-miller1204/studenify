@@ -1,11 +1,6 @@
 // Ported from T3 Code (https://github.com/pingdotgg/t3code), apps/server/src/workspace/IgnorePatterns.ts,
 // commit 4ecbe550. MIT License, Copyright (c) 2026 T3 Tools Inc.; the full license text is in
 // lib/ignore-patterns.LICENSE. Unchanged except this header and `createGitignoreFilter` at the end.
-/**
- * Gitignore-syntax matching for `.ignore` files, which git cannot evaluate for us. Patterns come
- * from the repository, so each runs as an NFA over the path (O(pattern × path)): a backtracking
- * regex stalls for seconds on `a*a*a*…b`. POSIX `[:class:]` names are not supported.
- */
 
 type Token =
   | { readonly type: "char"; readonly char: string }
@@ -13,7 +8,6 @@ type Token =
   | { readonly type: "class"; readonly negated: boolean; readonly ranges: ReadonlyArray<string> }
   | { readonly type: "star" }
   | { readonly type: "any" }
-  /** A leading or inner `**` segment: nothing, or anything ending in `/`. */
   | { readonly type: "folders" };
 
 interface Pattern {
@@ -26,7 +20,6 @@ export type IgnoreDecision = "ignored" | "included";
 
 const utf8 = new TextEncoder();
 
-// Git wildcards consume UTF-8 bytes, including inside character classes.
 const globBytes = (value: string) =>
   Array.from(utf8.encode(value), (byte) => String.fromCharCode(byte));
 
@@ -55,7 +48,6 @@ function parseClass(chars: ReadonlyArray<string>, start: number) {
 
 function parseLine(rawLine: string): Pattern | undefined {
   let line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-  // Trailing spaces are dropped unless escaped.
   while (line.endsWith(" ") && !line.endsWith("\\ ")) line = line.slice(0, -1);
   if (line === "" || line.startsWith("#")) return undefined;
   const negated = line.startsWith("!");
@@ -69,8 +61,6 @@ function parseLine(rawLine: string): Pattern | undefined {
 
   const chars = globBytes(line);
   const tokens: Token[] = anchored ? [] : [{ type: "folders" }];
-  // A `[` that never closes leaves every later `[` unclosed too, so one failed scan settles them
-  // all; rescanning the suffix for each would make `[[[[…` quadratic.
   let classesClose = true;
   for (let index = 0; index < chars.length; index += 1) {
     const char = chars[index]!;
@@ -104,14 +94,9 @@ function parseLine(rawLine: string): Pattern | undefined {
   return { tokens, negated, folderOnly };
 }
 
-/**
- * States are token positions. A `folders` token that has consumed part of a segment is `~position`
- * instead: it may only finish after the next `/`, so an inner globstar never matches `xbar` as `bar`.
- */
 function matches(tokens: ReadonlyArray<Token>, path: ReadonlyArray<string>): boolean {
   let states = new Set<number>();
   const add = (set: Set<number>, position: number) => {
-    // Wildcards also match nothing, so reaching one reaches the token after it.
     for (; position <= tokens.length && !set.has(position); position += 1) {
       set.add(position);
       const type = tokens[position]?.type;
@@ -159,7 +144,6 @@ function matches(tokens: ReadonlyArray<Token>, path: ReadonlyArray<string>): boo
 }
 
 export interface IgnoreFile {
-  /** The last pattern that matches decides; `undefined` when none does. */
   readonly decide: (relativePath: string, isFolder: boolean) => IgnoreDecision | undefined;
 }
 
@@ -178,12 +162,6 @@ export function parseIgnoreFile(contents: string): IgnoreFile {
   };
 }
 
-/**
- * LearnHarness addition: git's precedence over a picked folder's `.gitignore` files. `ignoreFiles` maps a
- * folder path (as in `webkitRelativePath`, without a trailing slash) to its parsed `.gitignore`. A path is
- * ignored when it or any folder above it is ignored; for each, the deepest `.gitignore` with a matching
- * pattern decides, and patterns are matched relative to that file's folder.
- */
 export function createGitignoreFilter(ignoreFiles: ReadonlyMap<string, IgnoreFile>): (path: string) => boolean {
   if (ignoreFiles.size === 0) return () => false;
   return (path) => {
