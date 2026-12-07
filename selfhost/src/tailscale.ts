@@ -1,17 +1,10 @@
-/**
- * Tailscale Serve: HTTPS on your tailnet in front of 127.0.0.1:<port>.
- * Never Funnel: Funnel makes the server public; pairing is all that keeps a
- * reachable server private.
- */
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 
-/** The Mac app's own CLI, for when `tailscale` isn't on PATH (the App Store and standalone apps). */
 export const MAC_APP_CLI = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 
 let resolved: string | undefined;
 
-/** `tailscale` on PATH, else the Mac app's CLI when it exists. */
 export function tailscaleBin(platform: string = process.platform, onPath: () => boolean = () => spawnSync("tailscale", ["version"], { encoding: "utf8" }).error === undefined, exists: (file: string) => boolean = fs.existsSync): string {
 	if (platform === "darwin" && !onPath() && exists(MAC_APP_CLI)) return MAC_APP_CLI;
 	return "tailscale";
@@ -20,7 +13,6 @@ export function tailscaleBin(platform: string = process.platform, onPath: () => 
 const tailscale = (args: string[]) => spawnSync((resolved ??= tailscaleBin()), args, { encoding: "utf8" });
 
 export interface TailscaleSelf {
-	/** MagicDNS name without the trailing dot, e.g. box.tailnet.ts.net */
 	dnsName: string;
 }
 

@@ -1,11 +1,3 @@
-/**
- * Signed self-host update feeds (docs/decisions/0001-signed-self-host-updates.md,
- * docs/invariants.md INV-UPDATE-1): every refusal the update panel and the CLI
- * name (no signature, unknown key, bad signature, hash mismatch, preview
- * version, malformed), the spare key, a stale feed, an oversize feed, the
- * verified-signature record a staged version carries (and its tolerant read),
- * and the rollback floor. Signed with throwaway keys (selfhost/scripts/test-keys.ts).
- */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey } from "node:crypto";
@@ -58,7 +50,6 @@ afterEach(() => { fs.rmSync(home, { recursive: true, force: true }); });
 const asset = (sha256 = SHA) => ({ "linux-x64": { url: "https://example.test/a.tar.gz", sha256 } });
 const verify = (bytes: Uint8Array, signature: string | undefined, now?: number) => verifyFeedBytes(bytes, signature, { keys: trusted, ...(now === undefined ? {} : { now }) });
 
-/** The refusal `fn` throws: its code and message. */
 function refusal(fn: () => unknown): FeedRefusal {
 	try {
 		fn();
@@ -190,7 +181,6 @@ describe("feed signatures", () => {
 		fs.writeFileSync(`${file}.sig`, signature);
 		const feed = await fetchLatest(pathToFileURL(file).href, { keys: trusted, retryDelayMs: 0 });
 		assert.equal(feedProvenance(feed)?.keyName, "current");
-		// The publish replaces the two assets one after the other: the second read sees the pair.
 		fs.writeFileSync(`${file}.sig`, signFeed(nightlyFeed(V("20261201", 9), asset())).signature);
 		const racing = fetchLatest(pathToFileURL(file).href, { keys: trusted, retryDelayMs: 50 });
 		setTimeout(() => fs.writeFileSync(`${file}.sig`, signature), 10);
@@ -228,7 +218,6 @@ function buildArchive(dir: string, version: string, extra: Record<string, string
 const archiveFeed = (version: string, file: string, sha256: string, key = testKeys.current): LatestFeed =>
 	verifiedFeed(nightlyFeed(version, { "linux-x64": { url: pathToFileURL(file).href, sha256 } }), key);
 
-/** A version staged by a launcher from before signed feeds: complete, with no record. */
 function stageUnverified(version: string): void {
 	const p = versionPaths(home, version);
 	fs.mkdirSync(path.join(p.dir, "server"), { recursive: true });
@@ -293,7 +282,6 @@ describe("staging from signed feeds", () => {
 
 	it("a cache an older updater unpacked, with a forged record in the receipt's old place, is unverified and staged again before use", async () => {
 		const version = V("20261201", 9);
-		// What the old updater left: the attacker's archive, unpacked whole, record included.
 		stageUnverified(version);
 		const forged = { version, sha256: SHA, keyId: "0".repeat(16), keyName: "current", signedAt: "2026-12-01T00:00:00Z", feedSha256: SHA, verifiedAt: 1 };
 		fs.writeFileSync(path.join(versionPaths(home, version).dir, ".feed-verified"), JSON.stringify(forged));
@@ -314,15 +302,12 @@ describe("staging from signed feeds", () => {
 		await stageVersion(home, archiveFeed(version, file, sha256), "linux-x64");
 		assert.ok(readProvenance(home, version));
 		const nonce = fs.readFileSync(versionPaths(home, version).receiptNonce, "utf8");
-		// The folder is replaced later (an older updater after `lh use --allow-unverified`, by hand): the receipt stays behind.
 		fs.renameSync(versionPaths(home, version).dir, path.join(home, "moved"));
 		stageUnverified(version);
 		assert.equal(readProvenance(home, version), undefined);
 		assert.ok(activationProblem(home, version));
-		// Its archive brought a nonce file: any value but the one only this install has seen.
 		fs.writeFileSync(versionPaths(home, version).receiptNonce, `${"0".repeat(64)}\n`);
 		assert.equal(readProvenance(home, version), undefined);
-		// A link is not the folder's own file, even to the right value.
 		fs.rmSync(versionPaths(home, version).receiptNonce);
 		fs.writeFileSync(path.join(home, "nonce"), nonce);
 		fs.symlinkSync(path.join(home, "nonce"), versionPaths(home, version).receiptNonce);
@@ -334,11 +319,9 @@ describe("staging from signed feeds", () => {
 		const { file, sha256 } = buildArchive(home, version);
 		await stageVersion(home, archiveFeed(version, file, sha256), "linux-x64");
 		const dir = versionPaths(home, version).dir;
-		// The same folder and bytes under a new inode and birth time, as after a remount or another boot's device numbers.
 		fs.cpSync(dir, `${dir}.copy`, { recursive: true });
 		fs.rmSync(dir, { recursive: true });
 		fs.renameSync(`${dir}.copy`, dir);
-		// Files written into the folder after the receipt (where birth time falls back to ctime) don't matter either.
 		fs.writeFileSync(versionPaths(home, version).complete, `${version}\n`);
 		fs.writeFileSync(versionPaths(home, version).assetSha256, `${sha256}\n`);
 		assert.equal(readProvenance(home, version)?.sha256, sha256);
@@ -395,7 +378,6 @@ describe("staging from signed feeds", () => {
 		stageUnverified(version);
 		writeState(home, { protocol: 1, activeVersion: from, badVersions: [] });
 		const { file, sha256 } = buildArchive(home, version);
-		// `lh use` starts a trial of the cached copy while the download is in flight.
 		const onProgress = (phase: string) => {
 			if (phase === "extracting") writeState(home, { protocol: 1, activeVersion: from, badVersions: [], update: { id: "u", fromVersion: from, targetVersion: version, status: "pending", at: 1 } });
 		};
@@ -416,7 +398,6 @@ describe("staging from signed feeds", () => {
 });
 
 describe("installing what install.sh unpacked", () => {
-	/** install.sh's unpacked copy, beside versions/. */
 	function unpack(version: string, file: string): string {
 		const staged = path.join(layout(home).versions, `${version}.install-123`);
 		fs.mkdirSync(staged, { recursive: true });
@@ -458,7 +439,6 @@ describe("installing what install.sh unpacked", () => {
 			assert.equal(fs.readFileSync(versionPaths(home, version).serverEntry, "utf8"), "// old\n");
 			fs.rmSync(staged, { recursive: true });
 		}
-		// Once the switch has ended, it installs.
 		writeState(home, { protocol: 1, activeVersion: from, badVersions: [], update: { id: "u", fromVersion: from, targetVersion: version, status: "rolled-back", at: 2 } });
 		installStagedVersion(home, feed, "linux-x64", fs.readFileSync(file), unpack(version, file));
 		assert.ok(readProvenance(home, version));

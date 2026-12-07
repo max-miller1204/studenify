@@ -1,9 +1,3 @@
-/**
- * Unit tests for the launcher's building blocks: versions and the feed,
- * staging, durable state, backups (copies, not links), log bounding,
- * locks, the child environment, the systemd unit, the launchd agent, the
- * installer and the frozen protocol.
- */
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -39,12 +33,8 @@ describe("versions and feed", () => {
 	});
 
 	it("sorts the first studenify nightly above every 0.7.0 nightly the old repo shipped", () => {
-		// Nightly versions are <package.json version>-nightly.<date>.<run>, and run numbers restart at 1
-		// in max-miller1204/studenify. The old repo shipped 0.7.0 nightlies, so the new repo's first run,
-		// even on the same day, must sort above any of them or installs never update.
 		const { version } = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 		const first = `${version}-nightly.20261205.1`;
-		// A known shipped one, and a far-future one.
 		for (const shipped of ["0.7.0-nightly.20261205.182", "0.7.0-nightly.99991231.99999"]) {
 			assert.ok(compareVersions(first, shipped) > 0, `${first} must sort above ${shipped}`);
 			assert.equal(isNewerVersion(first, shipped), true, shipped);
@@ -139,7 +129,6 @@ function buildArchive(dir: string, version: string, declared = version, server =
 	return { file, sha256: createHash("sha256").update(fs.readFileSync(file)).digest("hex") };
 }
 
-/** A verified feed for one linux-x64 archive (signed with the test keys). */
 const feedFor = (version: string, file: string, sha256: string): LatestFeed =>
 	verifiedFeed(nightlyFeed(version, { "linux-x64": { url: pathToFileURL(file).href, sha256 } }));
 
@@ -214,7 +203,6 @@ describe("staging", () => {
 		const receipts = {
 			kept: `${kept}.json`,
 			orphan: `${gone}.json`,
-			// writeFileDurably's temp file of a receipt being written right now, for a version whose folder is being swapped in.
 			writing: `${gone}.json.${process.pid}.0a1b2c3d.tmp`,
 			abandoned: `${gone}.json.${exited}.0a1b2c3d.tmp`,
 		};
@@ -506,8 +494,6 @@ describe("launchd agent", () => {
 });
 
 describe("frozen handshake", () => {
-	// These shapes must never change: any running launcher has to be able to
-	// trial and commit any newer server. Add new message types instead.
 	it("accepts exactly the protocol-1 messages", () => {
 		assert.deepEqual(parseChildMessage({ type: "request-update", targetVersion: "1.0.0" }), { type: "request-update", targetVersion: "1.0.0" });
 		assert.deepEqual(parseChildMessage({ type: "prepared", updateId: "u" }), { type: "prepared", updateId: "u" });

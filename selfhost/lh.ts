@@ -54,14 +54,10 @@ import { PREVIEW_START, isPreviewServer, parsePrNumber, processStartTime, previe
 import { QrCode } from "./src/qr.ts";
 
 const SELF_DIR = path.dirname(fileURLToPath(import.meta.url));
-/** The version folder this launcher runs from (versions/<v>/selfhost/lh.ts), or "dev". */
 const RUNNING_VERSION = (() => {
 	const versionDirName = path.basename(path.dirname(SELF_DIR));
 	return isExactVersion(versionDirName) ? versionDirName : "dev";
 })();
-
-// ---------------------------------------------------------------------------
-// small helpers
 
 type Flags = { _: string[]; [name: string]: string | boolean | string[] };
 
@@ -89,7 +85,6 @@ const fail = (message: string): never => {
 	process.exit(1);
 };
 
-/** Interactive question. Without a terminal, or with --yes, the default answer is taken. */
 async function ask(question: string, fallback: boolean, flags: Flags): Promise<boolean> {
 	if (flags.yes === true || !process.stdin.isTTY) return fallback;
 	const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -162,9 +157,6 @@ function portFree(port: number): Promise<boolean> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// ---------------------------------------------------------------------------
-// pairing (docs/specs/login-pairing.md)
-
 /** T3's renderTerminalQrCode: two QR rows per line with half-block characters. */
 function terminalQr(value: string, margin = 2): string {
 	const qr = QrCode.encodeText(value, QrCode.Ecc.MEDIUM);
@@ -182,7 +174,6 @@ function terminalQr(value: string, margin = 2): string {
 	return rows.join("\n");
 }
 
-/** Write a one-time link into the server's store and print it (works with the server stopped). */
 function printPairingLink(home: string, config: LhConfig, label?: string): { local: string } {
 	const link = createPairingLink(layout(home).data, label ? { label } : {});
 	const local = pairingUrl(`http://127.0.0.1:${config.port}`, link.code);
@@ -190,8 +181,6 @@ function printPairingLink(home: string, config: LhConfig, label?: string): { loc
 		? pairingUrl(`https://${config.tailscale.hostname}:${config.tailscale.port}`, link.code)
 		: undefined;
 	const expires = new Date(link.expiresAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-	// The links for other devices print last, right above the code, so a short
-	// terminal still shows them; 127.0.0.1 works only on the server machine.
 	out(`Pair a device: open a link below, or scan the QR code.`);
 	out(`On this machine only:`);
 	out(`  ${local}`);
@@ -208,13 +197,11 @@ const isWsl = () => {
 	try { return /microsoft/i.test(fs.readFileSync("/proc/version", "utf8")); } catch { return false; }
 };
 
-/** Open a URL in this machine's browser when there is a desktop session. */
 function openInBrowser(url: string): boolean {
 	if (process.platform === "darwin") {
-		// Over SSH this would open on the Mac's own screen and spend the one-time code there.
 		if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return false;
 		const child = spawn("open", [url], { detached: true, stdio: "ignore" });
-		child.on("error", () => { /* best effort */ });
+		child.on("error", () => { });
 		child.unref();
 		return true;
 	}
@@ -222,7 +209,7 @@ function openInBrowser(url: string): boolean {
 	const opened = spawnSync("sh", ["-c", "command -v xdg-open"], { encoding: "utf8" });
 	if (opened.status !== 0) return false;
 	const child = spawn("xdg-open", [url], { detached: true, stdio: "ignore" });
-	child.on("error", () => { /* best effort */ });
+	child.on("error", () => { });
 	child.unref();
 	return true;
 }
@@ -233,24 +220,19 @@ async function pairCommand(flags: Flags): Promise<void> {
 	printPairingLink(home, readConfig(home), typeof flags.label === "string" ? flags.label : undefined);
 }
 
-/** `lh update` calls /api/updates/*, so it writes itself a hidden 5 minute session. */
 async function withCliSession<T>(home: string, fn: (authorization: string) => Promise<T>): Promise<T> {
 	const dataDir = layout(home).data;
 	const { token, session } = issueSession(dataDir, { method: "cli", hidden: true, ttlMs: CLI_SESSION_TTL_MS, client: { label: "lh", deviceType: "unknown" } });
 	try {
 		return await fn(`Bearer ${token}`);
 	} finally {
-		try { revokeSession(dataDir, session.id); } catch { /* it expires on its own */ }
+		try { revokeSession(dataDir, session.id); } catch { }
 	}
 }
 
-/** The backup taken when switching away from `version` most recently, if any. */
 function backupFrom(home: string, version: string): string | undefined {
 	return listBackups(home).filter((dir) => path.basename(dir).startsWith(`${version}-`)).at(-1);
 }
-
-// ---------------------------------------------------------------------------
-// __service: the systemd or launchd entry point
 
 async function acquireHomeLock(lockPath: string): Promise<Lock> {
 	const deadline = Date.now() + 2 * 60_000;
@@ -337,14 +319,10 @@ async function runService(): Promise<void> {
 	};
 	process.on("SIGTERM", () => onSignal("SIGTERM"));
 	process.on("SIGINT", () => onSignal("SIGINT"));
-	setInterval(() => { /* keep the event loop alive between children */ }, 1 << 30);
+	setInterval(() => { }, 1 << 30);
 	await supervisor.start(request);
 }
 
-// ---------------------------------------------------------------------------
-// self-tests
-
-/** A newer launcher proves it loads and can read this home before taking over. */
 function selftestLauncherCommand(): void {
 	const home = lhHome();
 	const state = readState(home);
@@ -352,7 +330,6 @@ function selftestLauncherCommand(): void {
 	out(`ok launcher protocol ${LAUNCHER_PROTOCOL}${state ? `, active ${state.activeVersion}` : ""}`);
 }
 
-/** CI archive smoke: boot this archive's server with its bundled Node in a throwaway home. */
 async function selftestArchive(flags: Flags): Promise<void> {
 	const root = path.dirname(SELF_DIR);
 	const node = path.join(root, "node", "bin", "node");
@@ -395,18 +372,6 @@ async function selftestArchive(flags: Flags): Promise<void> {
 	finish(1, "selftest: /api/health never answered within 120s");
 }
 
-// ---------------------------------------------------------------------------
-// install + user commands
-
-/**
- * Called by install.sh. With --staged it runs from the archive install.sh
- * unpacked beside versions/ (`<v>.install-<pid>`), after install.sh checked the
- * feed's signature and the archive's SHA-256: this version checks them again
- * with its own trusted keys, and only then replaces versions/<v> with the
- * unpacked copy and writes its receipt (release.ts installStagedVersion).
- * Without flags it runs from an installed version folder (install.sh found
- * that version already running) and only registers it.
- */
 async function installCommand(flags: Flags): Promise<void> {
 	const home = lhHome();
 	let version = RUNNING_VERSION;
@@ -505,7 +470,6 @@ async function upCommand(flags: Flags): Promise<void> {
 	if (config.tailscale.enabled) out("Only devices on your tailnet can reach the HTTPS address.");
 	out("Pair another device with `lh pair`. Never turn on Tailscale Funnel.");
 	if (started && process.stdout.isTTY && flags.open !== false) {
-		// Wait for the server so the browser doesn't land on a refused connection.
 		const deadline = Date.now() + 60_000;
 		while (Date.now() < deadline && !(await health(config))?.ok) await sleep(1000);
 		if (openInBrowser(local)) out("Opened the local link in your browser.");
@@ -517,7 +481,6 @@ async function statusCommand(): Promise<void> {
 	const state = requireState(home);
 	const config = readConfig(home);
 	const service = serviceManager();
-	// Signed in, so a failed update's error text is included.
 	const h = await withCliSession(home, (authorization) => fetchHealth(config.port, 5_000, authorization)).catch(() => health(config));
 	out(`Home:      ${home}`);
 	out(`Service:   ${service.displayName} (${service.state()})`);
@@ -543,7 +506,6 @@ async function statusCommand(): Promise<void> {
 	for (const url of urls(config)) out(`URL:       ${url}`);
 }
 
-/** What `lh update` (a check only) says after the status line: how to go on from it. */
 function updateCheckHint(status: string | undefined): string | null {
 	if (status === "available") return "Download it with Download in the app (the update button or Settings → General), or run `lh update --now` to download and install it now.";
 	if (status === "downloaded") return "It installs when you click Install in the app, or run `lh update --now`.";
@@ -559,11 +521,9 @@ async function updateCommand(flags: Flags): Promise<void> {
 		const route = flags.now === true ? "install" : "check";
 		const response = await withCliSession(home, (authorization) => fetch(`http://127.0.0.1:${config.port}/api/updates/${route}`, { method: "POST", headers: { Authorization: authorization } }));
 		const parsed: unknown = await response.json().catch(() => null);
-		// Any body shape (none, null, an array): read only the fields that are there.
 		const body = (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}) as { status?: string; version?: string | null; message?: string | null; error?: unknown; feedRefusal?: unknown };
 		if (!response.ok) fail(`the server refused the update ${route} (HTTP ${response.status})${typeof body.error === "string" && body.error ? `: ${body.error}` : ""}`);
 		out(`${body.status ?? "unknown"}${body.version ? ` ${body.version}` : ""}${body.message ? `: ${body.message}` : ""}`);
-		// A refused feed beside an offer or download kept from before: the refusal, and no hint to go on with it.
 		const refused = typeof body.feedRefusal === "string" && body.feedRefusal && body.feedRefusal !== body.message ? body.feedRefusal : null;
 		if (refused) out(refused);
 		if (typeof feedWarning(parsed) === "string") out(`Warning: ${feedWarning(parsed)}`);
@@ -571,13 +531,11 @@ async function updateCommand(flags: Flags): Promise<void> {
 		return;
 	}
 	if (flags.now !== true) {
-		// A check only, as with a running server: nothing downloads or restarts without --now.
 		out("The server isn't answering; checking the feed from the launcher.");
 		const feed = await fetchLatest(config.feedUrl ?? DEFAULT_FEED_URL);
 		const warning = staleFeedWarning(feed.signedAt, Date.now());
 		if (warning) out(`Warning: ${warning}`);
 		if (compareVersions(feed.version, state.activeVersion) <= 0) { out(`Already on the newest version (${state.activeVersion}).`); return; }
-		// The server's own line for a version marked bad (src/server/self-update.ts): never offered.
 		if (state.badVersions.includes(feed.version)) { out(`up-to-date: Version ${feed.version} failed to start earlier and is skipped.`); return; }
 		out(`available ${feed.version}`);
 		out("Run `lh update --now` to download and install it through the launcher.");
@@ -596,7 +554,6 @@ async function updateCommand(flags: Flags): Promise<void> {
 	out(`Switching to ${feed.version}. Follow it with \`lh logs update -f\`.`);
 }
 
-/** The stale-feed warning in a GET/POST /api/updates answer (src/server/self-update.ts feedWarning). */
 function feedWarning(body: unknown): string | null {
 	const value = body !== null && typeof body === "object" ? (body as { feedWarning?: unknown }).feedWarning : undefined;
 	return typeof value === "string" && value ? value : null;
@@ -607,7 +564,6 @@ async function switchCommand(target: string, flags: Flags, label: string): Promi
 	const state = requireState(home);
 	if (!isInstalled(home, target)) fail(`Version ${target} isn't installed. Installed: ${installedVersions(home).join(", ")}`);
 	if (target === state.activeVersion) { out(`Already running ${target}.`); return; }
-	// The rollback floor: never back onto code no signed feed vouched for, unless asked by name.
 	const problem = activationProblem(home, target);
 	const allowUnverified = flags["allow-unverified"] === true;
 	if (problem && !allowUnverified) fail(`${problem} Switching to it would run unverified code. To do it anyway: \`${label === "lh rollback" ? "lh rollback" : `lh use ${target}`} --allow-unverified\`.`);
@@ -664,7 +620,6 @@ async function uninstallCommand(flags: Flags): Promise<void> {
 	const home = lhHome();
 	const keepData = flags["keep-data"] === true;
 	const what = keepData ? "the LearnHarness service and installed versions (your data stays)" : "LearnHarness completely, including ALL your learning data";
-	// --yes confirms an explicit destructive command (unlike the optional restore question in rollback).
 	if (flags.yes !== true && !(await ask(`Remove ${what}?`, false, flags))) { out("Nothing removed."); return; }
 	await downCommand();
 	serviceManager().remove();
@@ -674,14 +629,6 @@ async function uninstallCommand(flags: Flags): Promise<void> {
 	out(keepData ? `Removed. Your data is still in ${layout(home).userdata}.` : "Removed.");
 }
 
-// ---------------------------------------------------------------------------
-// lh preview <N> (docs/specs/pr-previews.md)
-
-/**
- * Run PR <N>'s preview build in the foreground beside the real server, in a
- * home of its own with fresh, empty data. Ctrl+C stops it and deletes it.
- * Not supervised: no IPC channel, so the in-app updater stays off.
- */
 async function previewCommand(flags: Flags): Promise<void> {
 	const pr = parsePrNumber(flags._[1]) ?? fail("usage: lh preview <PR number> [--port N]");
 	const home = lhHome();
@@ -696,20 +643,14 @@ async function previewCommand(flags: Flags): Promise<void> {
 	const arch = currentArch() ?? fail("this platform has no self-hosted builds");
 	const lockPath = previewLockPath(home, pr);
 	const lock = tryAcquireLock(lockPath) ?? fail(`A preview of PR #${pr} is already running.`);
-	// A dropped SSH session closes stdout: writes must never stop the cleanup.
-	for (const stream of [process.stdout, process.stderr]) stream.on("error", () => { /* terminal gone */ });
-	const say = (line = "") => { try { out(line); } catch { /* terminal gone */ } };
+	for (const stream of [process.stdout, process.stderr]) stream.on("error", () => { });
+	const say = (line = "") => { try { out(line); } catch { } };
 	const pHome = previewHome(home, pr);
 	const dirs = layout(pHome);
 	const serveMarker = previewServeMarker(home, pr);
 	let child: ReturnType<typeof spawn> | undefined;
 	let stopping = false;
 	const pidFile = previewPidPath(home, pr);
-	/**
-	 * A preview server whose launcher died (OOM, kill -9) keeps running. Stop
-	 * it before its folder goes, but only if it is still this preview's server
-	 * (isPreviewServer), never a process that reused its pid.
-	 */
 	const stopOrphan = async () => {
 		let pid: number;
 		let started: string | undefined;
@@ -723,17 +664,14 @@ async function previewCommand(flags: Flags): Promise<void> {
 		const stopped = valid && ours();
 		if (stopped) {
 			say(`Stopping the PR #${pr} preview server a crashed \`lh preview\` left running (pid ${pid}).`);
-			try { process.kill(pid, "SIGTERM"); } catch { /* already gone */ }
+			try { process.kill(pid, "SIGTERM"); } catch { }
 			const deadline = Date.now() + 15_000;
 			while (ours() && Date.now() < deadline) await sleep(200);
-			if (ours()) { try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ } }
+			if (ours()) { try { process.kill(pid, "SIGKILL"); } catch { } }
 			const killDeadline = Date.now() + 3_000;
 			while (ours() && Date.now() < killDeadline) await sleep(100);
 			if (ours()) fail(`Could not stop the orphaned PR #${pr} preview server (pid ${pid}).`);
 		}
-		// A dying process loses its environment before the kernel closes its
-		// files, so its listening socket can outlive ours() for a moment,
-		// whether we stopped it or found it already dying.
 		const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
 		if (stopped || (valid && alive())) {
 			const portDeadline = Date.now() + 5_000;
@@ -741,12 +679,11 @@ async function previewCommand(flags: Flags): Promise<void> {
 		}
 		fs.rmSync(pidFile, { force: true });
 	};
-	/** Turn off the Tailscale port the marker names, and delete the preview's folder. */
 	const clearPreview = () => {
 		try {
 			const servedPort = Number(fs.readFileSync(serveMarker, "utf8").trim());
 			if (Number.isInteger(servedPort) && servedPort > 0) serveOff(servedPort);
-		} catch { /* not served */ }
+		} catch { }
 		fs.rmSync(serveMarker, { force: true });
 		fs.rmSync(pidFile, { force: true });
 		fs.rmSync(pHome, { recursive: true, force: true });
@@ -778,7 +715,6 @@ async function previewCommand(flags: Flags): Promise<void> {
 		child.kill("SIGTERM");
 		setTimeout(() => child?.kill("SIGKILL"), 15_000).unref();
 	};
-	// Until the orphan exits, let interrupts leave its marker for the next run.
 	await stopOrphan();
 	clearPreview();
 	for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, stop);
@@ -801,7 +737,6 @@ async function previewCommand(flags: Flags): Promise<void> {
 	if (stopping) return;
 	try {
 		if (config.tailscale.enabled) {
-			// Persist the port before enabling Serve so crash recovery can remove it.
 			fs.writeFileSync(serveMarker, `${config.tailscale.port}\n`, { mode: 0o600, flush: true });
 			const ts = tailscaleAvailable() ? serveOn(config.tailscale.port, config.port) : { ok: false, output: "tailscale is not running" };
 			if (!ts.ok) {
@@ -827,14 +762,13 @@ async function previewCommand(flags: Flags): Promise<void> {
 	child.once("error", (error) => { if (!stopping) abort(`Could not start the preview server: ${error.message}`); });
 	child.once("exit", (code, signal) => {
 		if (stopping) return;
-		try { process.stderr.write(`${logTail()}\n`); } catch { /* terminal gone */ }
+		try { process.stderr.write(`${logTail()}\n`); } catch { }
 		abort(`The preview server exited (${signal ?? `code ${code}`}).`);
 	});
 
-	child.stdin?.on("error", () => { /* the child exit handler reports startup errors */ });
+	child.stdin?.on("error", () => { });
 	if (child.pid) {
 		try {
-			// The server waits for "start", so it is still the process we spawned.
 			const started = process.platform === "linux" ? undefined : processStartTime(child.pid);
 			fs.writeFileSync(pidFile, `${child.pid}\n${started ? `${started}\n` : ""}`, { mode: 0o600, flush: true });
 			child.stdin?.end("start");
@@ -846,7 +780,7 @@ async function previewCommand(flags: Flags): Promise<void> {
 	const deadline = Date.now() + 120_000;
 	while (!stopping && !(await fetchHealth(config.port, 3_000).catch(() => undefined))?.ok) {
 		if (Date.now() > deadline) {
-			try { process.stderr.write(`${logTail()}\n`); } catch { /* terminal gone */ }
+			try { process.stderr.write(`${logTail()}\n`); } catch { }
 			abort("The preview never became healthy within 120s.");
 		}
 		await sleep(500);
@@ -856,10 +790,10 @@ async function previewCommand(flags: Flags): Promise<void> {
 	say(`PR #${pr} preview ${feed.version} (${feed.sha.slice(0, 12)}) is running, with fresh, empty data:`);
 	for (const url of urls(config)) say(`  ${url}`);
 	say("");
-	try { printPairingLink(pHome, config, `PR #${pr} preview`); } catch { /* terminal gone */ }
+	try { printPairingLink(pHome, config, `PR #${pr} preview`); } catch { }
 	say(`Server log: ${dirs.serverLog}`);
 	say("Your real server, its data and its updates are untouched. Ctrl+C stops the preview and deletes it.");
-	setInterval(() => { /* stay up until Ctrl+C */ }, 1 << 30);
+	setInterval(() => { }, 1 << 30);
 }
 
 const HELP = `lh: run LearnHarness as a self-hosted server

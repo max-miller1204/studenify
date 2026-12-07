@@ -1,21 +1,3 @@
-/**
- * A test-key build of the self-host archive (docs/decisions/0001-signed-self-host-updates.md):
- * the same build as the nightly's bundle job, except that both the server and
- * the launcher trust throwaway test keys instead of the real ones.
- *
- *   node selfhost/scripts/test-build.ts --keys <test-keys.json> --version <V> --out <dir> [--node-dir <dir>]
- *
- * <test-keys.json> comes from `feed-fixture.ts keys`. The build swaps
- * selfhost/src/trusted-keys.ts for a copy that starts with TEST_BUILD_BANNER
- * (the server bundles it through release.ts, and the archive copies it), runs
- * `npm run build` with LH_VERSION=<V> (the version is inlined, so each version
- * is its own build), scripts/build-server.mjs and package-archive.ts, and puts
- * the real file back however the build ends. --node-dir is the Node runtime
- * the archive ships; by default, the one running this script.
- *
- * Shipped builds can't trust other keys at run time: no environment variable
- * or flag changes TRUSTED_FEED_KEYS.
- */
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -27,7 +9,6 @@ import { readTestKeys, renderTrustedKeysModule, TEST_BUILD_BANNER, trustedTestKe
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 export const TRUSTED_KEYS_FILE = path.join(REPO, "selfhost", "src", "trusted-keys.ts");
 
-/** Run `build` with trusted-keys.ts swapped for one trusting `keysFile`'s test keys, then put it back. */
 export function withTestKeys<T>(keysFile: string, build: () => T): T {
 	const original = fs.readFileSync(TRUSTED_KEYS_FILE, "utf8");
 	if (original.startsWith(TEST_BUILD_BANNER)) {

@@ -1,10 +1,3 @@
-/**
- * Publishing signed feeds (docs/decisions/0001-signed-self-host-updates.md):
- * make-feed carries the previous feed's notes over only when its signature
- * verifies, and feed-check promotes only a signed feed, the highest signed
- * version among the candidates that verify, never replacing a signed pointer
- * with an unsigned or older one. Signed with throwaway keys (signed-feeds.ts).
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -69,7 +62,6 @@ describe("feed-check", () => {
 	});
 
 	it("promotes the highest signed version whatever order the releases come in, so a republished older release can't win", () => {
-		// The list as a republish leaves it: the older release published last, so first.
 		const decision = choose(candidate(V(1), testKeys.current, false), [candidate(V(2)), candidate(V(4), testKeys.unknown), candidate(V(3)), candidate(V(1))]);
 		assert.equal(decision.action, "promote");
 		assert.equal(decision.action === "promote" && decision.tag, `v${V(3)}`);

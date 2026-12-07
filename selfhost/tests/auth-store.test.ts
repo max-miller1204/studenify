@@ -1,4 +1,3 @@
-/** The login store shared by the server and `lh` (docs/specs/login-pairing.md). */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -218,7 +217,6 @@ describe("sessions", () => {
 		const cli = issueSession(data, { method: "cli", hidden: true, ttlMs: 5 * 60_000, client: { deviceType: "unknown" }, now: issued });
 		const claims = JSON.parse(Buffer.from(token.split(".")[0]!, "base64url").toString());
 		assert.equal(claims.exp, issued + thirtyDays, "the old token carries a 30 day exp");
-		// sessions.json as the 30 day build wrote it (this build already reads it as never expiring).
 		const file = path.join(authDir(data), "sessions.json");
 		const stored = JSON.parse(fs.readFileSync(file, "utf8"));
 		stored.sessions[0].expiresAt = new Date(issued + thirtyDays).toISOString();

@@ -48,17 +48,13 @@ export interface ChildHandle {
 	send(message: ParentMessage): void;
 	onMessage(cb: (message: unknown) => void): void;
 	onExit(cb: (code: number | null, signal: string | null) => void): void;
-	/** SIGTERM, then SIGKILL after a grace period. Resolves on exit. */
 	stop(): Promise<void>;
 }
 
 export interface UpdateRequestMarker {
 	targetVersion: string;
-	/** Restore this snapshot (a backups/ path) before starting the target. */
 	restoreBackup?: string;
-	/** `lh use` may pick a version previously marked bad. */
 	allowBad?: boolean;
-	/** `lh use --allow-unverified`: the target may lack a verified-signature record. */
 	allowUnverified?: boolean;
 	reason?: string;
 }
@@ -68,7 +64,6 @@ export interface SupervisorDeps {
 	readState(): ServiceState;
 	writeState(state: ServiceState): void;
 	isInstalled(version: string): boolean;
-	/** Why the launcher must not switch to `version` (a preview, no verified-signature record), or undefined. */
 	activationProblem(version: string): string | undefined;
 	spawnChild(version: string, role: ChildRole, trialUpdateId?: string): ChildHandle;
 	health(): Promise<{ ok: boolean; idle?: boolean; version?: string }>;
@@ -80,14 +75,12 @@ export interface SupervisorDeps {
 	prune(state: ServiceState): void;
 	minLauncherProtocolOf(version: string): number;
 	selftestLauncher(version: string): Promise<boolean>;
-	/** True once no other server holds the data folder lock. */
 	dataFolderFree(): boolean;
 	log(line: string): void;
 	now(): number;
 	setTimeout(cb: () => void, ms: number): unknown;
 	clearTimeout(handle: unknown): void;
 	exit(code: number): void;
-	/** Version of the launcher code this process is running. */
 	runningLauncherVersion: string;
 }
 
@@ -124,7 +117,6 @@ export class Supervisor {
 		this.#timer = undefined;
 	}
 
-	/** Entry point after the home lock is held and markers are cleared. */
 	async start(request?: UpdateRequestMarker): Promise<void> {
 		const pending = this.#state.update?.status === "pending" ? this.#state.update : undefined;
 		if (pending) {
@@ -143,8 +135,6 @@ export class Supervisor {
 		}
 		this.#startActive();
 	}
-
-	// -- active child ---------------------------------------------------------
 
 	#startActive(): void {
 		if (this.#stopping) return;
@@ -204,8 +194,6 @@ export class Supervisor {
 		else if (message.type === "prepared") await this.#handlePrepared(child, message.updateId);
 	}
 
-	// -- request validation (before stopping anything) ------------------------
-
 	#validate(target: string, options: { requireNewer: boolean; allowBad: boolean; allowUnverified: boolean }): string | undefined {
 		if (this.#state.update?.status === "pending") return "Another server update is already pending.";
 		if (!isExactVersion(target)) return "The requested target is not an exact version.";
@@ -231,7 +219,6 @@ export class Supervisor {
 		const update: UpdateRecord = { id: randomUUID(), fromVersion: this.#state.activeVersion, targetVersion: target, status: "pending", at: this.#deps.now() };
 		let problem: string | undefined;
 		try {
-			// Checked and recorded under the versions lock, so no folder is replaced in between.
 			problem = withVersionsLock(this.#deps.home, () => {
 				const problem = this.#validate(target, { requireNewer: true, allowBad: false, allowUnverified: false });
 				if (problem) return problem;
@@ -257,7 +244,6 @@ export class Supervisor {
 		const update: UpdateRecord = { id: randomUUID(), fromVersion: this.#state.activeVersion, targetVersion: target, status: "pending", at: this.#deps.now(), ...(allowUnverified ? { allowUnverified: true } : {}) };
 		let problem: string | undefined;
 		try {
-			// Checked and recorded under the versions lock, so no folder is replaced in between.
 			problem = withVersionsLock(this.#deps.home, () => {
 				const problem = this.#validate(target, { requireNewer: false, allowBad: request.allowBad === true, allowUnverified });
 				if (problem) return problem;
@@ -284,8 +270,6 @@ export class Supervisor {
 		this.#startTrial(update);
 	}
 
-	// -- trial ----------------------------------------------------------------
-
 	async #beginTrial(): Promise<void> {
 		const update = this.#state.update;
 		if (!update || update.status !== "pending" || this.#stopping) return;
@@ -298,9 +282,6 @@ export class Supervisor {
 		this.#startTrial(withBackup);
 	}
 
-	/** A pending trial whose target can't be verified now is not resumed: the snapshot (if the trial
-	 *  got as far as taking one) is restored and the active version starts. Not marked bad: staged
-	 *  again from a signed feed, it can be offered again. */
 	#refusePending(update: UpdateRecord, reason: string): void {
 		this.#deps.log(`[launcher] Not resuming the pending update to ${update.targetVersion}: ${reason}`);
 		if (update.backup && fs.existsSync(update.backup)) {
@@ -344,7 +325,7 @@ export class Supervisor {
 			try {
 				const health = await this.#deps.health();
 				healthy = health.ok && (!health.version || health.version === update.targetVersion);
-			} catch { /* retry */ }
+			} catch { }
 			if (!healthy) await new Promise<void>((resolve) => this.#deps.setTimeout(resolve, HEALTH_RETRY_MS));
 		}
 		if (this.#child !== child) return;
@@ -373,7 +354,7 @@ export class Supervisor {
 		const repointError = this.#deps.repoint(update.targetVersion);
 		if (repointError) this.#deps.log(`[launcher] Could not repoint the service at ${update.targetVersion}: ${repointError}`);
 		if (update.targetVersion !== this.#deps.runningLauncherVersion) {
-			try { writeFileDurably(layout(this.#deps.home).restartPending, `${update.targetVersion}\n`); } catch { /* informational */ }
+			try { writeFileDurably(layout(this.#deps.home).restartPending, `${update.targetVersion}\n`); } catch { }
 		}
 		try { this.#deps.prune(next); } catch (error) { this.#deps.log(`[launcher] Pruning failed: ${String(error)}`); }
 		void this.#maybeRelaunch(update.targetVersion);
@@ -397,8 +378,6 @@ export class Supervisor {
 		if (repointError) this.#deps.log(`[launcher] Could not repoint the service at ${this.#state.activeVersion}: ${repointError}`);
 		this.#startActive();
 	}
-
-	// -- launcher protocol: relaunch only when a version requires it ----------
 
 	async #maybeRelaunch(version: string): Promise<void> {
 		if (this.#relaunchArmed) return;
@@ -426,9 +405,6 @@ export class Supervisor {
 		await poll();
 	}
 
-	// -- deliberate stop -------------------------------------------------------
-
-	/** SIGTERM/SIGINT: the caller writes .service-stopping first (synchronously). */
 	async stop(): Promise<void> {
 		if (this.#stopping) return;
 		this.#stopping = true;

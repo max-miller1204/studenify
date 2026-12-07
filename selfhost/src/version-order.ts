@@ -1,7 +1,3 @@
-/**
- * Version order, shared by the launcher, the server (through release.ts)
- * and the web app (the sidebar update control). No imports: client-safe.
- */
 // Versions: <x.y.z>-nightly.<YYYYMMDD>.<run> (T3's scheme), plus plain x.y.z.
 
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d{8})\.(\d+))?$/;
@@ -10,7 +6,6 @@ export function isExactVersion(version: string): boolean {
 	return VERSION_RE.test(version);
 }
 
-/** Negative, zero or positive like a sort comparator. Unknown shapes compare as equal-to-nothing (throw). */
 export function compareVersions(a: string, b: string): number {
 	const pa = VERSION_RE.exec(a);
 	const pb = VERSION_RE.exec(b);
@@ -19,7 +14,6 @@ export function compareVersions(a: string, b: string): number {
 		const d = Number(pa[i]) - Number(pb[i]);
 		if (d !== 0) return d;
 	}
-	// A plain release sorts after its own prereleases (semver).
 	if (!pa[4] && pb[4]) return 1;
 	if (pa[4] && !pb[4]) return -1;
 	if (!pa[4] || !pb[4]) return 0;
@@ -28,13 +22,10 @@ export function compareVersions(a: string, b: string): number {
 	return Number(pa[6]) - Number(pb[6]);
 }
 
-/** True when both are exact versions and `a` is newer. Never throws. */
 export function isNewerVersion(a: string | null | undefined, b: string | null | undefined): boolean {
 	return !!a && !!b && isExactVersion(a) && isExactVersion(b) && compareVersions(a, b) > 0;
 }
 
-/** The release track of an exact version: its prerelease label ("nightly", "preview"), or "" for a
- *  plain release. Null for anything that isn't an exact version. */
 export function releaseTrack(version: string | null | undefined): string | null {
 	const match = version ? VERSION_RE.exec(version) : null;
 	return match ? (match[4] ?? "") : null;

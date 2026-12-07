@@ -1,11 +1,3 @@
-/**
- * Release feed, versions, staging and service state, shared by the `lh`
- * launcher and the LearnHarness server (src/server/self-update.ts), so the
- * logic exists once. The launcher needs it when the server is down
- * (install, `lh update --now`); the server uses it for in-app updates.
- *
- * Node built-ins only, erasable TypeScript only (see protocol.ts).
- */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
@@ -31,13 +23,8 @@ import { compareVersions, isExactVersion } from "./version-order.ts";
 
 export const STATE_PROTOCOL = 1;
 
-// Versions live in version-order.ts (no imports, so the web app can use it too).
 export { compareVersions, isExactVersion };
 
-// ---------------------------------------------------------------------------
-// Platform
-
-/** Every arch the nightly builds. Old launchers read only the keys they know, so adding one is safe. */
 export const ARCHES = ["linux-x64", "linux-arm64", "darwin-arm64"] as const;
 export type Arch = (typeof ARCHES)[number];
 
@@ -47,9 +34,6 @@ export function currentArch(platform: string = process.platform, arch: string = 
 	if (platform === "darwin" && arch === "arm64") return "darwin-arm64";
 	return undefined;
 }
-
-// ---------------------------------------------------------------------------
-// Feed: latest.json on the fixed `nightly` release.
 
 export const DEFAULT_FEED_URL = "https://github.com/max-miller1204/studenify/releases/download/nightly/latest.json";
 
@@ -62,17 +46,13 @@ export interface FeedAsset {
 export interface FeedNote {
 	version: string;
 	publishedAt: string;
-	/** Plain sentences; `**Label.** detail` renders the label bold. */
 	items: string[];
 	/** The generated summary's counts, "12 changes from 2 contributors" (T3's release header). Optional: older feeds have none. */
 	stats?: string;
-	/** A summary paragraph, in place of items ("3 bug fixes." when no change got a highlight). */
 	intro?: string;
-	/** The summary's last line, "Plus 3 more bug fixes.". */
 	footer?: string;
 }
 
-/** Bounds for the optional summary fields: longer ones are dropped. */
 export const FEED_NOTE_LIMITS = { stats: 120, intro: 600, footer: 220 } as const;
 
 function summaryField(value: unknown, limit: number): string | undefined {
@@ -81,7 +61,6 @@ function summaryField(value: unknown, limit: number): string | undefined {
 	return text && text.length <= limit ? text : undefined;
 }
 
-/** latest.json keeps the notes of this many newest nightlies (the same 30 nightly.yml keeps). */
 export const FEED_NOTES_KEEP = 30;
 
 export interface LatestFeed {
@@ -89,14 +68,11 @@ export interface LatestFeed {
 	tag: string;
 	sha: string;
 	publishedAt: string;
-	/** When the nightly's signing job signed this feed (ISO time). Signed feeds only. */
 	signedAt?: string;
-	/** The release track the signature vouches for ("nightly"). Signed feeds only. */
 	track?: string;
 	launcherProtocol: number;
 	minLauncherProtocol: number;
 	assets: Partial<Record<Arch, FeedAsset>>;
-	/** Newest first. Optional: older feeds have none, and old readers ignore it. */
 	notes?: FeedNote[];
 }
 
@@ -138,7 +114,6 @@ export function parseFeed(value: unknown): LatestFeed {
 	return feed;
 }
 
-/** Notes never break an update: malformed entries are dropped, not thrown. */
 export function parseFeedNotes(value: unknown): FeedNote[] {
 	if (!Array.isArray(value)) return [];
 	const seen = new Set<string>();
@@ -162,29 +137,24 @@ export function parseFeedNotes(value: unknown): FeedNote[] {
 	return notes;
 }
 
-/** This release's entry first, then the previous feed's, deduped by version, newest FEED_NOTES_KEEP kept. */
 export function mergeFeedNotes(entry: FeedNote, previous: readonly FeedNote[]): FeedNote[] {
 	const merged = [entry, ...previous.filter((note) => note.version !== entry.version)];
 	merged.sort((a, b) => compareVersions(b.version, a.version));
 	return merged.slice(0, FEED_NOTES_KEEP);
 }
 
-/** Bytes received so far and the total from Content-Length (null when the server doesn't say). */
 export type DownloadBytes = (received: number, total: number | null) => void;
 
-/** The URL isn't there (HTTP 404, or no such file), as opposed to unreachable. */
 class MissingUrl extends Error {}
 
 interface ReadOptions {
 	signal?: AbortSignal;
 	onBytes?: DownloadBytes;
-	/** Refuse (malformed) a body larger than this, without reading the rest. */
 	maxBytes?: number;
 }
 
 const tooLarge = (url: string, maxBytes: number) => new FeedRefusal("malformed", `${url} is larger than ${maxBytes} bytes.`);
 
-/** Read a URL (https: or file:) as bytes. */
 async function readUrl(url: string, { signal, onBytes, maxBytes }: ReadOptions = {}): Promise<Buffer> {
 	if (url.startsWith("file:")) {
 		let bytes: Buffer;
@@ -205,10 +175,7 @@ async function readUrl(url: string, { signal, onBytes, maxBytes }: ReadOptions =
 	return readBody(response, onBytes, maxBytes === undefined ? undefined : { maxBytes, url });
 }
 
-/** A response's whole body, reporting each chunk as it arrives (the sidebar's download ring).
- *  With a limit, a body past `maxBytes` is refused as soon as it is known to be. */
 export async function readBody(response: Response, onBytes?: DownloadBytes, limit?: { maxBytes: number; url: string }): Promise<Buffer> {
-	// A compressed transfer's Content-Length counts the compressed bytes, not the ones read here.
 	const encoded = (response.headers.get("content-encoding") ?? "identity").toLowerCase() !== "identity";
 	const length = Number(response.headers.get("content-length"));
 	const total = !encoded && Number.isSafeInteger(length) && length > 0 ? length : null;
@@ -236,20 +203,16 @@ export async function readBody(response: Response, onBytes?: DownloadBytes, limi
 	return Buffer.concat(chunks);
 }
 
-/** What a verified feed's signature vouches for, kept beside the parsed feed (never on it, so a
- *  copied or hand-made feed object carries none). stageVersion records it for the version it stages. */
 export interface FeedProvenance {
 	keyId: string;
 	keyName: string;
 	signedAt: string;
 	track: string;
-	/** SHA-256 of the exact latest.json bytes that were signed. */
 	feedSha256: string;
 }
 
 const provenanceOf = new WeakMap<LatestFeed, FeedProvenance>();
 
-/** The provenance of a feed verifyFeedBytes returned, or undefined for any other feed object. */
 export function feedProvenance(feed: LatestFeed): FeedProvenance | undefined {
 	return provenanceOf.get(feed);
 }
@@ -257,17 +220,10 @@ export function feedProvenance(feed: LatestFeed): FeedProvenance | undefined {
 const sha256Hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 export interface VerifyOptions {
-	/** The trusted keys; this build's (trusted-keys.ts) by default. */
 	keys?: readonly FeedKey[];
-	/** Epoch ms, for the clock-skew check. */
 	now?: number;
 }
 
-/**
- * A signed feed: the signature over these exact bytes first, then the strict
- * schema (signedAt, track, https: or file: archive URLs), then the track
- * (nightly only). Throws a FeedRefusal naming the reason.
- */
 export function verifyFeedBytes(bytes: Uint8Array, signature: string | undefined, options: VerifyOptions = {}): LatestFeed {
 	if (bytes.byteLength > FEED_MAX_BYTES) throw new FeedRefusal("malformed", `latest.json is larger than ${FEED_MAX_BYTES} bytes.`);
 	const key = verifyFeedSignature(bytes, signature, options.keys ?? trustedFeedKeys());
@@ -289,12 +245,9 @@ export function verifyFeedBytes(bytes: Uint8Array, signature: string | undefined
 
 export interface FetchFeedOptions extends VerifyOptions {
 	signal?: AbortSignal;
-	/** The nightly publish replaces latest.json and its signature one after the other: a missing or
-	 *  mismatched signature is read again once, this long after (default 3 s). */
 	retryDelayMs?: number;
 }
 
-/** A feed URL's latest.json and latest.json.sig, verified (verifyFeedBytes). */
 export async function fetchLatest(feedUrl: string = DEFAULT_FEED_URL, options: FetchFeedOptions = {}): Promise<LatestFeed> {
 	const { signal } = options;
 	const attempt = async () => {
@@ -316,14 +269,11 @@ export async function fetchLatest(feedUrl: string = DEFAULT_FEED_URL, options: F
 	}
 }
 
-/** A feed nobody signed, parsed only: `lh preview` alone reads these, and says so. */
 export async function fetchUnverifiedFeed(feedUrl: string, signal?: AbortSignal): Promise<LatestFeed> {
 	const body = await readUrl(feedUrl, { signal, maxBytes: FEED_MAX_BYTES });
 	return parseFeed(JSON.parse(body.toString("utf8")));
 }
 
-/** One exact nightly's own latest.json, uploaded beside its archives: the
- *  feed URL with the `nightly` tag swapped for `v<version>` (as previewFeedUrl does). */
 export function releaseFeedUrl(version: string, nightlyFeedUrl: string = DEFAULT_FEED_URL): string {
 	if (!isExactVersion(version)) throw new Error("The requested target is not an exact version.");
 	const match = /^(.*\/)nightly\/latest\.json$/.exec(nightlyFeedUrl);
@@ -331,7 +281,6 @@ export function releaseFeedUrl(version: string, nightlyFeedUrl: string = DEFAULT
 	return `${match[1]}v${version}/latest.json`;
 }
 
-/** Update everything pins one exact version: read that release's own signed feed, never the moving pointer. */
 export async function fetchRelease(version: string, nightlyFeedUrl: string = DEFAULT_FEED_URL, options: FetchFeedOptions = {}): Promise<LatestFeed> {
 	const feed = await fetchLatest(releaseFeedUrl(version, nightlyFeedUrl), options);
 	if (feed.version !== version || feed.tag !== `v${version}`) throw new Error(`The release feed for ${version} names ${feed.version}.`);
@@ -356,12 +305,8 @@ export function writeFileDurably(file: string, contents: string): void {
 		const dir = fs.openSync(path.dirname(file), "r");
 		try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); }
 	} catch {
-		/* directory fsync is best effort */
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Service state (runtime/service-state.json). Only the launcher writes it.
 
 export type UpdateStatus = "pending" | "committed" | "rolled-back" | "failed";
 
@@ -371,11 +316,8 @@ export interface UpdateRecord {
 	targetVersion: string;
 	status: UpdateStatus;
 	reason?: string;
-	/** Snapshot to restore if the trial fails. */
 	backup?: string;
-	/** `lh use --allow-unverified`: the target may lack a verified-signature record. */
 	allowUnverified?: boolean;
-	/** Epoch ms of the last status change. */
 	at: number;
 }
 
@@ -430,9 +372,6 @@ export function writeState(home: string, state: ServiceState): void {
 	writeFileDurably(layout(home).state, `${JSON.stringify({ ...state, protocol: STATE_PROTOCOL }, null, 2)}\n`);
 }
 
-// ---------------------------------------------------------------------------
-// Installed versions
-
 export function isInstalled(home: string, version: string): boolean {
 	const p = versionPaths(home, version);
 	try {
@@ -442,39 +381,20 @@ export function isInstalled(home: string, version: string): boolean {
 	}
 }
 
-/**
- * What vouched for a version: a receipt in runtime/feed-receipts/<v>.json,
- * written only by staging code here, after the signed feed and the archive
- * verify, and never inside versions/ (an archive unpacked by any updater,
- * older ones included, can only write there). The receipt holds a random
- * nonce, written at the same time into the version folder as .receipt-nonce
- * after the archive was unpacked there, over any file of that name the archive
- * brought. Every updater, older ones included, unpacks into a new folder and
- * renames it into place, so a folder replaced later (by an older updater, by
- * hand) holds only what its archive brought: never the nonce, which nothing
- * outside this install has seen. A missing, unreadable or mismatched receipt
- * or nonce reads as unverified, never as an error: the launcher won't switch
- * to that version without `--allow-unverified`, and staging it again from a
- * verified feed writes a new receipt.
- */
 export interface ProvenanceRecord {
 	version: string;
-	/** The archive's SHA-256, as the signed feed named it. */
 	sha256: string;
 	keyId: string;
 	keyName: string;
 	signedAt: string;
 	feedSha256: string;
-	/** Epoch ms when it was staged. */
 	verifiedAt: number;
 }
 
 interface Receipt extends ProvenanceRecord {
-	/** 32 random bytes as hex, also in versions/<v>/.receipt-nonce. */
 	nonce: string;
 }
 
-/** versions/<v>/.receipt-nonce, when it is a plain file holding a nonce. */
 function folderNonce(home: string, version: string): string | undefined {
 	const file = versionPaths(home, version).receiptNonce;
 	try {
@@ -501,13 +421,10 @@ export function readProvenance(home: string, version: string): ProvenanceRecord 
 	return { version, sha256: sha256 as string, keyId: keyId as string, keyName, signedAt, feedSha256: feedSha256 as string, verifiedAt: typeof verifiedAt === "number" ? verifiedAt : 0 };
 }
 
-/** Write the receipt for versions/<v> as it is now on disk: a fresh nonce into the folder, over
- *  whatever an archive put at that name, then the receipt holding the same nonce. */
 function writeReceipt(home: string, record: ProvenanceRecord): void {
 	const file = versionPaths(home, record.version).receiptNonce;
 	const nonce = randomBytes(32).toString("hex");
 	fs.rmSync(file, { recursive: true, force: true });
-	// wx: a link put at this name after the rm is never followed.
 	const fd = fs.openSync(file, "wx", 0o600);
 	try {
 		fs.writeSync(fd, `${nonce}\n`);
@@ -519,19 +436,11 @@ function writeReceipt(home: string, record: ProvenanceRecord): void {
 	writeFileDurably(receiptPath(home, record.version), `${JSON.stringify(receipt, null, 2)}\n`);
 }
 
-/** Run `fn` holding runtime/versions.lock: version folders are replaced, and the launcher checks a
- *  switch's target and records it as pending, only under it. */
 export function withVersionsLock<T>(home: string, fn: () => T): T {
 	const lock = layout(home).versionsLock;
 	return withFileLock(lock, fn, { timedOut: () => new Error(`Another LearnHarness process is replacing a version or starting a switch (${lock} is held); try again.`) });
 }
 
-/**
- * Put `source` (an unpacked copy beside versions/) in place as versions/<v>, holding the versions
- * lock: the state is read again there, and a version that became active or either end of a
- * pending switch meanwhile is left as it is. The old folder is moved aside and removed after the
- * lock is let go. With a record, the receipt is written; with `complete`, .install-complete.
- */
 function replaceVersionFolder(home: string, version: string, source: string, record: ProvenanceRecord | undefined, complete: boolean): void {
 	const final = versionDir(home, version);
 	const aside = `${final}.replaced-${process.pid}`;
@@ -542,7 +451,6 @@ function replaceVersionFolder(home: string, version: string, source: string, rec
 				? `${version} became the running version meanwhile; its folder is left as it is.`
 				: `a switch between ${state?.update?.fromVersion} and ${state?.update?.targetVersion} started meanwhile, so ${version}'s folder is left as it is. Try again once \`lh status\` shows it finished.`);
 		}
-		// The old receipt goes first: a crash past this point leaves the version unverified.
 		removeReceipt(home, version);
 		fs.rmSync(aside, { recursive: true, force: true });
 		if (fs.existsSync(final)) fs.renameSync(final, aside);
@@ -557,7 +465,6 @@ export function removeReceipt(home: string, version: string): void {
 	fs.rmSync(receiptPath(home, version), { force: true });
 }
 
-/** Versions whose folders must not be replaced: the active one, and both ends of a pending switch. */
 export function versionsInUse(state: ServiceState | undefined): Set<string> {
 	const inUse = new Set<string>();
 	if (!state) return inUse;
@@ -573,13 +480,10 @@ function readStateTolerantly(home: string): ServiceState | undefined {
 	try { return readState(home); } catch { return undefined; }
 }
 
-/** Installed, with a verified-signature record: what the launcher may switch to. */
 export function isVerifiedInstall(home: string, version: string): boolean {
 	return isInstalled(home, version) && readProvenance(home, version) !== undefined;
 }
 
-/** Why the launcher must not switch to `version`, or undefined when it may: a preview, or no
- *  verified-signature record (staged before this install checked signatures, or never verified). */
 export function activationProblem(home: string, version: string): string | undefined {
 	try {
 		checkUpdateTrack(version, UPDATE_TRACK);
@@ -592,7 +496,6 @@ export function activationProblem(home: string, version: string): string | undef
 	return undefined;
 }
 
-/** The SHA-256 of the archive `version` was staged from, when it was recorded. */
 export function stagedAssetSha256(home: string, version: string): string | undefined {
 	try {
 		const value = fs.readFileSync(versionPaths(home, version).assetSha256, "utf8").trim();
@@ -622,31 +525,13 @@ const run = (file: string, args: string[]) =>
 
 export interface StageOptions {
 	signal?: AbortSignal;
-	/** Never install these (state.badVersions). */
 	badVersions?: readonly string[];
 	onProgress?: (phase: "downloading" | "verifying" | "extracting") => void;
-	/** The archive's bytes as they arrive. */
 	onBytes?: DownloadBytes;
-	/** Stage again a version installed from another archive than the feed names (its recorded
-	 *  SHA-256 differs), unless it is the active version. */
 	replaceStale?: boolean;
-	/** `lh preview` only: stage a feed nobody signed. It records no provenance, so the launcher
-	 *  never switches to it. */
 	allowUnverified?: boolean;
 }
 
-/**
- * Download the arch tarball, check its SHA-256 against the signed feed,
- * extract it into versions/<v>.tmp, check its VERSION file, rename it into
- * place, write the version's receipt (runtime/feed-receipts, readProvenance)
- * and .install-complete, recording the archive's SHA-256. `feed` must come
- * from verifyFeedBytes (fetchLatest, fetchRelease) unless allowUnverified,
- * which writes no receipt. Idempotent: an installed version with a valid
- * receipt returns at once, unless replaceStale finds it staged from another
- * archive. An installed copy without one (staged before this install checked
- * signatures, or by an older updater) is staged again from the verified feed.
- * The active version is never replaced, and neither end of a pending switch.
- */
 export async function stageVersion(home: string, feed: LatestFeed, arch: Arch, options: StageOptions = {}): Promise<string> {
 	const { version } = feed;
 	if (options.badVersions?.includes(version)) throw new Error(`Version ${version} is marked bad on this install.`);
@@ -705,15 +590,6 @@ export async function stageVersion(home: string, feed: LatestFeed, arch: Arch, o
 	return version;
 }
 
-/**
- * Put in place a version install.sh unpacked into `staged` (a folder beside
- * versions/<v>, from `lh __install --staged`), once the feed verifies, names
- * this version, and names this archive's SHA-256 for `arch`. Only then is
- * versions/<v> replaced, by a rename, and its receipt written. A version that
- * is active, or either end of a pending switch, is never replaced. On a
- * refusal, versions/<v> is untouched and `staged` is left for the caller to
- * remove.
- */
 export function installStagedVersion(home: string, feed: LatestFeed, arch: Arch, archiveBytes: Uint8Array, staged: string): ProvenanceRecord {
 	const provenance = provenanceOf.get(feed);
 	if (!provenance) throw new FeedRefusal("no-signature", `the feed naming ${feed.version} was not verified against a trusted signature.`);
