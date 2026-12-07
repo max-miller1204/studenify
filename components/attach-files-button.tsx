@@ -11,9 +11,6 @@ import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, useOp
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
-/** Picked files → the rooted paths an editor chips (issue #285), via the
- *  desktop bridge. Same validity rule as drops: a file without a usable
- *  path is skipped, never guessed. */
 export function pathsForFiles(files: Iterable<File>, resolve: (file: File) => string): { paths: string[]; skipped: number } {
 	const paths: string[] = [];
 	let skipped = 0;
@@ -27,8 +24,6 @@ export function pathsForFiles(files: Iterable<File>, resolve: (file: File) => st
 	return { paths, skipped };
 }
 
-/** Center over the paperclip, but clear the whole visible composer, not just
- * its bottom-aligned button. Clamp horizontally and scroll above the dock. */
 export function attachmentPopupPlacement(button: { left: number; right: number }, composer: { top: number }, popupWidth: number, viewport: { width: number; height: number }) {
 	const edge = 8;
 	const gap = 4;
@@ -43,15 +38,10 @@ export function attachmentPopupPlacement(button: { left: number; right: number }
 }
 
 const noSubscribe = () => () => {};
-/** The bridge is fixed for the window's life; the server render is always
- *  the browser case, so hydration never mismatches. */
 function useDesktopPaths(): boolean {
 	return useSyncExternalStore(noSubscribe, () => Boolean(window.lh?.getPathForFile), () => false);
 }
 
-/** The choice menu owns Escape with the same layer law as MenuShell, while
- * retaining its paperclip/composer-specific geometry. Mount separately so a
- * closed button remains safe in standalone/static renders. Notices are passive. */
 function AttachmentPopup({ anchorRef, rootRef, open, close, children }: {
 	anchorRef: RefObject<HTMLButtonElement | null>; rootRef: RefObject<HTMLDivElement | null>;
 	open: boolean; close(): void; children: ReactElement<{ style?: CSSProperties }>;
@@ -72,19 +62,9 @@ function AttachmentPopup({ anchorRef, rootRef, open, close, children }: {
 	</InteractionLayerOwner.Provider>, portal);
 }
 
-/**
- * The attach button (issue #285): the picker's twin of a file drop — files
- * stay where they are and only their quoted paths enter the draft, at the
- * caret of `editorRef` (a PathInput root). Any file type; the agent reads
- * what it can. Desktop only: a browser File has no local path, so there the
- * button explains instead (the drop zone's notice). The separate native
- * folder choice returns the directory itself, including an empty directory.
- * aria-disabled, not disabled, so the tooltip still shows.
- */
 export function AttachFilesButton({ editorRef, upload, uploadFolder, uploadDisabled }: {
 	editorRef: React.RefObject<HTMLDivElement | null>;
 	upload?: (files: File[]) => void;
-	/** Browser uploads: a folder input pick, on every device. */
 	uploadFolder?: (files: File[]) => void;
 	uploadDisabled?: boolean;
 }) {
@@ -101,9 +81,6 @@ export function AttachFilesButton({ editorRef, upload, uploadFolder, uploadDisab
 	const [notice, setNotice] = useState("");
 	const [placement, setPlacement] = useState<ReturnType<typeof attachmentPopupPlacement> | null>(null);
 	const positioned = placement !== null;
-	// Like MenuShell, portal to body with viewport-capped, reanchored placement.
-	// The production chat/new-session docks deliberately clip their children.
-	// Keep notice focus passive; only the choice menu takes keyboard focus.
 	useLayoutEffect(() => {
 		if (!open && !notice) { setPlacement(null); return; }
 		const button = buttonRef.current;
@@ -144,7 +121,7 @@ export function AttachFilesButton({ editorRef, upload, uploadFolder, uploadDisab
 		choosingFolder.current = true;
 		try {
 			const chosen = await choose();
-			if (chosen === null) return; // Native cancellation leaves the draft intact.
+			if (chosen === null) return;
 			const path = directoryReferencePath(chosen);
 			if (editor?.isConnected && editor === editorRef.current) editor.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: [path] }));
 		} catch { setNotice("Could not choose a folder. Try again."); }
@@ -165,7 +142,7 @@ export function AttachFilesButton({ editorRef, upload, uploadFolder, uploadDisab
 					if (!resolve && files.length && !uploadDisabled) upload?.(files);
 					const { paths } = resolve ? pathsForFiles(files, resolve) : { paths: [] };
 					if (paths.length > 0) editorRef.current?.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
-					e.currentTarget.value = ""; // allow re-picking the same file
+					e.currentTarget.value = "";
 				}}
 			/>
 			{uploadMenu && <input

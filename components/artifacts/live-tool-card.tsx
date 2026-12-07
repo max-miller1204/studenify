@@ -6,21 +6,6 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { plainToolText, streamingToolInput, toolActivityLabel } from "@/src/core";
 import type { ArtifactPartProps } from "@/src/core";
 
-/**
- * The LIVE tool-input card (owner, streaming round 2026-10-01): what a
- * tool call looks like while the agent WRITES it. A tool part sits in
- * `input-streaming` for its whole execution (the bridge defers
- * input-available to tool_execution_end), so this card IS the working
- * state — spinner + shimmered activity label in the header (the retired
- * transcript bottom line's text, same recipe as the thinking row), and
- * the streaming input of a tool with declared input fields watchable on
- * expand (any other tool's arguments are never shown). The moment the call
- * settles, the part re-renders through the artifact registry and the
- * quiet settled card replaces this one.
- *
- * The one working-state grammar everywhere (owner): Braille spinner +
- * Shimmer(duration 1) — the thinking row, this card, the sidebar row.
- */
 interface StreamingToolPart {
 	type: string;
 	state: string;
@@ -31,13 +16,8 @@ interface StreamingToolPart {
 export function LiveToolCard({ part }: ArtifactPartProps) {
 	const p = part as StreamingToolPart;
 	const tool = p.type.replace(/^tool-/, "");
-	// Only a tool with declared input fields shows any input while it streams: the
-	// arguments of every other tool may carry hidden data (a problem's solution and
-	// tests), and the settled card decides what of them the learner sees.
 	const shown = streamingToolInput(tool, p.input);
 	const inp = (shown ?? {}) as Record<string, unknown>;
-	// The headline argument (ToolCallCard's rule, shown as given): path for
-	// read/ls, pattern for find/grep, session for list_propositions.
 	let arg = "";
 	if (typeof inp.path === "string" && inp.path) arg = plainToolText(inp.path);
 	else if (typeof inp.pattern === "string" && inp.pattern) arg = plainToolText(inp.pattern);

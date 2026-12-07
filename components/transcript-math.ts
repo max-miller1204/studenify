@@ -6,8 +6,6 @@ const math = createMathPlugin({ singleDollarTextMath: true });
 type KatexOptions = { output?: "html"; errorColor?: string };
 type File = Parameters<Transformer<Root>>[1];
 type RenderKatex = (this: ThisParameterType<Plugin>, options: KatexOptions) => (tree: Root, file: File) => void;
-// @streamdown/math supplies a [rehype-katex, options] tuple. Keep its
-// parsing, error recovery and defaults, changing only the output format.
 const [renderKatex, options] = math.rehypePlugin as [RenderKatex, KatexOptions];
 
 function hasClass(node: Element, name: string): boolean {
@@ -22,8 +20,6 @@ const htmlWithSource: Plugin<[], Root> = function () {
 		const collect = (parent: Root | Element) => {
 			parent.children.forEach((node, index) => {
 				if (node.type !== "element") return;
-				// Display math is <pre><code class=language-math>; rehype-katex
-				// swaps the whole <pre>. Inline math replaces just its own node.
 				const token = node.tagName === "pre"
 					? node.children.find((child): child is Element => child.type === "element" && child.tagName === "code" && hasClass(child, "language-math"))
 					: node;
@@ -34,8 +30,6 @@ const htmlWithSource: Plugin<[], Root> = function () {
 			});
 		};
 		collect(tree);
-		// rehype-katex replaces each token with a single span in place. Reuse
-		// that span rather than keeping a second tree just to recover the TeX.
 		render(tree, file);
 		for (const { parent, index, tex } of sources) {
 			const result = parent.children[index];

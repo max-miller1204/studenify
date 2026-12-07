@@ -4,15 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrganizationAction, SourceDirectory } from "@/src/core";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 
-/**
- * The shared source organization (folders + placements), read and changed
- * through the existing /api/graph/sources route. The session sidebar and the
- * graph's folder filter use this; Chains keeps its own established reader
- * over the same route. Operation-based writes only — never whole-state.
- *
- * A failed read leaves `directory` undefined: callers fall back to their
- * folder-less presentation instead of failing.
- */
 export function useSourceDirectory(enabled: boolean) {
 	const [directory, setDirectory] = useState<SourceDirectory>();
 	const [failure, setFailure] = useState("");
@@ -31,8 +22,6 @@ export function useSourceDirectory(enabled: boolean) {
 			const body = await response.json() as SourceDirectory;
 			if (!controller.signal.aborted && current === version.current) setDirectory(body);
 		} catch {
-			// Keep the last good organization; a transient failure must not
-			// collapse the list into a different shape.
 		}
 	}, []);
 
@@ -55,9 +44,6 @@ export function useSourceDirectory(enabled: boolean) {
 				});
 				const body = await response.json() as { createdFolderId?: unknown; error?: unknown };
 				if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not save folders.");
-				// The acknowledgement describes the directory at commit time; a
-				// later window's write may already be reflected in an SSE read.
-				// Never install the POST snapshot. Reconcile with a fresh GET.
 				await read();
 				setFailure("");
 				return typeof body.createdFolderId === "string" ? body.createdFolderId : undefined;

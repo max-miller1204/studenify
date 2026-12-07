@@ -17,7 +17,6 @@ export interface StartupMessageOffer {
 const plainMarkdown = ["a", "blockquote", "br", "code", "del", "em", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "li", "ol", "p", "pre", "strong", "table", "tbody", "td", "th", "thead", "tr", "ul"];
 let markdownComponents: Components;
 function getMarkdownComponents() {
-	// Resolve lazily, like HostMarkdown, because the shared renderer imports host UI.
 	return markdownComponents ??= {
 		...mdComponents,
 		a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{children}</a> : <>{children}</>,
@@ -27,8 +26,6 @@ function getMarkdownComponents() {
 }
 
 export function StartupMessageBody({ markdown }: { markdown: string }) {
-	// Use the session renderer's prose typography and Markdown styles, while
-	// keeping remote announcements passive (no HTML, embeds, or rich fences).
 	return <MarkdownDisplayOnlyContext.Provider value={true}>
 		<MessageResponse mode="static" skipHtml rehypePlugins={[]} allowedElements={plainMarkdown}
 			plugins={{ cjk: streamdownPlugins.cjk }} components={getMarkdownComponents()} controls={false}
@@ -37,7 +34,7 @@ export function StartupMessageBody({ markdown }: { markdown: string }) {
 				try {
 					const url = new URL(value);
 					if (url.protocol === "https:" && !url.username && !url.password) return url.href;
-				} catch { /* Non-HTTPS or invalid links render as text. */ }
+				} catch { }
 			}}>{markdown}</MessageResponse>
 	</MarkdownDisplayOnlyContext.Provider>;
 }
@@ -74,8 +71,6 @@ export function StartupMessage() {
 			if (controller.getLayer(layerId)) stopWatching();
 			else if (foregroundBusy()) interrupt();
 		});
-		// Share the one request across Strict Mode effect replay. The desktop
-		// process never offers a second message in this launch.
 		request.current ??= bridge.takeStartupMessage().catch(() => null);
 		void request.current.then(result => {
 			if (!active || !result || busy || foregroundBusy() || !document.hasFocus() || Date.now() >= result.deadlineAt) {
@@ -98,8 +93,6 @@ export function StartupMessage() {
 	function dismiss(): CloseOutcome {
 		if (closing.current || !open) return "pending";
 		closing.current = true;
-		// Let the local write settle before closing, but never trap someone
-		// in the dialog if storage has become unwritable.
 		void Promise.resolve(window.lh?.dismissStartupMessage?.(open.message.id)).catch(() => {}).then(() => {
 			open.lease.release();
 			setOpen(null);

@@ -6,9 +6,6 @@ import { streamdownPlugins } from "@/components/ai-elements/message";
 import { MarkdownStrong } from "@/components/md-blocks";
 import { repairMathForDisplay, transformMathDelimiters } from "@/src/core";
 
-// Transform the renderer's parsed Markdown, not a whitespace-flattened source:
-// flattening first destroys code fences and significant spaces in inline code.
-// These are parser-owned nodes; the question/answer source is never modified.
 type PreviewNode = {
 	type: string;
 	value?: string;
@@ -17,8 +14,6 @@ type PreviewNode = {
 	url?: string;
 	data?: { hName: string; hProperties: { title: string; href?: undefined } };
 };
-// Carry link labels through the shared sanitizer without relaxing its schema.
-// The local span renderer consumes this marker; it never becomes a tooltip.
 const linkLabelMarker = "lh-question-preview-link";
 const cutMarker = "lh-question-preview-cut";
 
@@ -52,7 +47,6 @@ function remarkQuestionPreviewPrefix({ cutBeforeMath }: { cutBeforeMath: number 
 						break;
 					case "link":
 					case "linkReference":
-						// Retain link styling/labels, not navigation or safety dialogs.
 						out.push({
 							type: "link", url: "", children: prefix(node.children ?? []),
 							data: { hName: "span", hProperties: { title: linkLabelMarker, href: undefined } },
@@ -96,10 +90,7 @@ const previewComponents = {
 	strong: MarkdownStrong,
 };
 
-/** A single inert line inside the dock's expand button. No block renderers,
- * media, links, copy buttons or streaming block splitting belong in a teaser. */
 export function QuestionPreview({ children }: { children: string }) {
-	// A new question must be measured in full, independently of the old cutoff.
 	return <MeasuredQuestionPreview key={children} source={children} />;
 }
 
@@ -109,8 +100,6 @@ function MeasuredQuestionPreview({ source }: { source: string }) {
 	const previewPlugins = useMemo(() => ({
 		cjk: {
 			...streamdownPlugins.cjk!,
-			// Streamdown caches processors by plugin name + serialized options,
-			// not closure identity. Keep the cutoff in explicit plugin options.
 			remarkPluginsAfter: [...streamdownPlugins.cjk!.remarkPluginsAfter, [remarkQuestionPreviewPrefix, {
 				cutBeforeMath: Number.isFinite(fit.cutBeforeMath) ? fit.cutBeforeMath : null,
 			}]],
@@ -123,15 +112,10 @@ function MeasuredQuestionPreview({ source }: { source: string }) {
 		const slot = slotRef.current;
 		const box = slot.getBoundingClientRect();
 		const height = box.height;
-		if (height <= 0) return; // Hidden/unlaid-out dock: measure when it gains size.
-		// Include KaTeX error fallbacks so their indexes still match inlineMath AST
-		// nodes. Measure actual typesetting, not a list of guessed TeX commands.
+		if (height <= 0) return;
 		const math = [...slot.querySelectorAll<HTMLElement>(".katex, .katex-error")];
 		const tall = math.findIndex((node) => node.getBoundingClientRect().height > height);
 		const content = slot.querySelector<HTMLElement>(".lh-prose");
-		// Nested math can hide overflow from the line's scrollWidth. Compare
-		// against the remaining SLOT, not its intrinsic box: small font overhangs
-		// inside an otherwise roomy line must not produce spurious dots.
 		const overflows = (node: HTMLElement) => node.scrollWidth > Math.ceil(box.right - node.getBoundingClientRect().left);
 		const truncated = tall >= 0 || !!slot.querySelector('[data-preview-cut="true"]') ||
 			!!(content && overflows(content)) || math.some(overflows);
@@ -159,9 +143,6 @@ function MeasuredQuestionPreview({ source }: { source: string }) {
 		};
 	}, []);
 
-	// One compact, math-friendly line, reserved even for an empty teaser. The
-	// absolute content cannot grow the slot. Zero KaTeX leading removes only
-	// extra line-box space: its own struts retain the full, unscaled glyph height.
 	return (
 		<span
 			ref={slotRef}

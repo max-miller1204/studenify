@@ -4,8 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { ModelCatalogRefreshResponse, ModelCatalogResponse } from "@/src/core";
 import { onSettingsSaved } from "@/components/settings-signal";
 
-// Shared stale-while-revalidate catalog. Metadata refreshes retain the last
-// good snapshot; connection changes clear selectable models immediately.
 let catalogCache: ModelCatalogResponse | undefined;
 let catalogError = false;
 let catalogInflight: Promise<void> | undefined;
@@ -31,7 +29,6 @@ function fetchCatalog(revalidate = false): void {
 		.finally(() => { if (generation === catalogGeneration) catalogInflight = undefined; });
 }
 
-/** Explicit settings action, separate from ordinary reads/rereads. */
 export async function refreshRemoteModelCatalog() {
 	const generation = catalogGeneration;
 	const response = await fetch("/api/models", { method: "POST" });
@@ -44,8 +41,6 @@ export async function refreshRemoteModelCatalog() {
 		catalogError = false;
 		publishCatalog();
 	} else {
-		// A settings/connection change superseded this response. Re-read the
-		// local catalog instead of reviving a stale selection or connection.
 		fetchCatalog(true);
 	}
 	return outcome;

@@ -26,8 +26,6 @@ export const PluginsContext = createContext<PluginsContextValue>({
 	uiStore: null,
 });
 
-/** Missing-provider fallback is intentional: independent shells and render tests
- * do not need plugin infrastructure to render. */
 export function usePlugins() {
 	return useContext(PluginsContext);
 }

@@ -21,11 +21,9 @@ export const CHATGPT_PASTE_COPY = {
 	clipboardLabel: "Paste sign-in tab address from clipboard",
 	clipboardDenied: "Clipboard access isn't allowed here. Paste into the field instead.",
 };
-/** Clipboard reads need a secure context (https or loopback) and the async Clipboard API. */
 function canReadClipboard(): boolean {
 	return typeof window !== "undefined" && window.isSecureContext === true && typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function";
 }
-/** The browser is on the machine running LearnHarness, so OpenAI's 127.0.0.1 redirect reaches it. */
 export function loopbackHost(hostname: string): boolean {
 	const host = hostname.toLowerCase();
 	return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
@@ -61,8 +59,6 @@ const Context = createContext({
 	dismissWarning: () => {},
 });
 
-/** UI lifetime spans setup's keys → models transition. Only existing safe controls
- * are used; account IDs remain control values, never displayed account labels. */
 export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 	const bridge = useChatGPTBridge();
 	const web = typeof window !== "undefined" && bridge !== window.lh?.chatgpt;
@@ -80,13 +76,10 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 	const [pasting, setPasting] = useState(false);
 	const [clipboardBlocked, setClipboardBlocked] = useState(false);
 	const [reading, setReading] = useState(false);
-	// This page's own desktop-bridge sign-in is running: its attempt is the only one, so no
-	// paste-back meanwhile. Adopted attempts, and any left once it ends, keep paste-back.
 	const [desktopRunning, setDesktopRunningState] = useState(false);
 	const desktopRunningRef = useRef(false);
 	function setDesktopRunning(running: boolean) { desktopRunningRef.current = running; setDesktopRunningState(running); }
 	const desktopRun = useRef(0);
-	// Bumped by every edit or submit, so a clipboard read that resolves later never overwrites them.
 	const pasteEdits = useRef(0);
 	const pasteField = useRef<HTMLInputElement>(null);
 	const operation = useRef<"login" | "cancel" | "change" | "disconnect" | null>(null);
@@ -150,8 +143,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 			return;
 		}
 		if (next.pending) { attempt.pending = true; attempt.phase = "pending"; return; }
-		// login() normally acknowledges pending immediately; verified completion is
-		// a later status notification. The acknowledgement itself is not success.
 		if (attempt.pending || loginReply) void complete(attempt, next);
 	}
 	receive.current = (value) => {
@@ -186,17 +177,11 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 		setDismissedError(status.error);
 		const owner: Dialog = { kind: "connect" };
 		showDialog(owner);
-		// A sign-in already pending on the server (this page reloaded, or another
-		// tab started it) is adopted: the waiting state, paste-back and Cancel.
 		if (statusRef.current.pending) adoptPending(owner);
-		// The desktop app's window onto a server: one click when there is no choice to make (no saved
-		// account to pick, or Sign in again naming one). Its bridge sign-in starts at once, with the
-		// dialog's waiting state, Cancel and failure handling. Otherwise the dialog asks first.
 		else if (typeof window !== "undefined" && window.lh?.chatgptSignIn && (accountId || statusRef.current.accounts.length === 0)) {
 			void login({ registration: accountId, background: statusRef.current.allowBackgroundUse, backgroundDirty: false });
 		}
 	}
-	/** Takes up a sign-in pending on the server that this page didn't start: the waiting state, paste-back and Cancel. */
 	function adoptPending(owner: Dialog) {
 		loginAttempt.current = { generation: ++generation.current, dialog: owner, registration: "", background: statusRef.current.allowBackgroundUse, backgroundDirty: false, pending: true, phase: "pending" };
 		operation.current = "login"; setBusy(true);
@@ -206,8 +191,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 		const current = dialogRef.current;
 		if (current?.kind === "manage" && current.confirm) { showDialog({ ...current, confirm: false }); setError(null); return "handled-without-close"; }
 		const cancel = loginAttempt.current !== null || statusRef.current.pending;
-		// This page's own desktop sign-in: its cancel ends only that attempt, so one still pending
-		// afterwards is another device's, taken up here rather than reported as a failed cancel.
 		const ownDesktop = desktopRunningRef.current;
 		const intent = ++generation.current;
 		const owner = dialogRef.current;
@@ -216,7 +199,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 		setError(null);
 		setDismissedError(status.error);
 		if (cancel) {
-			// Keep cancellation serialized even after login's pending IPC reply.
 			operation.current = "cancel"; setBusy(true);
 			const request = ++statusSequence.current;
 			void bridge?.cancel().then(async (value: unknown) => {
@@ -230,7 +212,7 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 					next = refresh === statusSequence.current ? publishStatus(current) : statusRef.current;
 				} else next = publishStatus(value);
 				if (next && !next.pending) {
-					setDismissedError(value.error); // Dismiss only this cancellation's error, not a newer failure.
+					setDismissedError(value.error);
 					if (dialogRef.current === owner) showDialog(null);
 				} else if (next && ownDesktop) {
 					setDismissedError(value.error);
@@ -263,8 +245,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 				next = refresh === statusSequence.current ? publishStatus(current) : statusRef.current;
 			} else next = publishStatus(value);
 			if (!next) return;
-			// Dismissed status warnings belong to an earlier action. Only a new
-			// disconnect outcome (or an explicit IPC error envelope above) reopens one.
 			const failure = [value.error, next.error].find((message) => message && (kind === "disconnect" || message !== dismissedError)) ?? null;
 			if (kind === "disconnect" && !next.accounts.some((a) => a.id === target)) {
 				if (dialogRef.current === owner) {
@@ -276,7 +256,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 		} catch { if (mounted.current && intent === generation.current) setError(CONTROL_ERROR); }
 		finally { if (intent === generation.current) { operation.current = null; if (mounted.current) setBusy(false); } }
 	}
-	/** `draft`: the dialog's choices, or openConnect's own when it starts at once (its state isn't set yet). */
 	async function login(draft = { registration, background, backgroundDirty }) {
 		const owner = dialogRef.current;
 		if (!bridge || operation.current || !status.available || status.pending || owner?.kind !== "connect") return;
@@ -293,17 +272,12 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 			try { value = await bridge.login(draft.registration || undefined); }
 			finally { if (viaDesktop && mounted.current && run === desktopRun.current) setDesktopRunning(false); }
 			if (!owns(attempt) || attempt.phase === "consent") return;
-			// This page's desktop sign-in ended without signing in. Another device's attempt may
-			// still be pending on the server: take it up at once, with paste-back.
 			if (viaDesktop && isStatus(value) && value.error) {
 				if (request === statusSequence.current) publishStatus(value);
 				setError(value.error); finish(attempt);
 				if (value.pending && dialogRef.current === owner) adoptPending(owner);
 				return;
 			}
-			// Never publish an old acknowledgement over a newer event. If events
-			// coalesced past pending before the acknowledgement arrived, read the
-			// current backend state after it rather than losing that completion.
 			if (request !== statusSequence.current && isStatus(value)) {
 				if (value.error) { setError(value.error); finish(attempt); return; }
 				attempt.pending = true; attempt.phase = "pending";
@@ -315,11 +289,7 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 			if (!next) { finish(attempt); return; }
 			reconcile(next, true);
 		} catch { if (owns(attempt)) { setError(CONTROL_ERROR); finish(attempt); } }
-		// No finally: pending OAuth outlives this IPC promise. Only its status
-		// completion, failure, or explicit cancellation releases the attempt.
 	}
-	/** Paste-back keeps the attempt pending on a wrong address; a verified one
-	 * finishes through the same status reconciliation as the loopback redirect. */
 	async function submitPaste() {
 		const attempt = loginAttempt.current;
 		if (!bridge || pasting || !pasted.trim() || !attempt) return;
@@ -328,14 +298,13 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 		setPasting(true); setPasteError(null);
 		try {
 			const value: unknown = await bridge.complete(pasted);
-			if (!owns(attempt)) return; // A late reply never touches a newer attempt.
+			if (!owns(attempt)) return;
 			if (!isStatus(value)) { setPasteError(replyError(value)); return; }
 			setPasted("");
 			if (request === statusSequence.current) receive.current(value);
 		} catch { if (owns(attempt)) setPasteError(CONTROL_ERROR); }
 		finally { if (owns(attempt)) setPasting(false); }
 	}
-	/** Fills the field only; the user still chooses Finish sign-in. */
 	async function pasteFromClipboard() {
 		const attempt = loginAttempt.current;
 		if (!attempt || clipboardBlocked || reading) return;
@@ -348,7 +317,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 			if (owns(attempt)) { setClipboardBlocked(true); pasteField.current?.focus(); }
 		} finally { if (owns(attempt)) setReading(false); }
 	}
-	// The desktop app's window onto a server signs in through its bridge: the callback reaches this computer.
 	const desktopSignIn = typeof window !== "undefined" && !!window.lh?.chatgptSignIn;
 	const sameMachine = !web || desktopSignIn || (typeof window !== "undefined" && loopbackHost(window.location?.hostname ?? ""));
 	const context = {
@@ -437,7 +405,6 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 
 function ContinueButton({ onClick, disabled, testid = "chatgpt-login" }: { onClick: () => void; disabled: boolean; testid?: string }) {
 	return <Button type="button" variant="outline" size="sm" data-testid={testid} onClick={onClick} disabled={disabled} className="cursor-pointer disabled:cursor-not-allowed">
-		{/* Official unmodified mark; existing secondary button hover/focus treatment. */}
 		{/* eslint-disable-next-line @next/next/no-img-element */}
 		<img src="/siwc/chatgpt-logo-white.svg" width="16" height="16" alt="" aria-hidden="true" />
 		Continue with ChatGPT
@@ -448,7 +415,6 @@ function AccountDialog({ children, onClose, busy }: { children: React.ReactNode;
 	return <ConnectionDialog label="ChatGPT account" testid="chatgpt-account-dialog" backdropTestid="chatgpt-dialog-backdrop" onClose={onClose} busy={busy}>{children}</ConnectionDialog>;
 }
 
-/** Shared compact settings/setup row; account selection precedes the quiet action. */
 export function ChatGPTConnection({ labelClassName }: { setup?: boolean; labelClassName?: string } = {}) {
 	const ui = useContext(Context);
 	const active = ui.status.accounts.find((a) => a.id === ui.status.activeId && a.connected);
@@ -464,7 +430,6 @@ export function ChatGPTConnection({ labelClassName }: { setup?: boolean; labelCl
 	</div>;
 }
 
-/** Contextual consent discovery belongs beside background model choices only. */
 export function ChatGPTBackgroundAccess({ provider }: { provider: string | undefined }) {
 	const ui = useContext(Context);
 	const account: Account | undefined = ui.status.accounts.find((a) => a.id === ui.status.activeId && a.connected);

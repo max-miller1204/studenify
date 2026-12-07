@@ -5,7 +5,6 @@ import type { PluginSurfaceTarget } from "@/src/core";
 import { useInteractionLayers } from "./interaction-layers";
 import { findSurfaceBoundary, registerSurfaceBoundary } from "./plugin-surface-targets";
 
-/** A re-entered (even hide-retained) view always receives a fresh target. */
 export function usePageSurfaceBoundary({ active, viewKey, bodyRef }: {
 	active: boolean;
 	viewKey: string;
@@ -23,8 +22,6 @@ export function usePageSurfaceBoundary({ active, viewKey, bodyRef }: {
 	return active && current?.viewKey === viewKey && findSurfaceBoundary(current.target) ? current.target : undefined;
 }
 
-/** Floating page chrome shares only its own plugin surfaces' integer rank.
- * Callers render it after the body; newer pane pickers keep their higher rank. */
 export function useSurfaceChromeStyle(target: PluginSurfaceTarget | undefined): CSSProperties | undefined {
 	const controller = useInteractionLayers();
 	const layers = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
@@ -37,9 +34,6 @@ export function useSurfaceChromeStyle(target: PluginSurfaceTarget | undefined): 
 	return order ? { zIndex: 100 + order } : undefined;
 }
 
-/** Geometry and coverage for page views, without a separate stacking context.
- * Frames share the host main pane's isolated paint stratum with pane pickers;
- * global body dialogs remain above it even when a view opens asynchronously. */
 export function SurfaceRegion({ target, children }: { target: PluginSurfaceTarget | undefined; children?: ReactNode }) {
 	const controller = useInteractionLayers();
 	const [stack, setStack] = useState<HTMLDivElement | null>(null);

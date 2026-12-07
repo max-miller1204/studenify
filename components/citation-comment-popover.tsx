@@ -12,14 +12,11 @@ import { PATH_SOURCE_ATTRIBUTE } from "./path-input-dom";
 import { UPDATE_CITATION_EVENT, type UpdateCitationDetail } from "./path-input";
 import { resolveCitationRange } from "./selection-text";
 
-/** The comment popover for one composer citation: anchored to the cited
- *  tutor text (highlighted while open), else to the chip. */
 export function CitationCommentPopover({ target, transcript, composer, onClose, onSend }: {
 	target: CitationEditTarget;
 	transcript: HTMLElement | null;
 	composer: () => HTMLElement | null;
 	onClose: () => void;
-	/** Save-and-send: the composer's own send, run after the link updates. */
 	onSend: () => void;
 }) {
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -53,7 +50,7 @@ export function CitationCommentPopover({ target, transcript, composer, onClose, 
 		if (andSend) onSend();
 	};
 	const cancel = () => {
-		if (target.fresh) update(null); // a just-cited chip leaves with its spaces
+		if (target.fresh) update(null);
 		onClose();
 	};
 	const dismiss = (reason: CommentDismissal): CloseOutcome => {
@@ -67,7 +64,6 @@ export function CitationCommentPopover({ target, transcript, composer, onClose, 
 	const dismissRef = useRef(dismiss);
 	dismissRef.current = dismiss;
 
-	// The cited words stay highlighted while the comment is being written.
 	useEffect(() => {
 		const range = sourceRange();
 		return range ? highlightRange("lh-citation-comment", range) : undefined;

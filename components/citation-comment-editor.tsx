@@ -18,7 +18,6 @@ export type CommentDismissal = "escape" | "outside" | "focus-out";
 
 export function commentDismissalOutcome({ reason, draft, saved }: {
 	reason: CommentDismissal;
-	/** null = nothing typed since opening. */
 	draft: string | null;
 	saved: string | undefined;
 }): "close" | "commit" | "keep-open" {
@@ -37,7 +36,6 @@ export function commentKeyAction(event: { key: string; shiftKey: boolean; metaKe
 
 export function CitationCommentEditor({ initial, onDraftChange, onSave, onCancel }: {
 	initial: string | undefined;
-	/** Every keystroke, so the dismissal policy can commit what was typed. */
 	onDraftChange: (draft: string) => void;
 	onSave: (comment: string, andSend: boolean) => void;
 	onCancel: () => void;

@@ -7,7 +7,6 @@ import { navigateTreeRows } from "./tree-navigation";
 import { useOptionalInteractionLayers, isInteractionElementVisible } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
-/** Private widget validation: validate the full controlled update before mounting. */
 export function validatePluginTree(tree: PluginTreeProps): void {
 	const columns = new Set<string>();
 	for (const column of tree.columns ?? []) {
@@ -32,7 +31,6 @@ function Content({ value, renderContent }: { value: PluginTreeContent; renderCon
 	return typeof value === "string" ? value : renderContent(value);
 }
 
-/** Native presentation and root-local row navigation; content keeps its own controls. */
 export function PluginTree({ label, rows, header, columns = [], signal, onError, renderContent }: PluginTreeProps & {
 	signal: AbortSignal;
 	onError?: (error: unknown) => void;

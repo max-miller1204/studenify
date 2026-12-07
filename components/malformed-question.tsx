@@ -2,9 +2,6 @@
 
 import { Button } from "@/components/ui/button";
 
-/** Recovery belongs to the transcript, never the answer dock. The caller
- * only offers it for the current saved malformed batch, not failed/aborted
- * generations or historical attempts. */
 export function MalformedQuestion({ onRetry, disabled, reason }: {
 	onRetry?: () => void;
 	disabled?: boolean;

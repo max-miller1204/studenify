@@ -3,20 +3,6 @@
 import { ChevronRight } from "lucide-react";
 import { capToolText, plainToolText, toolStepHeadline, toolStepInput, toolStepOutput, type ArtifactPartProps } from "@/src/core";
 
-/**
- * The generic tool-call card (sources v1, 2026-09-19): a quiet, collapsed
- * one-liner per synchronous tool call — the tool name plus the headline
- * argument — expandable to the full input and output. The user's spec:
- * "at least the tool name; for read, the file name; everything collapsed
- * by default; not distracting — background stuff." Unregistered tools
- * still render nothing (chat.tsx's registry default); this card is only
- * for the tools in TOOL_STEPS (src/core/tool-steps.ts), where the call IS
- * worth a trace in the transcript. Long input, output and error text shows
- * its start, with a note of how much (capToolText).
- */
-
-/** A step's text, cut by capToolText with its bidirectional controls escaped, and its note
- *  when it was cut. */
 function Capped({ text, className }: { text: string; className: string }) {
 	const { text: shown, note } = capToolText(text);
 	return (

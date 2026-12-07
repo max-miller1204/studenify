@@ -41,8 +41,6 @@ export function useChainNavigation(rootRef: RefObject<HTMLDivElement | null>, se
 			pendingEnter.current = null; highlight(key, true);
 		} else highlight(active.current);
 	});
-	// Reattach with the current render's refs; handlers always read the visible
-	// rows rather than maintaining a second, potentially stale hierarchy.
 	useEffect(() => {
 		if (!enabled) return;
 		const root = rootRef.current;
@@ -54,7 +52,7 @@ export function useChainNavigation(rootRef: RefObject<HTMLDivElement | null>, se
 			const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-chain-nav-row]") : null;
 			if (row) highlight(row.dataset.chainNavRow!);
 			else if (event.target instanceof Element && event.target.closest('[data-testid="source-root-drop"]')) {
-				event.preventDefault(); // do not refocus the tabindex=-1 table after blur
+				event.preventDefault();
 				pendingEnter.current = null; pendingFocus.current = null; highlight(null);
 				const focused = document.activeElement;
 				if (focused && root?.contains(focused) && "blur" in focused) (focused as HTMLElement).blur();
@@ -68,8 +66,6 @@ export function useChainNavigation(rootRef: RefObject<HTMLDivElement | null>, se
 			const fromSearch = target === searchRef.current;
 			if (fromSearch ? event.key !== "ArrowDown" : target?.closest('input:not([type="checkbox"]),textarea,[contenteditable="true"]')) return;
 			if (event.key === " ") {
-				// Rich statement actions own Space; row/checkbox selection and
-				// the existing disclosure/arrow contracts remain unchanged.
 				if (target?.closest('button,a[href],[role="button"]') &&
 					(!target.closest("[data-chain-nav-row]") || target.closest("[data-chain-statement]"))) return;
 				const row = readRows().find((row) => row.key === active.current);

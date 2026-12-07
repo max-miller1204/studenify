@@ -7,30 +7,12 @@ import { EditableSourceName, SOURCE_DRAG_TYPE, SourceDragRow } from "@/component
 import { cn } from "@/lib/utils";
 import { isMenuKey, sidebarStopProps, swallowNextContextMenu } from "@/components/sidebar-keyboard";
 
-/**
- * Session-sidebar folders (approved plan): the shared source organization
- * shown as a compact Chains-style tree. Clicking a folder row only opens or
- * closes it; right-click opens the folder menu (owned by the sidebar);
- * dragging reuses the Chains source/folder drag payload.
- */
-
-/** Indent per tree level: the chevron (14px) + its gap (4px), so a child
- * starts under its parent's folder icon — Chains' alignment rule without its
- * checkbox column. */
 export const SIDEBAR_TREE_INDENT = 18;
 export const sidebarRowPadding = (depth: number) => 12 + depth * SIDEBAR_TREE_INDENT;
-/** The chevron glyph sits ~4.7px inside its 14px box; folder rows start that
- * much earlier so the visible arrow lines up with session titles. */
 const CHEVRON_INSET = 4;
-/** The rail's x: the centre of a folder row's chevron at `depth`. */
 export const sidebarRail = (depth: number) => sidebarRowPadding(depth) - CHEVRON_INSET + 7;
-/** Where a folder's rules start: full width at the top level, from the
- * parent folder's rail for nested folders. */
 export const sidebarRuleInset = (depth: number) => depth === 0 ? 0 : sidebarRail(depth - 1);
-/** Rows inside folders START at the parent's rail (Chains' source rows), so
- * their rules, hover and active highlights never cover a rail. */
 export const sidebarRowBox = (depth: number) => ({ marginLeft: sidebarRuleInset(depth), paddingLeft: sidebarRowPadding(depth) - sidebarRuleInset(depth) });
-/** Folder rows (and the new-folder row): the same box, the chevron pulled in. */
 export const sidebarFolderBox = (depth: number) => ({ marginLeft: sidebarRuleInset(depth), paddingLeft: sidebarRowPadding(depth) - CHEVRON_INSET - sidebarRuleInset(depth) });
 
 export const SIDEBAR_COMPACT_ROW = "h-8";
@@ -42,31 +24,26 @@ export function SidebarFolderRule({ depth, edge }: { depth: number; edge: "top" 
 
 const OPEN_FOLDERS_KEY = "lh:sidebar-open-folders";
 
-/** The sidebar's own open/closed folders, remembered on this device. */
 export function useOpenFolders() {
 	const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(() => new Set());
 	useEffect(() => {
 		try {
 			const raw: unknown = JSON.parse(window.localStorage.getItem(OPEN_FOLDERS_KEY) ?? "[]");
 			if (Array.isArray(raw)) setOpenFolders(new Set(raw.filter((id): id is string => typeof id === "string")));
-		} catch { /* a corrupt value means nothing remembered */ }
+		} catch { }
 	}, []);
 	const setOpen = useCallback((id: string, open: boolean) => {
 		setOpenFolders((previous) => {
 			if (previous.has(id) === open) return previous;
 			const next = new Set(previous);
 			if (open) next.add(id); else next.delete(id);
-			try { window.localStorage.setItem(OPEN_FOLDERS_KEY, JSON.stringify([...next])); } catch { /* storage full/denied */ }
+			try { window.localStorage.setItem(OPEN_FOLDERS_KEY, JSON.stringify([...next])); } catch { }
 			return next;
 		});
 	}, []);
 	return { openFolders, setOpen };
 }
 
-/** The empty space below the session list: drop a session or folder there
- *  to move it out of all folders. A pointer-only drop target with no role,
- *  so it takes no aria-label: ARIA prohibits naming a plain div, and axe
- *  reports one as a serious violation. */
 export function SidebarRootDrop({ active, dropProps }: { active: boolean; dropProps: HTMLAttributes<HTMLDivElement> }) {
 	return (
 		<div data-testid="sidebar-root-drop" data-drop-active={active}
@@ -75,8 +52,6 @@ export function SidebarRootDrop({ active, dropProps }: { active: boolean; dropPr
 	);
 }
 
-/** Drop targets for sessions and folders: a folder, a row inside a folder
- * (its folder), or the empty area below the list (out of all folders). */
 export function useSidebarDrop(organization: SourceOrganization | undefined, change: (action: OrganizationAction) => Promise<unknown>) {
 	const [dropTarget, setDropTarget] = useState<string | null | undefined>(undefined);
 	const [dragged, setDragged] = useState<{ kind: "source" | "folder"; id: string }>();
@@ -110,7 +85,7 @@ export function useSidebarDrop(organization: SourceOrganization | undefined, cha
 			try {
 				const item = JSON.parse(event.dataTransfer.getData(SOURCE_DRAG_TYPE));
 				if (item && (item.kind === "source" || item.kind === "folder") && typeof item.id === "string") setDragged(item);
-			} catch { /* an unrelated drag is not an organization move */ }
+			} catch { }
 		},
 		onDragEnd() { setDropTarget(undefined); setDragged(undefined); },
 	};
@@ -120,7 +95,6 @@ export function useSidebarDrop(organization: SourceOrganization | undefined, cha
 export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, onToggle, onContextMenu, onRename, onRenameDone, draggable, compact = false }: {
 	folder: SourceFolder; depth: number; open: boolean; dropActive: boolean; renaming: boolean; draggable: boolean; compact?: boolean;
 	onToggle: () => void;
-	/** Right-click, the Menu key or Shift+F10 (#302). */
 	onContextMenu: (event: SyntheticEvent<HTMLButtonElement>) => void;
 	onRename: (name: string) => Promise<unknown>;
 	onRenameDone: () => void;
@@ -154,7 +128,6 @@ export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, on
 	);
 }
 
-/** The inline new-folder row (Add folder / New subfolder). */
 export function NewFolderRow({ depth, onCreate, onDone, compact = false }: { depth: number; onCreate: (name: string) => Promise<unknown>; onDone: () => void; compact?: boolean }) {
 	return (
 		<div data-testid="sidebar-new-folder-row" className={cn("relative flex w-full items-center gap-1 pr-3", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")} style={sidebarFolderBox(depth)}>

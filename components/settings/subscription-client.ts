@@ -24,9 +24,6 @@ function onChange(hub: Hub, listener: () => void): () => void {
 	const offResync = hub?.onResync(listener);
 	return () => { offEvent?.(); offResync?.(); };
 }
-/** Reserve the new tab synchronously in the click gesture. Only a one-use
- * same-origin action URL enters app JS; provider URLs remain in the owner.
- * Electron dev has no tabs: its narrow main-process opener performs this step. */
 async function withBrowser<T>(action: () => Promise<Reply<T>>): Promise<T> {
 	const external = window.lh?.subscriptionTransport === "web" ? window.lh.openSubscriptionBrowser : undefined;
 	const tab = external ? null : window.open("about:blank", "_blank");
@@ -43,9 +40,6 @@ async function withBrowser<T>(action: () => Promise<Reply<T>>): Promise<T> {
 		return reply.value;
 	} catch (error) { tab?.close(); throw error; }
 }
-/** In the desktop app's window onto this server, its narrow bridge runs the verified
- * sign-in (electron/remote-chatgpt.cjs): the callback reaches the desktop, with no tab
- * or paste-back. It resolves when sign-in ends; the status events carry its progress. */
 type DesktopSignIn = NonNullable<NonNullable<Window["lh"]>["chatgptSignIn"]>;
 async function desktopLogin(desktop: DesktopSignIn, id?: string): Promise<ChatGPTStatus> {
 	const result: unknown = await desktop.start(id);
@@ -62,9 +56,6 @@ export function createWebChatGPTBridge(hub: Hub): ChatGPTControlBridge {
 			const desktop = window.lh?.chatgptSignIn;
 			return desktop ? desktopLogin(desktop, id) : withBrowser(() => control<ChatGPTStatus>("chatgpt", "login", { id }));
 		},
-		// The desktop's own attempt (its listener, and its browser before it opens) ends with its
-		// own scoped cancel. Only without one does the page cancel whatever is pending (an
-		// attempt adopted from another device), so this window never ends one it didn't start.
 		cancel: async () => {
 			const desktop = window.lh?.chatgptSignIn;
 			const reply: unknown = desktop ? await desktop.cancel().catch(() => null) : null;

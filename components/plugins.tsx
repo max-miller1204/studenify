@@ -14,8 +14,6 @@ export { usePlugins };
 const emptySubscribe = () => () => {};
 const emptySnapshot = () => EMPTY_PLUGIN_SNAPSHOT;
 
-/** A deferred last-release makes React StrictMode's setup/cleanup/setup one
- * activation lifetime, while a genuine provider teardown still disposes. */
 export function createPluginWindowOwner(host: PluginHost) {
 	const uiStore = createPluginUiStore();
 	const manager = new PluginFrontendManager({ ...host, createUi: host.createUi ?? uiStore.createUi });
@@ -48,9 +46,6 @@ declare global {
 	}
 }
 
-/** The external module must be imported by the BROWSER, not rewritten into a
- * Next/Webpack chunk. This public module installs the native import wrapper;
- * await its load event before ever asking it to import a package asset. */
 export async function importPluginModule(url: string): Promise<PluginFrontendModule> {
 	if (!window.__lhImportPlugin) {
 		window.__lhPluginLoader ??= new Promise<void>((resolve, reject) => {
@@ -111,14 +106,11 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
 	return <PluginsContext.Provider value={{ manager, snapshot, uiStore }}>{children}</PluginsContext.Provider>;
 }
 
-/** Render inside SettingsDialogProvider: host widgets keep the real app contexts. */
 export function PluginWidgets() {
 	const { uiStore } = usePlugins();
 	return uiStore ? <PluginUiHost store={uiStore} /> : null;
 }
 
-/** Plugins own this DOM subtree (including their own bundled React root if
- * desired). React owns only the outer frame and its inline error surface. */
 export function PluginMountPoint({ pluginId, mount, label }: { pluginId: string; mount: PluginMount; label: string }) {
 	const { manager } = usePlugins();
 	const container = useRef<HTMLDivElement>(null);

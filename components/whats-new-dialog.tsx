@@ -38,7 +38,6 @@ function isWhatsNew(value: unknown): value is WhatsNew {
 		&& Array.isArray((value as WhatsNew).releaseNotes) && typeof (value as WhatsNew).omittedReleaseCount === "number";
 }
 
-/** The pure body, exported for render pins. */
 export function WhatsNewBody({ whatsNew, homepage, onDone, doneRef }: {
 	whatsNew: WhatsNew;
 	homepage: string;
@@ -89,7 +88,7 @@ export default function WhatsNewDialog({ pageVersion = APP_VERSION }: { pageVers
 			void fetch("/api/whats-new", { cache: "no-store" })
 				.then((response) => (response.ok ? response.json() : null))
 				.then((body: unknown) => { if (live) setWhatsNew(isWhatsNew(body) ? body : null); })
-				.catch(() => { /* offline: keep what we have */ });
+				.catch(() => { });
 		};
 		const offEvent = hub?.subscribe("whats-new-changed", refetch);
 		const offResync = hub?.onResync(refetch);
@@ -105,7 +104,7 @@ export default function WhatsNewDialog({ pageVersion = APP_VERSION }: { pageVers
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ version }),
-		}).catch(() => { /* shows again on the next load */ });
+		}).catch(() => { });
 	}, [whatsNew]);
 
 	const held = useWhatsNewHeld();
@@ -117,7 +116,6 @@ export default function WhatsNewDialog({ pageVersion = APP_VERSION }: { pageVers
 	const fallback = useCallback(() => returnToUpdate.current
 		? document.querySelector<HTMLElement>('[data-testid="update-pill"], [data-testid="update-capsule-button"]')
 		: null, []);
-	// The server's running version is whatsNew.version: newer than this page's code means reload first.
 	if (!whatsNew || held || isNewerVersion(whatsNew.version, pageVersion)) return null;
 	return (
 		<HostDialog

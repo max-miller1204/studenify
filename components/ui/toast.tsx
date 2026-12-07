@@ -43,7 +43,6 @@ export type ToastOptions = {
 	description?: ReactNode;
 	/** How long it stays, in ms (T3's default 5 s). */
 	timeout?: number;
-	/** What a screen reader says; the title and a text description by default. */
 	announce?: string;
 };
 
@@ -54,7 +53,6 @@ export const TOAST_LIMIT = 3;
 
 const ICONS = { success: CircleCheckIcon, error: CircleAlertIcon, info: InfoIcon } as const;
 
-// The manager outlives every viewport: a toast raised before one mounts waits in the list.
 let toasts: readonly ToastRecord[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
@@ -65,7 +63,6 @@ const NO_LAYERS: readonly unknown[] = [];
 const noLayers = () => NO_LAYERS;
 
 export const toastManager = {
-	/** Shows a toast; the oldest goes past TOAST_LIMIT. Returns its id. */
 	add(options: ToastOptions): number {
 		const id = nextId++;
 		toasts = [...toasts, { ...options, type: options.type ?? "info", id }].slice(-TOAST_LIMIT);
@@ -77,7 +74,6 @@ export const toastManager = {
 		toasts = toasts.filter((toast) => toast.id !== id);
 		emit();
 	},
-	/** Tests: an empty list. */
 	clear(): void {
 		toasts = [];
 		emit();
@@ -91,7 +87,6 @@ export const toastManager = {
 
 const TABBABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** The toast and then its links and buttons, in order: what Tab moves through. */
 function stops(region: HTMLElement | null): HTMLElement[] {
 	if (!region) return [];
 	return Array.from(region.querySelectorAll<HTMLElement>("[data-toast-item]")).flatMap((item) => [
@@ -120,8 +115,6 @@ function ToastItem({ toast, paused }: { toast: ToastRecord; paused: boolean }) {
 			data-type={toast.type}
 			tabIndex={-1}
 			aria-label={announcement(toast)}
-			// A pointer press never moves focus here (Chromium would focus the pressed button, and its
-			// removal on Close would drop focus to the page): a mouse dismiss leaves focus where it was.
 			onMouseDown={(event) => event.preventDefault()}
 			className="pointer-events-auto flex items-start gap-2 rounded-lg border border-border bg-popover p-3 text-sm text-popover-foreground shadow-lg outline-hidden ring-ring focus-visible:ring-2"
 		>
@@ -149,18 +142,15 @@ const announcement = (toast: ToastRecord) =>
 const visible = (element: HTMLElement) =>
 	element.isConnected && !element.closest("[hidden], [inert]") && (typeof element.checkVisibility !== "function" || element.checkVisibility());
 
-/** Where focus goes when the toasts are left and the place before F6 is gone or hidden. */
 function fallbackFocus(): HTMLElement | null {
 	const composer = document.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"], [role="textbox"][contenteditable=""]');
 	return composer && visible(composer) ? composer : null;
 }
 
-/** The region, mounted once in the app shell. */
 export function Toaster() {
 	const items = useSyncExternalStore(toastManager.subscribe, toastManager.getSnapshot, () => EMPTY);
 	const region = useRef<HTMLOListElement>(null);
 	const [hovered, setHovered] = useState(false);
-	// Timers stop while the page is hidden: a toast never runs out unseen.
 	const [pageHidden, setPageHidden] = useState(false);
 	useEffect(() => {
 		const update = () => setPageHidden(document.visibilityState === "hidden");
@@ -169,11 +159,8 @@ export function Toaster() {
 		return () => document.removeEventListener("visibilitychange", update);
 	}, []);
 	const [focused, setFocused] = useState(false);
-	// Where focus was before F6, to go back to when the toasts are left or gone; and whether the
-	// region was entered with F6 (only then does focus move on to the next toast when one goes).
 	const returnTo = useRef<HTMLElement | null>(null);
 	const enteredWithKeyboard = useRef(false);
-	// The live regions mount empty, then take the toasts' text.
 	const [ready, setReady] = useState(false);
 	useEffect(() => { setReady(true); }, []);
 	const layers = useOptionalInteractionLayers();
@@ -189,13 +176,11 @@ export function Toaster() {
 			candidate.focus({ preventScroll: true });
 			if (document.activeElement === candidate) { setFocused(false); return; }
 		}
-		// Nowhere to go: the page itself, so focus never stays in a toast with its timer paused.
 		const active = document.activeElement as HTMLElement | null;
 		if (active && region.current?.contains(active)) active.blur();
 		setFocused(false);
 	}, []);
 
-	// F6 reaches the newest toast (Base UI's Toast.Viewport hotkey).
 	useEffect(() => {
 		if (items.length === 0) return;
 		const onKey = (event: globalThis.KeyboardEvent) => {
@@ -213,8 +198,6 @@ export function Toaster() {
 		return () => window.removeEventListener("keydown", onKey, true);
 	}, [items.length]);
 
-	// The focused toast went away (dismissed or timed out). Entered with F6: on to the next toast, or
-	// back to where focus was. Clicked with the mouse: focus is left alone and the others time out.
 	useEffect(() => {
 		if (!focused) return;
 		const active = document.activeElement;
@@ -226,8 +209,6 @@ export function Toaster() {
 	}, [items, focused, leave]);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
-		// Escape with any modifier is the focused toast's, as in the release notes: never the app's
-		// shortcuts (Ctrl+Escape must not reach the chat's abort).
 		if (event.key === "Escape") {
 			const item = (event.target as HTMLElement).closest<HTMLElement>("[data-toast-item]");
 			const id = items.find((toast) => item?.dataset.toastId === String(toast.id))?.id;
@@ -249,8 +230,6 @@ export function Toaster() {
 	const announced = ready ? items : EMPTY;
 	const region_ = (
 		<section aria-label="Notifications" data-testid="toast-viewport" data-toast-region className="lh-toast-region lh-no-drag pointer-events-none fixed z-[100] w-[calc(100%-2rem)] max-w-90">
-			{/* Always present, and empty when first mounted, so each toast's text is announced as it is
-			    inserted (also the ones raised before the region mounted). */}
 			<div className="sr-only" aria-live="assertive" aria-atomic="false" data-testid="toast-announce-assertive">
 				{announced.filter((toast) => toast.type === "error").map((toast) => <p key={toast.id}>{announcement(toast)}</p>)}
 			</div>
@@ -276,7 +255,5 @@ export function Toaster() {
 			</ol>
 		</section>
 	);
-	// Inside an open modal's popup host: within its boundary, so neither its hideOthers nor its
-	// focus trap shuts the toasts out (components/host-dialog.tsx).
 	return modalHost ? createPortal(region_, modalHost) : region_;
 }

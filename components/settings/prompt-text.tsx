@@ -25,7 +25,6 @@ export function PromptText({ text, preview, fieldRef, onChange, busy }: {
 		const sync = () => syncGutter(field);
 		sync();
 		if (typeof ResizeObserver === "undefined") return;
-		// Observe the content box so the mirror follows scrollbar width too.
 		const observer = new ResizeObserver(sync);
 		observer.observe(field);
 		return () => observer.disconnect();
@@ -36,8 +35,6 @@ export function PromptText({ text, preview, fieldRef, onChange, busy }: {
 				<span className="invisible">{lines.length}</span>
 			</div>
 			<div className="relative min-w-0 flex-1">
-				{/* Invisible text measures the same wrapped visual rows as the field;
-				    only the logical line numbers are visible in the gutter. */}
 				<div ref={gutter} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 w-full select-none px-3 py-3">
 					{lines.map((line, i) => <div key={i} className="relative min-h-5">
 						<span className="absolute top-0 right-full mr-6 text-muted-foreground tabular-nums">{i + 1}</span>

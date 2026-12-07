@@ -45,15 +45,12 @@ export function pluginShortcutScopeLabel(candidate: PluginShortcutCandidate): st
 	return scope === "app" ? "App-wide" : [...(scope.sessions ?? []).map(kind => kind === "teaching" ? "Teaching" : "Practice"), ...(scope.views?.length ? [`Views: ${scope.views.join(", ")}`] : [])].join(" · ");
 }
 
-/** Window-bubble fallback only; never an independent low-level plugin listener. */
 export function dispatchPluginActionShortcut(event: KeyboardEvent, manager: PluginFrontendManager | null, controller: InteractionLayersController | null): boolean {
 	if (!manager || !controller || event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229 || event.getModifierState?.("AltGraph")) return false;
 	if (isTypingSurface(event) && !(event.metaKey || event.ctrlKey || event.altKey)) return false;
 	const binding = eventBinding(event), snapshot = manager.getSnapshot();
 	const rows = resolvePluginShortcuts(pluginShortcutCandidates(snapshot.plugins), loadOverrides(), coreShortcutBindings()).filter(row => row.binding === binding && row.status === "active");
 	if (!rows.length) return false;
-	// The event's original foreground and current foreground must agree. A leaf
-	// closing/opening UI cannot make this same physical key reach another owner.
 	const original = controller.getEventOwner(event), foreground = controller.getTopLayer();
 	if (original !== foreground) return false;
 	let page: PluginPageActionContext | undefined;

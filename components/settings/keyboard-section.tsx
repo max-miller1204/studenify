@@ -1,20 +1,4 @@
 "use client";
-/**
- * The Keyboard section (thin settings wave): view / rebind / reset over
- * core/keyboard.ts's registry. The overrides persist in localStorage
- * (lh:keymap, overrides-only, merged over DEFAULT_BINDINGS), so rebinding
- * is INSTANT — the dispatcher reads the map per keydown, no reload.
- *
- * Rebind flow: click Rebind → the row listens for the next keydown
- * (capture phase, preventDefault — nothing types anywhere), eventBinding
- * normalizes it, saveOverrides persists. Escape cancels. displayOnly
- * actions (a surface owns those keys — the question dock's row machine)
- * are listed for reading but never rebindable.
- *
- * Plugin actions share this editor/store. Plugin assignments protect core
- * bindings, override competing plugin defaults, and refuse user collisions.
- * Existing core-to-core rebinding behavior is unchanged.
- */
 
 import { useEffect, useRef, useState } from "react";
 import { useOptionalInteractionLayers } from "../interaction-layers";
@@ -41,8 +25,6 @@ const SCOPES: { scope: KeyScope; label: string }[] = [
 	{ scope: "graph", label: "Graph" },
 ];
 
-/** The overrides map after ONE change (pure — exported for tests):
- *  binding null = reset the action to its default (key removed). */
 export function nextOverrides(
 	current: KeymapOverrides,
 	id: KeymapAction,
@@ -65,12 +47,10 @@ export function KeyboardSection() {
 	const { candidates, rows: pluginRows } = usePluginShortcutRows();
 	const beginRebind = (id: KeymapAction) => { setRebindError(null); setRebinding(id); };
 
-	// localStorage is read post-mount (SSR-safe); `nonce` re-reads after writes.
 	useEffect(() => {
 		setOverrides(loadOverrides());
 	}, [nonce, revision]);
 
-	// The capture listener — only while a rebind is armed.
 	useEffect(() => {
 		if (!rebinding) return;
 		const onKey = (e: KeyboardEvent) => {
@@ -83,9 +63,6 @@ export function KeyboardSection() {
 				setRebinding(null); setRebindError(null);
 				return;
 			}
-			// Modifier keydowns arrive one by one (⌘ down, then ⇧, then the
-			// key) — each is a keydown this capture listener sees. They are
-			// not bindings; keep listening for the real key.
 			if (e.key === "Control" || e.key === "Meta" || e.key === "Alt" || e.key === "Shift") return;
 			const binding = eventBinding(e);
 			if (!binding) return;

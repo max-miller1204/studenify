@@ -17,13 +17,9 @@ export interface InteractionLayer {
 	ownerId?: LayerId | null;
 	rootRef: RefObject<HTMLElement | null>;
 	onClose?: (reason: CloseReason) => CloseOutcome | void;
-	/** Owned popup container outside the visual/clipping frame. Views opt in;
-	 * native views without a portalRef retain their existing body portals. */
 	portalRef?: RefObject<HTMLElement | null>;
-	/** Popup origin, for its own explicit thinking/model shortcut only. */
 	anchorRef?: RefObject<HTMLElement | null>;
 	focusInitial?: () => void;
-	/** Optional exclusive opening authority, checked before registering DOM. */
 	openingLease?: OpeningLease;
 	order: number;
 }
@@ -34,9 +30,7 @@ export interface OpeningIntent {
 }
 export interface OpeningLease {
 	owns(): boolean;
-	/** Ready only after the exact accepted predecessor has unregistered. */
 	ready(): boolean;
-	/** Claim synchronously before setting controlled open state. */
 	activate(): boolean;
 	release(): void;
 }
@@ -61,7 +55,6 @@ interface EscapeSnapshot { owner: InteractionLayer | null; claimed: boolean; dis
 type KeyEvent = KeyboardEvent | { nativeEvent: KeyboardEvent };
 const nativeEvent = (event: KeyEvent): KeyboardEvent => "nativeEvent" in event ? event.nativeEvent : event;
 
-/** DOM-only eligibility. No browser access during module initialization/SSR. */
 export function isInteractionElementVisible(element: HTMLElement | null): element is HTMLElement {
 	if (!element?.isConnected) return false;
 	for (let node: HTMLElement | null = element; node; node = node.parentElement) {
@@ -72,7 +65,6 @@ export function isInteractionElementVisible(element: HTMLElement | null): elemen
 	return !element.matches(":disabled, [disabled], [aria-disabled='true'], input[type='hidden']");
 }
 
-/** Ordered interaction state only: no domain cancellation, navigation or writes. */
 export function createInteractionLayers() {
 	let layers: readonly InteractionLayer[] = [];
 	let generation = 0;
@@ -95,9 +87,6 @@ export function createInteractionLayers() {
 		postCleanupQueued = true;
 		queueMicrotask(() => {
 			postCleanupQueued = false;
-			// Registration cleanup precedes the modal's aria/inert cleanup.
-			// Reconcile once after the whole synchronous React commit, without
-			// advancing or exempting any generation. Never poll/queue navigation.
 			if ([...slots.values()].some(state => (state.phase === "pending" || state.phase === "claimed") && ownsLease(state))) publish();
 		});
 	};
@@ -105,32 +94,21 @@ export function createInteractionLayers() {
 	const revoke = (state: OpeningLeaseState, notify: boolean) => {
 		state.phase = "revoked";
 		state.effectOwner = undefined; state.reconnect = undefined;
-		// Keep only an exact retiring-registration tombstone. A rapid next
-		// reservation must still wait when controlled close has not committed.
 		if (slots.get(state.slot) === state && !retainRetirement(state)) slots.delete(state.slot);
-		// A rejected synchronous proposal was never returned to its caller:
-		// it has no work to cancel, and calling it before reserve returns can
-		// access an uninitialized caller lease binding.
 		if (notify && state.exposed && !state.notified) { state.notified = true; state.onRevoke(); }
 	};
 	const ownsLease = (state: OpeningLeaseState) => slots.get(state.slot) === state && state.phase !== "revoked" &&
 		(state.phase === "mounted" || state.generation === generation);
 	const changed = (kind: "register" | "unregister", changedLayer: InteractionLayer, effectOwner?: object) => {
-		// z-index accepts integers only. Re-rank declaratively after ordering
-		// changes instead of inventing fractional/per-surface foreground values.
 		layers.forEach((layer, index) => { layer.order = index + 1; });
 		generation++;
 		for (const state of new Set([...slots.values(), ...proposals])) {
 			if (kind === "unregister" && state.retiring.delete(changedLayer)) {
-				// Exempt this exact accepted predecessor only, never descendants
-				// or another layer which happens to reuse the same ID.
 				state.generation = generation;
 				notifyAfterRetirementCleanup();
 				if (state.phase === "revoked" && slots.get(state.slot) === state && !retainRetirement(state)) slots.delete(state.slot);
 			} else if (kind === "unregister" && state.layer === changedLayer) {
 				if (effectOwner && state.effectOwner === effectOwner && state.phase === "mounted" && slots.get(state.slot) === state) {
-					// A hook's visual effect may disconnect while its caller still owns
-					// the logical opening. Only that exact hook can attach it again.
 					state.phase = "detached"; state.generation = generation;
 					state.reconnect = { intent: intentSequence, reservation: reservationSequence, focus: focusRevision };
 				} else revoke(state, false);
@@ -172,8 +150,6 @@ export function createInteractionLayers() {
 		const modal = activeModal();
 		if (modal && !(owner && belongsTo(owner.id, modal.id))) return false;
 		const foreground = top();
-		// A popup owns explicit keyboard actions while open; covered fields
-		// in its otherwise-active modal must not receive global commands.
 		if (foreground?.kind === "popup" && !(owner && belongsTo(owner.id, foreground.id))) return false;
 		return true;
 	};
@@ -211,8 +187,6 @@ export function createInteractionLayers() {
 		ownerOf,
 		isLayerEligible: eligible,
 		isElementEligible: elementEligible,
-		/** Narrow opt-in for a popup's own originating control. Never use this
-		 * to authorize general field cycling or commands into covered fields. */
 		isPopupOrigin(element: HTMLElement | null): boolean {
 			if (!isInteractionElementVisible(element)) return false;
 			const foreground = top();
@@ -235,20 +209,14 @@ export function createInteractionLayers() {
 				opening.reconnect.focus !== focusRevision)) {
 				revoke(opening, true); publish(); return () => {};
 			}
-			// A superseded React render must not register at all, even when its
-			// replacement uses the same ID in the same controlled-state batch.
 			if (input.openingLease && (!opening || !ownsLease(opening) || (opening.phase !== "claimed" && !reconnecting) ||
 				opening.retiring.size > 0 || (!reconnecting && opening.opener && !elementEligible(opening.opener)))) return () => {};
-			// Async admission can expire between claiming the lease and React's
-			// commit. Reject before publishing a layer that can acquire focus.
 			if (opening && !reconnecting && opening.allowInitialMount?.() === false) {
 				revoke(opening, true); publish(); return () => {};
 			}
 			if (get(input.id)) throw new Error(`Interaction layer already registered: ${input.id}`);
 			const layer = { ...input, order: layers.length + 1 };
 			layers = [...layers, layer];
-			// React mounts child layout effects first. An owner registered in the
-			// same commit belongs below its already-registered owned children.
 			const childIndex = layers.findIndex(candidate => candidate !== layer && belongsTo(candidate.id, layer.id));
 			if (childIndex >= 0) {
 				layers = [...layers.slice(0, childIndex), layer, ...layers.slice(childIndex, -1)];
@@ -267,7 +235,6 @@ export function createInteractionLayers() {
 		update(id: LayerId, input: Partial<Omit<InteractionLayer, "id" | "order">>) {
 			const layer = get(id);
 			if (!layer) return;
-			// Keep the lifetime identity used by unregister/event snapshots.
 			Object.assign(layer, input);
 			layers = [...layers];
 			emit();
@@ -276,7 +243,6 @@ export function createInteractionLayers() {
 		popTo(id: LayerId): CloseOutcome {
 			const targetIndex = layers.findIndex(layer => layer.id === id);
 			if (targetIndex < 0) return "blocked";
-			// A single bounded traversal, even when controlled React state commits later.
 			const above = layers.slice(targetIndex + 1).reverse();
 			for (const layer of above) {
 				const outcome = requestClose(layer.id, "return-to");
@@ -318,8 +284,6 @@ export function createInteractionLayers() {
 			state = { lease, slot, sequence, opener, allowInitialMount: options.allowInitialMount, onRevoke: options.onRevoke, notified: false, exposed: false,
 				phase: "pending", generation, retiring };
 			leaseStates.set(lease, state);
-			// Observe synchronous close callbacks too: only the exact old
-			// registration's removal is expected during this proposal.
 			proposals.add(state);
 			try {
 				if (previousLayer && previous?.phase !== "revoked") {
@@ -355,8 +319,6 @@ export function createInteractionLayers() {
 			return anchor?.ownerDocument.body ?? (typeof document === "undefined" ? null : document.body);
 		},
 		captureKeyDown(event: KeyboardEvent) {
-			// Observe original ownership for action shortcuts too: a leaf closing
-			// a foreground must not expose the background to the same key.
 			snapshotEscape(event);
 			capturePluginQuestionKey(event);
 			if (event.key === "Tab") event.preventDefault();
@@ -379,19 +341,14 @@ export function createInteractionLayers() {
 			if (!snapshot.owner) return null;
 			snapshot.claimed = true;
 			event.preventDefault();
-			// Never fall through to an owner exposed by this same event.
 			if (get(snapshot.owner.id) !== snapshot.owner) return "closed";
 			return requestClose(snapshot.owner.id, "escape");
 		},
-		/** Return only while this exact closing generation still owns focus. */
 		restoreFocus(opener: HTMLElement | null, expectedGeneration: number, expectedFocusRevision = focusRevision, openingLease?: OpeningLease, fallback?: HTMLElement) {
 			if (generation !== expectedGeneration || focusRevision !== expectedFocusRevision) return false;
 			if (openingLease) {
 				const opening = leaseStates.get(openingLease);
 				if (!opening || slotFocusAuthority.get(opening.slot) !== opening.sequence) return false;
-				// An async/cached handoff mounts only after its predecessor is gone.
-				// Return to the click-time invoker, not body/a detached old field
-				// which happened to be active when the new portal finally mounted.
 				opener = opening.opener;
 			}
 			if (elementEligible(opener)) { opener!.focus({ preventScroll: true }); return true; }
@@ -414,7 +371,6 @@ export function InteractionLayersProvider({ children }: { children: ReactNode })
 		const capture = (event: KeyboardEvent) => controller.captureKeyDown(event);
 		const bubble = (event: KeyboardEvent) => { if (event.key === "Escape") controller.dispatchEscape(event); };
 		const focus = () => controller.observeFocus();
-		// Capture observes original ownership. Native Tab prevention never stops propagation.
 		window.addEventListener("keydown", capture, true);
 		document.addEventListener("keydown", bubble);
 		document.addEventListener("focusin", focus, true);

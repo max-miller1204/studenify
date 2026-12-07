@@ -76,8 +76,6 @@ function DictationLanguagePicker({ preference, disabled }: {
 		>
 			<div onKeyDown={(event) => {
 				if (event.key === "Enter") {
-					// Empty search results must not submit the composer, but a
-					// focused option button still needs Enter's native click.
 					if (event.target instanceof HTMLInputElement) event.preventDefault();
 					event.stopPropagation();
 				}
