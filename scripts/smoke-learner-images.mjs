@@ -1,6 +1,3 @@
-/** Offline synthetic browser smoke: shared snapshots, cards, fullscreen and downloads.
- * No inference, private files or ambient credentials; fresh HOME/data/browser profile.
- */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -15,7 +12,6 @@ import puppeteer from "puppeteer-core";
 import { boundedSmokeOperation, stopOwnedSmokeServer } from "./lib/owned-smoke-lifetime.mjs";
 import { signFetch, smokeToken } from "./lib/smoke-auth.mjs";
 
-// This developer smoke needs detached POSIX groups to own descendant cleanup.
 if (process.platform === "win32") throw new Error("Learner-image UI smoke requires POSIX owned process groups");
 const root = path.resolve(import.meta.dirname, "..");
 const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "lh364-ui-"));
@@ -33,7 +29,7 @@ canvas.getContext("2d").fillRect(0, 0, 80, 60);
 const bytes = canvas.toBuffer("image/png");
 const snapshotId = createHash("sha256").update(bytes).digest("hex");
 const image = { mimeType: "image/png", data: bytes.toString("base64"), width: 80, height: 60 };
-const source = path.join(home, "deleted-source.png"); // Deliberately never exists.
+const source = path.join(home, "deleted-source.png");
 const details = caption => ({ path: source, snapshotId, mimeType: image.mimeType, width: 80, height: 60, caption });
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
 const assistant = (id, content) => ({ id, role: "assistant", content, api: "openai-completions", provider: "fixture", model: "synthetic", usage, stopReason: "stop", timestamp: 2 });
@@ -70,7 +66,6 @@ fs.writeFileSync(path.join(data, "chats", `${chatId}.json`), JSON.stringify({ id
 const listener = net.createServer(); listener.listen(0, "127.0.0.1"); await once(listener, "listening");
 const port = listener.address().port; await new Promise(resolve => listener.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
-// Every request needs a login (docs/specs/login-pairing.md).
 const authorization = `Bearer ${smokeToken(data)}`; signFetch(origin, authorization.slice(7));
 const env = { PATH: process.env.PATH, HOME: home, TMPDIR: home, PORT: String(port), LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.join(home, "fonts.cjs") };
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: root, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -125,9 +120,6 @@ try {
 		}
 	}
 	await page.setViewport({ width: 1100, height: 1100 });
-	// Paint the browser-decoded image at its observed CSS display size. This
-	// isolates source/annotation pixels from the transcript's moving scroll dock.
-	// Both corners must survive, and marks must keep their source coordinates.
 	for (const [selector, width] of [['[data-testid="image-card"] img', 600], ['[data-testid="visual-card"] img', 600], ['[data-testid="visual-card"] img', 1600]]) {
 		const images = await page.$$(selector);
 		const target = (await Promise.all(images.map(async image => ({ image, width: await image.evaluate(node => node.naturalWidth) })))).find(item => item.width === width).image;
@@ -196,8 +188,6 @@ try {
 	console.error(logs.slice(-16000));
 	throw error;
 } finally {
-	// Only retained own handles/groups. Server cleanup starts independently of
-	// browser diagnostics/close, and waits for the GROUP, not the CLI's exit.
 	const browserProcess = browser?.process();
 	const cleanup = await Promise.allSettled([
 		stopOwnedSmokeServer(server),

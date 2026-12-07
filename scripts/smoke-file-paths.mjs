@@ -1,8 +1,3 @@
-/** Offline synthetic UI + actual Electron preload smoke. No providers/accounts.
- * Run: node scripts/smoke-file-paths.mjs
- * App/profile/auth/OS-backed fixture files are temporary; only this script's
- * processes are stopped. Browser requests outside the owned origin are blocked.
- */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -79,8 +74,6 @@ async function instrument(target) {
 			const respond = body => request.respond({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 			if (url.pathname === "/api/models") return await respond(fixtureCatalog);
 			if (url.pathname === "/api/events") return await request.respond({ status: 204 });
-			// Never forward agent, answer or import requests, even if a UI bug
-			// submits while dropping. Record their complete synthetic bodies.
 			if (request.method() === "POST" && (/^\/api\/(chat|answer)(\/|$)/.test(url.pathname) || /\/(answer|import|turn|retry)(\/|$)/.test(url.pathname))) {
 				posts.push({ pathname: url.pathname, body: JSON.parse(request.postData() || "{}") });
 				return await request.respond({ status: 422, contentType: "application/json", body: JSON.stringify({ code: "models_not_configured", missing: ["strong"] }) });
@@ -141,8 +134,6 @@ async function shortcut(target, key, shift = false) {
 	if (shift) await target.keyboard.up("Shift"); await target.keyboard.up("Meta");
 }
 async function clipboardCommand(target, command, key, modifiers = 4) {
-	// Headless Chromium does not run the macOS menu accelerator for Meta+C/V.
-	// CDP's native edit command triggers the real browser clipboard event.
 	const session = await target.createCDPSession();
 	try { await session.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: key ?? (command === "copy" ? "c" : "v"), modifiers, commands: [command] }); }
 	finally { await session.detach(); }
@@ -181,14 +172,9 @@ function seedChatFixtures() {
 	}
 }
 async function foldDock(target, barSelector) {
-	// Let growth/geometry muting settle, then use a real wheel gesture so
-	// stick-to-bottom records user intent instead of a programmatic clamp.
-	// The explicit reveal owns a bounded 2s fold-suppression window.
 	await target.evaluate(() => new Promise(resolve => setTimeout(resolve, 2250)));
 	const log = await target.$('[role="log"]'); const box = await log.boundingBox();
 	await target.mouse.move(box.x + box.width / 2, box.y + 100);
-	// Multiple real wheel frames let stick-to-bottom publish isAtBottom
-	// before DockOverlay evaluates the next away-from-bottom scroll event.
 	for (const deltaY of [-420, -420, -840]) {
 		await target.mouse.wheel({ deltaY });
 		await target.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)));
@@ -209,7 +195,6 @@ try {
 	const fonts = Object.fromEntries(["JetBrains Mono", "Source Sans 3"].map(family => [getGoogleFontsUrl(family, getFontAxes(family, ["variable"], ["normal"]), "swap"), `@font-face { font-family: '${family}'; src: local('Arial'); font-weight: 100 900; }`]));
 	fs.writeFileSync(path.join(home, "fonts.cjs"), `module.exports = ${JSON.stringify(fonts)};\n`);
 	const port = await freePort(); origin = `http://127.0.0.1:${port}`;
-	// Every request needs a login (docs/specs/login-pairing.md).
 	const token = smokeToken(path.join(home, "data")); signFetch(origin, token);
 	const env = { PATH: process.env.PATH, HOME: home, TMPDIR: home, PORT: String(port), NODE_ENV: "development", LH_DATA_DIR: path.join(home, "data"), LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1", NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.join(home, "fonts.cjs") };
 	const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] }); children.push(server);
@@ -223,15 +208,12 @@ try {
 	const pathToken = "`/synthetic/course notes.pdf`";
 	for (const route of ["/", "/chat/new"]) {
 		await open(page, route);
-		// Sidebar drops prevent browser navigation but must not stage paths or
-		// activate the right-content attachment indicator.
 		assert.equal(await page.$eval("aside", sidebar => {
 			const transfer = new DataTransfer(); transfer.items.add(new File(["not uploaded"], "sidebar.pdf"));
 			const event = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }); sidebar.dispatchEvent(event); return event.defaultPrevented;
 		}), true);
 		assert.equal(await page.$('[data-testid="file-path-drop-indicator"]'), null);
 		await expectValue(page, "");
-		// Browser mode has no bridge: prevent file navigation with a clear notice.
 		const prevented = await page.$eval('[data-testid="file-path-drop-zone"]', zone => {
 			const transfer = new DataTransfer(); transfer.items.add(new File(["not uploaded"], "notes.pdf"));
 			const event = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }); zone.dispatchEvent(event); return event.defaultPrevented;
@@ -241,7 +223,6 @@ try {
 		await fill(page, "read "); await page.keyboard.type(pathToken + " now");
 		await expectValue(page, `read ${pathToken} now`);
 		assert.equal(await page.$$eval('[data-file-path-input] [role="img"]', elements => elements.length), 1);
-		// Native browser arrows cross the atomic host without entering its label.
 		await caret(page, 5); await page.keyboard.press("ArrowRight");
 		assert.equal(await page.evaluate(() => !!document.getSelection().anchorNode?.parentElement?.closest('[role="img"]')), false);
 		await page.keyboard.press("Backspace"); await expectValue(page, "read  now");
@@ -249,7 +230,6 @@ try {
 		await shortcut(page, "KeyZ", true); await expectValue(page, "read  now");
 		await shortcut(page, "KeyZ"); await caret(page, 5); await page.keyboard.press("Delete"); await expectValue(page, "read  now");
 		await shortcut(page, "KeyZ"); await expectValue(page, `read ${pathToken} now`);
-		// Select the actual rendered label; copy must emit the full source token.
 		await page.$eval('[data-file-path-input] [role="img"] span', label => {
 			const range = document.createRange(); range.selectNodeContents(label); const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(range); document.dispatchEvent(new Event("selectionchange"));
 		});
@@ -259,14 +239,12 @@ try {
 		await expectValue(page, "read  now");
 		assert.equal(await page.evaluate(() => navigator.clipboard.readText()), pathToken, "Shift+Delete is native cut, not editor-only deletion");
 		await shortcut(page, "KeyZ"); await expectValue(page, `read ${pathToken} now`);
-		// Clipboard image-only input must not erase the current selected path.
 		await page.$eval('[data-file-path-input]', editor => {
 			const host = editor.querySelector('[data-file-path-source]'); const range = document.createRange(); range.selectNode(host); const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(range); document.dispatchEvent(new Event("selectionchange"));
 			const data = new DataTransfer(); data.items.add(new File(["image fixture"], "image.png", { type: "image/png" }));
 			editor.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
 		});
 		await expectValue(page, `read ${pathToken} now`);
-		// Pasting HTML-bearing clipboard content is plain text, at the range.
 		await page.evaluate(() => navigator.clipboard.writeText('<img src=x onerror="alert(1)">\n中'));
 		await clipboardCommand(page, "paste");
 		await expectValue(page, 'read <img src=x onerror="alert(1)">\n中 now');
@@ -283,8 +261,6 @@ try {
 			const range = document.getSelection().getRangeAt(0); const rect = range.getBoundingClientRect();
 			return { height: element.getBoundingClientRect().height, caret: { top: rect.top, height: rect.height }, html: element.innerHTML };
 		});
-		// Record this independently so a visual editor regression does not hide
-		// the higher-priority actual Electron/target-routing evidence below.
 		try { assert.ok(afterNewline.height > beforeNewline, `Trailing newline must occupy a visible blank line: ${JSON.stringify({ beforeNewline, afterNewline })}`); }
 		catch (error) { visualFailures.push({ route, message: error.message }); }
 		await page.keyboard.type("second line");
@@ -295,7 +271,6 @@ try {
 		await fill(page, "composer fallback"); await blur(page);
 		await syntheticDrop(page, ["/synthetic/default.pdf"]);
 		await expectValue(page, "composer fallback `/synthetic/default.pdf`");
-		// Small viewport: wrapped multiline content stays scrollable inside its editor.
 		await page.setViewport({ width: 900, height: 520 });
 		await fill(page, (`${pathToken} a long synthetic line wrapping at narrow widths.\n`).repeat(24));
 		const sizing = await page.$eval(inputSelector, element => ({ height: element.clientHeight, scrollHeight: element.scrollHeight, overflowY: getComputedStyle(element).overflowY, bodyWidth: document.body.scrollWidth, viewport: innerWidth }));
@@ -306,7 +281,6 @@ try {
 		await page.setViewport({ width: 1280, height: 900 });
 		checks.push(`${route}: native typing/chips/arrows/deletion/undo-redo/full-source clipboard/plaintext paste/caret drop/newlines/wrap-scroll`);
 	}
-	// Only an explicit Enter may initiate a send; agent endpoint is refused.
 	await fill(page, "explicit synthetic send `/synthetic/one.pdf`");
 	await page.keyboard.press("Enter");
 	await page.waitForFunction(() => /^\/chat\/chat_/.test(location.pathname));
@@ -317,7 +291,6 @@ try {
 	assert.equal(posts.length, 1); assert.equal(posts[0].body.input.text, "explicit synthetic send `/synthetic/one.pdf`");
 	checks.push("Explicit Enter submitted exactly one full-source prompt; endpoint intercepted/refused");
 
-	// These raw JSON fixtures are synthetic native records, never store imports.
 	const reading = '[data-testid="reading-thinking-field"] [data-file-path-input]';
 	const question = '[data-testid="thinking-field"] [data-file-path-input]';
 	const practice = '[data-testid="practice-thinking-field"] [data-file-path-input]';
@@ -357,8 +330,6 @@ try {
 	checks.push("Expanded practice thinking is the unfocused drop default");
 	if (await foldDock(page, '[data-testid="practice-dock-bar"]')) {
 		await blur(page); await syntheticDrop(page, ["/synthetic/collapsed-practice.pdf"]);
-		// Practice keeps the owning hook/state mounted, but hides its field
-		// by returning the bar. Inspect the controlled text after expansion.
 		assert.equal(await page.$('[role="status"]'), null, "successful attachment has no confirmation bubble");
 		await page.locator('[data-testid="practice-dock-bar"]').click();
 		await page.waitForSelector(practice, { visible: true });
@@ -368,19 +339,12 @@ try {
 	assert.equal(posts.length, 1, "all claim/drop cases stage text only");
 
 	}
-	// Actual Electron main + actual sandboxed preload. Temporary launcher sets
-	// userData BEFORE production main appends its -dev suffix or takes a lock.
 	const debugPort = await freePort();
 	const launcher = path.join(home, "electron-launcher.cjs");
 	fs.mkdirSync(path.join(home, "desktop-profile"), { recursive: true });
 	fs.mkdirSync(path.join(home, "desktop-profile-dev"), { recursive: true });
 	fs.writeFileSync(launcher, `const {app,session}=require('electron');\napp.setPath('home',${JSON.stringify(home)});\napp.setPath('userData',${JSON.stringify(path.join(home, "desktop-profile"))});\napp.commandLine.appendSwitch('remote-debugging-port',${JSON.stringify(String(debugPort))});\napp.commandLine.appendSwitch('disable-background-networking');\napp.commandLine.appendSwitch('disable-sync');\napp.whenReady().then(()=>session.defaultSession.webRequest.onBeforeRequest((details,cb)=>{let u;try{u=new URL(details.url)}catch{return cb({cancel:true})}cb({cancel:!(${JSON.stringify(origin)}===u.origin||(u.protocol==='ws:'&&u.host===${JSON.stringify(new URL(origin).host)})||['about:','data:','devtools:'].includes(u.protocol))});}));\nrequire(${JSON.stringify(path.join(root, "electron", "main.cjs"))});\nconsole.log('LH_FILE_PATH_PROFILE '+JSON.stringify({home:app.getPath('home'),userData:app.getPath('userData')}));\n`);
-	// Electron on Linux needs the parent's X display, and Chromium needs a UTF-8
-	// locale to turn the α fixture's name into a File (without one, input.files
-	// stays empty). Set one when the parent's isn't UTF-8.
 	const desktopEnv = Object.fromEntries(["DISPLAY", "XAUTHORITY", "LANG", "LC_ALL", "LC_CTYPE"].flatMap(name => process.env[name] ? [[name, process.env[name]]] : []));
-	// The child's HOME is the temp folder, so without XAUTHORITY (ssh -X,
-	// startx) X would look for the cookie there: point it at the real one.
 	const xauthority = path.join(os.homedir(), ".Xauthority");
 	if (desktopEnv.DISPLAY && !desktopEnv.XAUTHORITY && fs.existsSync(xauthority)) desktopEnv.XAUTHORITY = xauthority;
 	if (!/utf-?8/i.test(desktopEnv.LC_ALL || desktopEnv.LC_CTYPE || desktopEnv.LANG || "")) desktopEnv.LC_ALL = "C.UTF-8";
@@ -393,7 +357,6 @@ try {
 	const endpoint = electronLogs.match(/DevTools listening on (ws:\/\/[^\s]+)/)[1];
 	const desktop = await puppeteer.connect({ browserWSEndpoint: endpoint }); browsers.push(desktop);
 	const desktopPage = await desktop.waitForTarget(target => target.type() === "page").then(target => target.page());
-	// desktop:dev has no launch secret, so its window pairs like a browser: give it the session cookie.
 	await desktopPage.setCookie({ name: `lh_session_${port}`, value: token, url: origin, httpOnly: true, sameSite: "Lax" });
 	await instrument(desktopPage); page = desktopPage;
 	await open(desktopPage, "/chat/new");

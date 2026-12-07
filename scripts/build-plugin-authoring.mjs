@@ -1,4 +1,3 @@
-/** Build the complete offline authoring skill. No runtime/plugin discovery or learner data. */
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -17,8 +16,6 @@ const PROJECT_FILES = [".gitignore", "README.md", "LICENSE", "THIRD-PARTY.md", "
 const PROJECT_DIRECTORIES = ["src", "scripts", "tests", "licenses"];
 export const AUTHORING_ZIP = "learnharness-plugins.zip";
 
-/** Admit every component below the intended source root before dereferencing it.
- * Final-component checks alone miss linked parent directories. */
 function sourcePath(root, source, kind) {
 	root = path.resolve(root);
 	const filename = path.resolve(source), relative = path.relative(root, filename);
@@ -47,8 +44,6 @@ function files(directory, prefix = "", root = directory) {
 	});
 }
 
-/** Deterministic ZIP32, stored entries: the offline kit contains documentation and canonical source references.
- * Fixed DOS date, UTF-8 names and regular-file attributes; no platform zip executable. */
 export function createAuthoringZip(entries) {
 	if (entries.length > 65535) throw Error("Too many authoring ZIP entries");
 	const local = [], central = [], names = new Set();
@@ -61,7 +56,7 @@ export function createAuthoringZip(entries) {
 		const checksum = crc32(bytes);
 		const header = Buffer.alloc(30);
 		header.writeUInt32LE(0x04034b50, 0); header.writeUInt16LE(20, 4); header.writeUInt16LE(0x800, 6);
-		header.writeUInt16LE(33, 12); // 1980-01-01, 00:00:00
+		header.writeUInt16LE(33, 12);
 		header.writeUInt32LE(checksum, 14); header.writeUInt32LE(bytes.length, 18); header.writeUInt32LE(bytes.length, 22); header.writeUInt16LE(filename.length, 26);
 		local.push(header, filename, bytes);
 		const record = Buffer.alloc(46);
@@ -120,7 +115,6 @@ export function buildPluginAuthoring({ root = path.resolve(import.meta.dirname, 
 			manifest.minAppVersion = app.version;
 			fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, "\t") + "\n");
 		}
-		// Export canonical source references, never local builds, SDKs, dependencies or learner data.
 		for (const id of AUTHORING_PROJECTS) {
 			const source = sourcePath(root, path.join(root, "plugins", id), "directory"), destination = path.join(stage, "plugins", id);
 			for (const filename of PROJECT_FILES) if (fs.lstatSync(path.join(source, filename), { throwIfNoEntry: false })) copyFile(root, path.join(source, filename), path.join(destination, filename));

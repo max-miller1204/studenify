@@ -1,29 +1,3 @@
-/** Real-browser proof that plan map labels fit their boxes (#671) in any
- * reading font, label size or script.
- *
- * Run: npm run build && node scripts/smoke-plan-labels.mjs [--out <dir>]
- * Focused font invalidation regressions: add --invalidation-only.
- * With the plans far up a long transcript (80 more turns after them): add
- * --long-transcript.
- *
- * - Starts `next start` on the existing production build (it never builds)
- *   with disposable copies of tests/fixtures/golden-data, plus one seeded chat
- *   whose 14-node plan carries hard titles (CJK, Korean, Arabic, emoji, long
- *   words, wide capitals). Stops only the server it started.
- * - Drives headless Chrome (CHROME_PATH overrides the installed channel).
- * - For every label line in every plan diagram: rendered width ≤ box width
- *   minus 16px padding on each side, and the line's ink stays inside the box
- *   vertically. Per node, the browser's line breaks keep the whole title,
- *   split no word, and start no line with closing punctuation. Runs those
- *   checks for 8 fonts × 4 label sizes on both chats,
- *   in the popup, after a live font switch through Settings (no reload), and
- *   after a cold reload in that font — which must also log no hydration
- *   error.
- * - Evidence (screenshots + results.json) stays in the out dir.
- *
- * Fonts the OS lacks fall back to another font; the check still runs on what
- * actually renders. Does not cover the Electron shell.
- */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -38,8 +12,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), "lh-plan-labels-"));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plan-labels-home-"));
-const PAD_X = 16; // src/core/plan-layout.ts
-const SLACK = 0.5; // px: sub-pixel rounding between measure and render
+const PAD_X = 16;
+const SLACK = 0.5;
 const FIXTURE_CHAT = "chat_mv27rrra_feff23b6";
 const HARD_CHAT = "chat_smoke671_hardtitles";
 const PENDING_CHAT = "chat_smoke671_pending";
@@ -59,9 +33,6 @@ const HARD_TITLES = [
 	"x",
 	"One very long title that keeps going and going well past any sensible length for one plan step",
 ];
-// Reading-font stacks, set the way the Appearance provider sets them
-// (components/settings/appearance.tsx appearanceVars): one setProperty of
-// --font-prose on <html>. JetBrains Mono rides its bundled face.
 const FONTS = [
 	["default (Source Sans 3)", null],
 	["JetBrains Mono", '"JetBrains Mono", var(--font-jetbrains)'],
@@ -72,15 +43,10 @@ const FONTS = [
 	["Impact", '"Impact"'],
 	["missing font", '"No Such Font 671"'],
 ];
-// Label sizes. text-xs is 11px and the build bakes it into the CSS (setting
-// --text-xs at runtime changes nothing), so other sizes come from one injected
-// rule on .text-xs in both the drawing and its hidden measuring SVG.
-// check() asserts the size really applied.
 const SIZES = [null, "7px", "16px", "24px"];
 
 const results = [];
 const failures = [];
-/** Every plan title the run can show: fixture titles + HARD_TITLES. */
 const knownTitles = new Set();
 const NO_SPACE_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const strip = (s) => s.replace(/\s+/g, "");
@@ -97,7 +63,6 @@ async function freePort() {
 	return port;
 }
 
-/** 80 more plain turns at the end of the fixture chat, so its plans sit far up a long transcript. */
 function padTranscript(file) {
 	const chat = JSON.parse(fs.readFileSync(file, "utf8"));
 	const template = chat.messages.find((m) => m.role === "assistant" && Array.isArray(m.content));
@@ -114,8 +79,6 @@ function seedData() {
 	const data = path.join(home, "data");
 	fs.cpSync(path.join(root, "tests/fixtures/golden-data"), data, { recursive: true });
 	if (process.argv.includes("--long-transcript")) padTranscript(path.join(data, "chats", `${FIXTURE_CHAT}.json`));
-	// The hard-titles chat: the fixture teaching chat with every plan title
-	// swapped (same ids, same edges — the real 14-node shape).
 	const chat = JSON.parse(fs.readFileSync(path.join(data, "chats", `${FIXTURE_CHAT}.json`), "utf8"));
 	const ids = [];
 	for (const m of chat.messages) {
@@ -136,8 +99,6 @@ function seedData() {
 	chat.id = HARD_CHAT;
 	chat.title = "Plan label smoke (#671)";
 	fs.writeFileSync(path.join(data, "chats", `${HARD_CHAT}.json`), JSON.stringify(chat));
-	// Same chat ending on one unanswered ask_user_question: the dock band then
-	// shows the plan marginalia beside the pending question.
 	const ask = chat.messages.find((m) => m.role === "assistant" && m.content?.some((p) => p.type === "toolCall" && p.name === "ask_user_question"));
 	assert.ok(ask, "fixture has an ask_user_question call to copy");
 	const pending = structuredClone(ask);
@@ -150,17 +111,12 @@ function seedData() {
 	return data;
 }
 
-/** Every request needs a login (docs/specs/login-pairing.md, no localhost
- *  bypass): a session written into the store the server reads, the way
- *  scripts/smoke-server.mjs and `lh` do. The poll sends it as a bearer and the
- *  browser as its session cookie. */
 let session = "";
 
 async function startServer(data) {
 	if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("No production build: run `npm run build` first.");
 	const port = await freePort();
 	session = issueSession(data, { method: "cli", client: { label: "smoke-plan-labels", deviceType: "bot" } }).token;
-	// PORT names the session cookie (lh_session_<port>, src/server/auth.ts).
 	const env = { ...process.env, NODE_ENV: "production", PORT: String(port), LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" };
 	server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
 	server.stdout.on("data", (d) => (serverLogs += d));
@@ -186,13 +142,11 @@ async function stopServer() {
 	clearTimeout(timer);
 }
 
-/** Two frames + a beat: the ResizeObserver re-measure commits before paint. */
 async function settle(page) {
 	await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
 	await new Promise((r) => setTimeout(r, 150));
 }
 
-/** Every label line of every plan diagram under `scope`: width + vertical ink vs its box. */
 async function measureLabels(page, scope) {
 	return page.evaluate((scopeSel) => {
 		const rows = [];
@@ -226,10 +180,6 @@ function check(label, rows, size = null) {
 	console.log(`${bad.length ? "FAIL" : "ok  "} ${label}: ${rows.length} label lines${bad.length ? `, ${bad.length} problems, e.g. ${JSON.stringify(bad[0])}` : ""}`);
 }
 
-/** Line breaks the browser chose, per node: no text lost or reordered, no
- *  word split (in spaced scripts every token is one whole word of the
- *  title), no line starting with closing punctuation or ending with an
- *  opening mark. */
 function lineBreakProblems(rows) {
 	const problems = [];
 	const byNode = new Map();
@@ -267,16 +217,6 @@ async function setFont(page, stack, size) {
 				rule.id = "smoke-label-size";
 				document.head.appendChild(rule);
 			}
-			// The matrix reads every plan block, including offscreen ones, and
-			// switches the font here, past Settings: only the probe's
-			// ResizeObserver hears it. An older row offscreen is skipped
-			// (content-visibility: auto): the browser lays out none of it and that
-			// observer hears nothing, so its boxes keep the last font until it comes
-			// into view and measures again (checkOffscreenSwitch covers that). Reading
-			// such a diagram would compare stale boxes with text forced into the new
-			// font, a race on transcript height and so on platform fonts. Keep those
-			// rows laid out at every size, the default 11px included, so each check
-			// reads what the diagram shows when it is seen.
 			rule.textContent = `
 				[data-older-transcript-row]:has([data-testid="plan-block-full"]) { content-visibility: visible; }
 				${z ? `:is(svg[aria-label="Plan diagram"], svg[data-plan-probe]) .text-xs { font-size: ${z} !important; }` : ""}
@@ -288,8 +228,6 @@ async function setFont(page, stack, size) {
 	await settle(page);
 }
 
-/** Pick through the real appearance UI; do not wait for fonts here, since
- * the delayed-load regression needs to inspect the fallback layout first. */
 async function pickReadingFont(page, family) {
 	const click = async (sel) => (await page.waitForSelector(sel, { visible: true, timeout: 30_000 })).click();
 	await click("[data-testid=settings-entry]");
@@ -305,8 +243,6 @@ async function pickReadingFont(page, family) {
 	await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-/** Deterministic fonts made from the app's own bundled faces, not optional
- * OS fonts. All share the sentinel's exact glyphs; only W changes advance. */
 async function installRegressionFonts(page) {
 	return page.evaluate(async () => {
 		const source = (variable) => {
@@ -354,7 +290,6 @@ async function planSnapshot(page) {
 	});
 }
 
-/** Like check(), retain failures so both invalidation cases run on a bad build. */
 function expectLayout(label, actual, expected) {
 	try {
 		assert.deepEqual(actual, expected);
@@ -380,12 +315,8 @@ async function checkFontInvalidation(page, origin) {
 	expectLayout("font switch rewraps titles with an unchanged sentinel", JSON.stringify(wide.lines) !== JSON.stringify(mono.lines), true);
 	check("unchanged sentinel · Settings font switch", await measureLabels(page, "[data-testid=plan-block-full]"));
 
-	// Start from a different sentinel so this case isolates the subsequent
-	// load notification, rather than depending on the settings regression.
 	await pickReadingFont(page, "Source Sans 3");
 	await settle(page);
-	// Hold just this local font request so fallback is measured before the
-	// real W glyph loads. No further setting, resize or reload may rescue it.
 	let release;
 	const gate = new Promise((resolve) => { release = resolve; });
 	const requests = (request) => { void (async () => {
@@ -396,7 +327,7 @@ async function checkFontInvalidation(page, origin) {
 	page.on("request", requests);
 	try {
 		await pickReadingFont(page, "PlanRegressionDelayed");
-		await settle(page); // the hook's initial document.fonts.ready has resolved
+		await settle(page);
 		const fallback = await planSnapshot(page);
 		assert.deepEqual(fallback.sentinel, mono.sentinel, "fallback leaves the sentinel unchanged");
 		assert.notDeepEqual(fallback.lines, mono.lines, "delayed W is still using the wider fallback");
@@ -421,29 +352,18 @@ async function checkFontInvalidation(page, origin) {
 	}
 }
 
-/** A font change that bypasses Settings (so only the probe's ResizeObserver can hear it)
- *  while one plan's older row is skipped offscreen (content-visibility: auto, nothing laid
- *  out, no ResizeObserver notification): its boxes stay as they were, and once it scrolls
- *  into view the observer measures it again and its labels fit the new font. The face is
- *  loaded first, so no font load (loadingdone) can do that work instead. */
 async function checkOffscreenSwitch(page, origin) {
 	const label = "offscreen plan · font switch past Settings, then scrolled into view · JetBrains Mono · 11px";
 	const target = "[data-smoke-offscreen-target]";
 	const fail = (problem) => { failures.push({ label, bad: [problem] }); console.log(`FAIL ${label}: ${problem}`); };
 	await openChat(page, origin, FIXTURE_CHAT);
-	// The first plan is the one this case follows, and the only one it measures.
 	await page.evaluate((stack) => {
 		document.getElementById("smoke-label-size")?.remove();
 		document.documentElement.style.removeProperty("--font-prose");
 		document.querySelector("[data-testid=plan-block-full]").setAttribute("data-smoke-offscreen-target", "");
-		// The bundled face, by its resolved family name (a CSS variable can't go in a font
-		// shorthand). Only the first family: next/font's fallback after it is a local() face
-		// (Arial), which fails to load where the OS has no Arial.
 		const family = getComputedStyle(document.documentElement).getPropertyValue("--font-jetbrains").split(",")[0].trim();
 		return Promise.all(["400", "500"].map((weight) => document.fonts.load(`${weight} 11px ${family}`, "Mastery 漢字")));
 	}, FONTS[1][1]);
-	// The transcript's own scroller is inside the role="log" wrapper (StickToBottom's content
-	// element). Scroll it to the end and wait until it is there.
 	const atEnd = () => page.evaluate(() => {
 		const scroller = [...document.querySelectorAll('[role="log"] *')].find((el) => el instanceof HTMLElement && /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight);
 		if (!scroller) return false;
@@ -455,7 +375,6 @@ async function checkOffscreenSwitch(page, origin) {
 	const state = () => page.$eval(target, (block) => {
 		const row = block.closest("[data-older-transcript-row]");
 		return {
-			// The row is the root of the skip; the block inside it is what is skipped.
 			skipped: !!row && getComputedStyle(row).contentVisibility === "auto" && !block.checkVisibility({ contentVisibilityAuto: true }),
 			boxes: [...block.querySelectorAll('svg[aria-label="Plan diagram"] [data-testid^=plan-node-] > rect:first-child')].map((r) => r.getAttribute("width")).join(),
 		};
@@ -466,11 +385,7 @@ async function checkOffscreenSwitch(page, origin) {
 	await settle(page);
 	const switched = await state();
 	if (!switched.skipped) return fail("the plan's row stopped being skipped before it was scrolled to");
-	// Nothing measured it while skipped: only the observer, once it is seen, can fix the boxes.
 	if (switched.boxes !== before.boxes) return fail("the boxes changed while the row was skipped, so the ResizeObserver path was not what this tested");
-	// The transcript sticks to its bottom (StickToBottom) until the user scrolls away, and a
-	// script's scrollIntoView isn't that: as the row lays out and the content grows, it would
-	// scroll back down. A real wheel gesture up first, as a user's, then into view.
 	const log = await (await page.$('[role="log"]')).boundingBox();
 	await page.mouse.move(log.x + log.width / 2, log.y + log.height / 2);
 	for (let i = 0; i < 3; i++) { await page.mouse.wheel({ deltaY: -800 }); await new Promise((r) => setTimeout(r, 100)); }
@@ -498,17 +413,12 @@ async function checkOffscreenSwitch(page, origin) {
 	await settle(page);
 }
 
-/** Element screenshot after scrolling it to the top and letting layout settle. */
 async function shoot(page, selector, file) {
 	await page.$eval(selector, (el) => el.scrollIntoView({ block: "start" }));
 	await settle(page);
 	await (await page.$(selector)).screenshot({ path: path.join(out, file) });
 }
 
-/** Load a chat and wait until its plans are final: React has hydrated the
- *  diagrams (the server HTML is the chart's rough first paint, by design),
- *  the reading font matches `font` when given (Settings applies it after its
- *  own fetch), and box widths hold still for three polls in a row. */
 async function openChat(page, origin, id, font) {
 	await page.goto(`${origin}/chat/${id}`, { waitUntil: "load", timeout: 120_000 });
 	await page.waitForSelector('[data-testid=plan-block-full] svg[aria-label="Plan diagram"]', { timeout: 60_000 });
@@ -524,7 +434,6 @@ async function openChat(page, origin, id, font) {
 	await untilStable(page);
 }
 
-/** Until the box widths under `scope` hold still for three polls in a row. */
 async function untilStable(page, scope = "") {
 	let last = "";
 	for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
@@ -542,8 +451,6 @@ async function main() {
 		headless: true,
 		...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
 		defaultViewport: { width: 1600, height: 2400 },
-		// Ubuntu 24.04 runners block Chrome's user-namespace sandbox (same flag
-		// as scripts/smoke-demo-runtime.mjs); the page is our own local server.
 		args: process.platform === "linux" ? ["--no-sandbox"] : [],
 	});
 	try {
@@ -558,7 +465,6 @@ async function main() {
 			return;
 		}
 
-		// 1. Font × size matrix, live (no reload), on both chats.
 		for (const chat of [FIXTURE_CHAT, HARD_CHAT]) {
 			await openChat(page, origin, chat);
 			for (const [name, stack] of FONTS) {
@@ -572,11 +478,8 @@ async function main() {
 			await setFont(page, null, null);
 		}
 
-		// 1b. A font change past Settings under an offscreen plan: skipped while offscreen,
-		// it is measured again in the new font as it comes into view.
 		await checkOffscreenSwitch(page, origin);
 
-		// 2. Popup (the live plan) on the hard titles, default + mono + big.
 		await openChat(page, origin, HARD_CHAT);
 		await page.click("[data-testid=plan-chip]");
 		await page.waitForSelector("[data-testid=plan-popup] svg[aria-label='Plan diagram']");
@@ -588,7 +491,6 @@ async function main() {
 		await setFont(page, null, null);
 		await page.click("[data-testid=plan-popup-close]");
 
-		// 2b. Dock band marginalia beside a pending question.
 		await openChat(page, origin, PENDING_CHAT);
 		await page.waitForSelector("[data-testid=plan-marginalia] svg[aria-label='Plan diagram']", { visible: true, timeout: 30_000 });
 		for (const [name, stack, size] of [["default", null, null], ["JetBrains Mono", FONTS[1][1], null], ["JetBrains Mono", FONTS[1][1], "16px"]]) {
@@ -598,7 +500,6 @@ async function main() {
 		await (await page.$("[data-testid=plan-marginalia]")).screenshot({ path: path.join(out, "marginalia-hard-mono-16px.png") });
 		await setFont(page, null, null);
 
-		// 3. The real user path: pick JetBrains Mono in Settings, no reload.
 		await openChat(page, origin, FIXTURE_CHAT);
 		await pickReadingFont(page, "JetBrains Mono");
 		await settle(page);
@@ -607,20 +508,16 @@ async function main() {
 		check("Settings → JetBrains Mono, no reload", live);
 		await (await page.$("[data-testid=plan-block-full]")).screenshot({ path: path.join(out, "settings-switch-mono.png") });
 
-		// 4. Cold load in that font (server HTML first, then measured) — no hydration errors.
 		consoleErrors.length = 0;
 		for (const chat of [FIXTURE_CHAT, HARD_CHAT]) {
 			await openChat(page, origin, chat, "JetBrains Mono");
 			check(`cold load in JetBrains Mono · ${chat === HARD_CHAT ? "hard titles" : "fixture plan"}`, await measureLabels(page, "[data-testid=plan-block-full]"));
 		}
-		// Production React minifies its hydration errors (#418 text, #423
-		// recoverable, #425 text content…), so match the codes too.
 		const hydration = consoleErrors.filter((e) => /hydrat|Minified React error #(418|419|421|422|423|425)\b/i.test(e));
 		results.push({ label: "hydration errors on cold load", errors: hydration });
 		console.log(`${hydration.length ? "FAIL" : "ok  "} hydration errors on cold load: ${hydration.length}`);
 		if (hydration.length) failures.push({ label: "hydration", bad: hydration });
 
-		// 5. Font settings and completed loads cannot rely on sample widths.
 		await checkFontInvalidation(page, origin);
 	} finally {
 		await browser.close();

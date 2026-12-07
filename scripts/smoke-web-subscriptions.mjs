@@ -1,8 +1,3 @@
-/** Offline Next runtime gate (run after next build, with no dev server running).
- * Proves cold-start registration, cross-route owner/events and dev reloads using
- * synthetic credentials in a fresh profile. No OAuth, provider traffic or real
- * auth/data. The dev reload changes only a source mtime, restoring it afterward.
- * This is a test, not an alternative app launcher. */
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -38,7 +33,6 @@ globalThis.fetch = async (input, init) => {
  if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return original(input, init);
  throw new Error('Offline subscription gate forbids external network: ' + url.origin + url.pathname);
 };\n`, { mode: 0o600 });
-// Intentionally an allowlist, not a copy of the calling shell's environment.
 const env = {
 	PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: path.join(profile, "home"),
 	XDG_CONFIG_HOME: path.join(profile, "config"), XDG_CACHE_HOME: path.join(profile, "cache"), XDG_DATA_HOME: path.join(profile, "xdg-data"),
@@ -81,7 +75,6 @@ async function run(mode) {
 			headers: { origin, "sec-fetch-site": "same-origin", "x-learnharness-subscriptions": "1", "content-type": "application/json" },
 			signal: AbortSignal.timeout(60000),
 		});
-		// Controls have not been imported through an HTTP request yet.
 		const catalog = (await (await request("/api/models")).json()).providers;
 		for (const id of ["chatgpt", "github-copilot-subscription", "xai-subscription"]) assert(catalog.find((provider) => provider.id === id)?.keyPresent, `${mode}: cold ${id} unavailable.`);
 		let state = await (await request("/api/subscriptions")).json();

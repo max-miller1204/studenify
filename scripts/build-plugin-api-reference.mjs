@@ -1,4 +1,3 @@
-/** Generate offline Markdown from the exact portable SDK, not a parallel API schema. */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,7 +41,6 @@ function members(node, prefix = "") {
 	return result;
 }
 
-/** Only read SDK-local files. Do not follow imports into host code, peer packages or a linked tree. */
 function sdkFiles(directory) {
 	const found = new Map();
 	function walk(current) {
