@@ -88,18 +88,15 @@ export interface NotesEntry {
 export interface ReleaseCommit {
 	subject: string;
 	authorName: string;
-	/** The commit's hash, to match it to the PR it merged. */
 	sha?: string;
 }
 
 export interface PullRequest {
 	body: string;
 	author: { __typename: string; login: string; name?: string | null } | null;
-	/** The hash of the commit that merged it (a squash merge: the commit on main). */
 	mergeCommit?: string | null;
 }
 
-/** A summary's parts: the highlight items, and the count of the rest as a footer, or as the intro with no highlights. */
 export interface ReleaseSummary {
 	items: string[];
 	footer?: string;
@@ -123,13 +120,6 @@ export function readCommits(previousTag: string, ref: string): ReleaseCommit[] {
 	});
 }
 
-/**
- * The PR a commit names, when it really is that commit's. A commit imported from upstream keeps
- * upstream's "(#190)", and this repo's own #190 is another PR: it counts only when it merged this
- * commit, or its author is the commit's (login or profile name). Otherwise the commit counts by
- * its git author and the model gets no body for it. Decided per commit, so a number shared by a
- * fork PR and an imported commit gives each its own answer.
- */
 export function pullRequestFor(commit: ReleaseCommit, pullRequests: ReadonlyMap<number, PullRequest>): PullRequest | undefined {
 	const number = pullRequestNumber(commit.subject);
 	const pullRequest = number === undefined ? undefined : pullRequests.get(number);
@@ -142,7 +132,6 @@ export function pullRequestFor(commit: ReleaseCommit, pullRequests: ReadonlyMap<
 /** PR authors without bots, plus authors of direct pushes who have no PR in the range (T3's countContributors). */
 export function countContributors(commits: readonly ReleaseCommit[], pullRequests: ReadonlyMap<number, PullRequest>): number {
 	const people = new Set<string>();
-	// A PR's squash commit carries its author's git name, which may differ from the profile name.
 	const prAuthorNames = new Set<string>();
 	const directAuthors: string[] = [];
 	for (const commit of commits) {
@@ -179,7 +168,6 @@ export function releaseStats(changes: number, contributors: number): string {
 	return `${plural(changes, "change")} from ${plural(contributors, "contributor")}`;
 }
 
-/** The plain fallback: commit subjects, newest first, " (#N)" removed, first 8. */
 export function fallbackItems(subjectsOldestFirst: readonly string[]): string[] {
 	return [...subjectsOldestFirst].reverse().map(stripPullRequestNumber).filter(Boolean).slice(0, MAX_FALLBACK_ITEMS);
 }
@@ -196,7 +184,6 @@ export function trimPullRequestBody(body: string, limit = PULL_REQUEST_BODY_LIMI
 	return text.length > limit ? `${text.slice(0, limit)}...` : text;
 }
 
-/** `bodyOf` says whether commit `index` may use the body its PR number names (pullRequestFor). */
 export function buildSummaryInput(subjects: readonly string[], bodies: ReadonlyMap<number, string>, bodyOf: (index: number) => boolean = () => true): string {
 	return subjects
 		.flatMap((subject, index) => {
@@ -208,10 +195,6 @@ export function buildSummaryInput(subjects: readonly string[], bodies: ReadonlyM
 		.join("\n");
 }
 
-/**
- * A commit number as the model wrote it: 8, or the strings "8" and "[8]"
- * (seen from anthropic/claude-haiku-5.5 in real runs). Anything else is not one.
- */
 export function commitNumber(value: unknown): number | null {
 	if (Number.isInteger(value)) return value as number;
 	if (typeof value !== "string") return null;
@@ -219,7 +202,6 @@ export function commitNumber(value: unknown): number | null {
 	return match ? Number(match[1]) : null;
 }
 
-/** Parse the model's JSON; null when it is not the promised shape. */
 export function parseHighlights(text: string): Highlight[] | null {
 	const json = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
 	let value: unknown;
@@ -265,15 +247,9 @@ export function formatSummary(subjects: readonly string[], selected: readonly Hi
 	return items.length > 0 ? { items, footer: `Plus ${count} more ${kind}.` } : { items, intro: `${count} ${kind}.` };
 }
 
-/** `gh` with these arguments: its stdout. Throws on a non-zero exit (the error carries stdout). */
 export type GhRunner = (args: string[]) => string;
 const runGh: GhRunner = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 
-/**
- * The PRs' bodies and authors, 100 per GraphQL query. A query naming a PR that doesn't exist here
- * (an imported upstream number) makes gh exit non-zero, but its stdout still holds the data for the
- * others: read that, so their bodies and authors (the contributor count) aren't lost.
- */
 export function readPullRequests(repository: string, numbers: readonly number[], gh: GhRunner = runGh): Map<number, PullRequest> {
 	const [owner, name] = repository.split("/");
 	const pullRequests = new Map<number, PullRequest>();
@@ -297,7 +273,6 @@ export function readPullRequests(repository: string, numbers: readonly number[],
 				pullRequests.set(Number(alias.slice(2)), { body: pr.body, author, mergeCommit });
 			}
 		} catch {
-			/* PR bodies are extra context; subjects alone still work */
 		}
 	}
 	return pullRequests;
@@ -353,7 +328,6 @@ async function main() {
 	const subjects = commits.map((commit) => commit.subject);
 	const publishedAt = values["published-at"] ?? new Date().toISOString();
 	if (values.fallback) {
-		// No PR authors here: every git author counts once, bots aside.
 		const stats = commits.length > 0 ? { stats: releaseStats(commits.length, countContributors(commits, new Map())) } : {};
 		writeAtomically(output, { version, publishedAt, items: fallbackItems(subjects), ...stats });
 		return;

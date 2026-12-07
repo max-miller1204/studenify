@@ -1,72 +1,3 @@
-/**
- * verify-release.ts: the desktop asset and update-feed rules.
- *
- * A library first: scripts/verify-nightly.ts builds on expectedAssets,
- * verifyAssets, feedExpectations and verifyMetadataFiles to check that a
- * nightly release holds exactly what end users and electron-updater need.
- * The select/verify commands below run the same checks, plus draft
- * selection, by hand against a draft release's saved metadata. Nothing
- * here writes to GitHub.
- *
- * Every expected file name below was verified against the INSTALLED
- * builder (app-builder-lib 26.15.3), with the fork’s explicit filename prefix.
- *
- *   mac (dmg + zip, arm64):
- *     dmg    LearnHarness-Nightly-<v>-arm64.dmg       + .blockmap (createBlockmap)
- *     zip    LearnHarness-Nightly-<v>-arm64-mac.zip   + .blockmap (createBlockmap;
- *            Squirrel.Mac updates from the ZIP — it IS the updater payload)
- *     feed   latest-mac.yml — files[0] is the ZIP (writeUpdateInfoFiles
- *            sorts zip first) and the legacy top-level path/sha512 point
- *            at it.
- *   win (nsis x64; artifactName "LearnHarness-Nightly-${version}-${arch}-setup.${ext}"):
- *     exe    LearnHarness-Nightly-<v>-x64-setup.exe   + .blockmap (createBlockmap)
- *     feed   latest.yml — a single file entry, the exe.
- *   linux (AppImage + deb, x64; artifactName "LearnHarness-Nightly-${version}-${arch}.${ext}"
- *            is user-forced at the linux level, so it overrides BOTH targets'
- *            default name formats, and ${arch} expands per target ext:
- *            x64→x86_64 for AppImage, x64→amd64 for deb):
- *     image  LearnHarness-Nightly-<v>-x86_64.AppImage (no blockmap in 26.15.3)
- *     deb    LearnHarness-Nightly-<v>-amd64.deb       (no blockmap)
- *     feed   latest-linux.yml — the AppImage and deb entries merged by
- *            writeUpdateInfoFiles (order not deterministic; checked as a set).
- *
- * GitHub asset names equal these file names (all are already "safe" GitHub
- * names, so electron-publish uploads under the plain name) and every yml
- * files[].url equals the uploaded asset name.
- *
- * Draft selection is FAIL-CLOSED and replicates the existing matching used
- * by electron-builder's GitHub publisher:
- * tag_name equals the tag ("v0.2.0") OR the bare version ("0.2.0"). Zero
- * matches, 2+ matches, or a published match → fail. A draft matched only
- * via the bare unprefixed form is a reported hazard: electron-builder
- * matches both spellings, so a later run could create a SECOND draft under
- * the v-tag and split the assets across two releases.
- *
- * By hand (cwd = the checked-out tag revision; releases.json is the
- * repository's release list, saved with `gh api --paginate --slurp`):
- *   tsx scripts/verify-release.ts select <releases.json> --tag <tag>
- *     → one JSON object on stdout: {releaseId, matchedTagName, warnings,
- *       assets:[{id,name,size,state}]}, which locates the draft and its
- *       asset ids; diagnostics on stderr.
- *   tsx scripts/verify-release.ts verify <releases.json> <metadata-dir> --tag <tag>
- *     → the full check; human report on stdout; exit 0 only when everything
- *       below passes.
- *
- * The gate checks, and fails closed on any of:
- *   - tag ≠ "v" + package.json version, or a malformed release list;
- *   - electron-builder.yml/package.json drifting from the shapes the
- *     expected names were derived from (update this file's expectations
- *     when the packaging config changes — deliberately strict);
- *   - draft selection problems (above);
- *   - expected assets missing, zero-size, not in state "uploaded",
- *     duplicated, or unexpected extras (stale names from an older run);
- *   - update feeds that do not parse, carry the wrong version, reference
- *     a path/URL instead of a bare asset name (traversal / untrusted
- *     origin), reference an asset the release does not hold, disagree
- *     with the API-reported asset size, lack/misplace entries (mac ZIP
- *     must be first and back the legacy path/sha512), or carry an
- *     implausible sha512.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createRequire } from "node:module";
@@ -76,10 +7,6 @@ import { SIGNATURE_ASSET } from "../selfhost/src/feed-signature.ts";
 const require = createRequire(import.meta.url);
 const yaml = require("js-yaml") as { load(source: string): unknown };
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export type ReleaseAsset = { id: number; name: string; size: number; state: string; sha512?: string };
 export type ReleaseRecord = { id: number; tag_name: string; draft: boolean; assets: ReleaseAsset[] };
 
@@ -88,28 +15,18 @@ export type DraftSelection =
 	| { ok: true; release: ReleaseRecord; warnings: string[] }
 	| Failures;
 
-/** The full expected asset inventory for one version (11 files). */
 export type ExpectedAssets = {
 	version: string;
 	mac: { dmg: string; zip: string; feed: string };
 	win: { exe: string; feed: string };
 	linux: { appImage: string; deb: string; feed: string };
-	/** The self-host feed a nightly also holds (scripts/verify-nightly.ts): latest.json and its
-	 *  detached Ed25519 signature (docs/decisions/0001-signed-self-host-updates.md). Not in `files`,
-	 *  which is the desktop builder's output. */
 	selfhostFeed: { feed: string; signature: string };
-	/** Every asset name the draft must hold, and no others. */
 	files: string[];
 };
 
 type Issue = string;
 type Issues = Issue[];
 
-// ---------------------------------------------------------------------------
-// Version + expected assets
-// ---------------------------------------------------------------------------
-
-/** Verified product name spelled into every artifact (electron-builder.yml productName). */
 const PRODUCT_NAME = "LearnHarness Nightly";
 const ARTIFACT_PREFIX = "LearnHarness-Nightly";
 
@@ -122,7 +39,6 @@ export function checkVersion(version: unknown): { ok: true; version: string } | 
 	return { ok: true, version };
 }
 
-/** The exact asset set the installed builder emits for this repo's config. */
 export function expectedAssets(version: string, appImageOnly = false): ExpectedAssets {
 	const mac = {
 		dmg: `${ARTIFACT_PREFIX}-${version}-arm64.dmg`,
@@ -138,8 +54,6 @@ export function expectedAssets(version: string, appImageOnly = false): ExpectedA
 		deb: `${ARTIFACT_PREFIX}-${version}-amd64.deb`,
 		feed: "latest-linux.yml",
 	};
-	// Sidecar differential-update blockmaps: emitted for dmg, mac zip and
-	// NSIS exe (createBlockmap); AppImage/deb have none in app-builder-lib 26.15.3.
 	const blockmaps = [mac.dmg, mac.zip, win.exe].map((name) => `${name}.blockmap`);
 	return {
 		version,
@@ -151,15 +65,6 @@ export function expectedAssets(version: string, appImageOnly = false): ExpectedA
 	};
 }
 
-// ---------------------------------------------------------------------------
-// Release-list parsing (fail closed on any malformed entry)
-// ---------------------------------------------------------------------------
-
-/**
- * `gh api --paginate --slurp` emits an array of pages ([[...], [...]]); a
- * hand-made single page is a plain array. Both are accepted, everything
- * else fails.
- */
 export function normalizeReleasePages(input: unknown): { ok: true; releases: unknown[] } | { ok: false; errors: Issues } {
 	if (!Array.isArray(input)) {
 		return { ok: false, errors: ["release list is not a JSON array"] };
@@ -219,10 +124,6 @@ export function parseReleases(entries: unknown[]): { ok: true; releases: Release
 	return { ok: true, releases };
 }
 
-// ---------------------------------------------------------------------------
-// Draft selection (replicates electron-builder's matching, fail-closed)
-// ---------------------------------------------------------------------------
-
 export function selectDraft(releases: ReleaseRecord[], tag: string, version: string): DraftSelection {
 	const matches = releases.filter((release) => release.tag_name === tag || release.tag_name === version);
 	if (matches.length === 0) {
@@ -255,13 +156,6 @@ export function selectDraft(releases: ReleaseRecord[], tag: string, version: str
 	return { ok: true, release: match, warnings };
 }
 
-// ---------------------------------------------------------------------------
-// Packaging-config drift guard
-// ---------------------------------------------------------------------------
-
-/** Names below were derived from these exact config shapes; drift means the
- *  expectations in this file must be re-derived against the new builder
- *  output. Failing here is deliberate: a silently stale gate is worse. */
 export function verifyConfigAssumptions(config: unknown, pkg: unknown): { ok: true } | { ok: false; errors: Issues } {
 	const errors: Issues = [];
 	const bad = (message: string) => errors.push(message);
@@ -315,17 +209,12 @@ export function verifyConfigAssumptions(config: unknown, pkg: unknown): { ok: tr
 	return { ok: true };
 }
 
-// ---------------------------------------------------------------------------
-// Asset inventory
-// ---------------------------------------------------------------------------
-
 export function verifyAssets(release: ReleaseRecord, expected: ExpectedAssets): { ok: true } | { ok: false; errors: Issues } {
 	const errors: Issues = [];
 	const seen = new Map<string, ReleaseAsset>();
 	for (const asset of release.assets) {
 		if (seen.has(asset.name)) errors.push(`duplicate asset name on the release: ${asset.name}`);
 		else seen.set(asset.name, asset);
-		// Checked for EVERY entry, duplicates included — fail closed.
 		if (asset.state !== "uploaded") errors.push(`${asset.name}: state is "${asset.state}", not "uploaded"`);
 		if (!(asset.size > 0)) errors.push(`${asset.name}: zero-size asset (size=${asset.size})`);
 		if (!expected.files.includes(asset.name)) {
@@ -339,15 +228,9 @@ export function verifyAssets(release: ReleaseRecord, expected: ExpectedAssets): 
 	return { ok: true };
 }
 
-// ---------------------------------------------------------------------------
-// Update-feed (latest*.yml) verification
-// ---------------------------------------------------------------------------
-
 type FeedExpectation = {
 	file: string;
-	/** Every files[].url the feed must reference — exactly these, no more. */
 	urls: string[];
-	/** If set, files[0].url must be this entry (mac: the updater ZIP). */
 	first?: string;
 };
 
@@ -359,9 +242,6 @@ export function feedExpectations(expected: ExpectedAssets): FeedExpectation[] {
 	];
 }
 
-/** An updater reference must be a bare file name: no directories, no
- *  traversal, no URI scheme, no query/fragment. Anything else is a path the
- *  updater could be steered with. */
 export function isPlainAssetName(url: unknown): url is string {
 	return typeof url === "string" && url !== "" && url !== "." && url !== ".." &&
 		!url.includes("/") && !url.includes("\\") && !url.includes(":") && !url.includes("?") && !url.includes("#") && !url.startsWith("~");
@@ -450,8 +330,6 @@ export function verifyMetadataFiles(
 		if (expectation.first != null && urls[0] !== expectation.first) {
 			errors.push(`${expectation.file}: files[0] must be "${expectation.first}" (got "${urls[0] ?? "nothing"}")`);
 		}
-		// Legacy single-file fields electron-updater still reads on some paths:
-		// the builder backs them with files[0].
 		const first = entries[0];
 		if (first) {
 			if (info.path !== first.url) {
@@ -465,10 +343,6 @@ export function verifyMetadataFiles(
 	if (errors.length > 0) return { ok: false, errors };
 	return { ok: true };
 }
-
-// ---------------------------------------------------------------------------
-// CLI (thin: parse args, read files, run the pure core, print, exit)
-// ---------------------------------------------------------------------------
 
 function usage(): string {
 	return [
@@ -500,8 +374,6 @@ function loadReleases(file: string): { ok: true; releases: ReleaseRecord[] } | {
 	return parseReleases(normalized.releases);
 }
 
-/** Reads package.json (version) + electron-builder.yml from the cwd, which
- *  must be the tagged revision. */
 function loadRepoConfig(): { ok: true; pkg: unknown; config: unknown } | { ok: false; errors: Issues } {
 	const pkg = readJson("package.json");
 	if (!pkg.ok) return { ok: false, errors: [pkg.error] };
@@ -541,7 +413,6 @@ function parseArgs(argv: string[]): { ok: true; command: string; positional: str
 	return { ok: true, command, positional: positional.slice(1), tag };
 }
 
-/** Tag ↔ version agreement + release-list load, shared by both commands. */
 function startGate(argv: string[]):
 	| { ok: true; tag: string; version: string; releases: ReleaseRecord[]; config: unknown; pkg: unknown; positional: string[] }
 	| { ok: false; errors: Issues } {
@@ -591,7 +462,6 @@ function main(argv: string[]): number {
 		return 0;
 	}
 
-	// verify
 	const metadataDir = start.positional[1];
 	if (metadataDir == null) return fail([usage()]);
 	const errors: Issues = [];
@@ -608,7 +478,6 @@ function main(argv: string[]): number {
 		try {
 			files[name] = fs.readFileSync(path.join(metadataDir, name), "utf8");
 		} catch {
-			// verifyMetadataFiles reports the missing feed by name.
 		}
 	}
 	const metadata = verifyMetadataFiles(files, selection.release, expected);
