@@ -31,11 +31,12 @@ export async function GET() {
 			body: JSON.stringify({ ttl_seconds: 300 }),
 		});
 		if (!res.ok) {
-			const detail = await res.text();
-			return Response.json(
-				{ message: `Deepgram token grant failed (${res.status}): ${detail.slice(0, 200)}` },
-				{ status: 502 },
-			);
+			const detail = (await res.text()).split(key).join("[redacted]").slice(0, 200);
+			console.error(`[stt] Deepgram token grant failed (${res.status}): ${detail}`);
+			const message = res.status === 403
+				? "Deepgram refused the token grant (403). The key needs Member permission or higher in the Deepgram console."
+				: `Deepgram token grant failed (${res.status}).`;
+			return Response.json({ message }, { status: 502 });
 		}
 		const data = (await res.json()) as { access_token?: string };
 		if (!data.access_token) {
