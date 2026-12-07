@@ -48,7 +48,6 @@ it("does not mutate stroke arrays while resolving erasers", () => {
   assert.equal(JSON.stringify(history), before);
 });
 
-// Oracle: the uncached resolver from before this change.
 function pointSegmentDistanceSquared(point: Point, a: Point, b: Point): number {
   const dx = b.x - a.x, dy = b.y - a.y;
   const lengthSquared = dx * dx + dy * dy;

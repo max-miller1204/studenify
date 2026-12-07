@@ -1,4 +1,3 @@
-// Real shared widgets in an exact, copied standalone host. Never uses a real profile.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,7 +65,6 @@ try {
   });
   const portProbe = http.createServer(), port = await listen(portProbe); await new Promise(resolve => portProbe.close(resolve));
   const base = `http://127.0.0.1:${port}`;
-  // Every request needs a login (docs/specs/login-pairing.md).
   const authorization = `Bearer ${smokeToken(data)}`; signFetch(base, authorization.slice(7));
   const runtime = process.env.LH_NODE_RUNTIME || path.join(repo, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
   const guard = path.join(scratch, 'imports.mjs');

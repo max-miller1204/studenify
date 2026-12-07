@@ -24,9 +24,6 @@ function segmentDistanceSquared(a: Point, b: Point, c: Point, d: Point): number 
   return Math.min(pointSegmentDistanceSquared(a, c, d), pointSegmentDistanceSquared(b, c, d),
     pointSegmentDistanceSquared(c, a, b), pointSegmentDistanceSquared(d, a, b));
 }
-/* Invariant: a Stroke object and a history array are immutable once passed to
- * Sheets.update. The only mutable stroke is the sheet's live `active` stroke,
- * which must never reach the caches below (bounds and resolved histories). */
 export interface StrokeBounds { left: number; top: number; right: number; bottom: number }
 const bounds = new WeakMap<Stroke, StrokeBounds>();
 function measure(stroke: Stroke): StrokeBounds {
@@ -39,13 +36,11 @@ function measure(stroke: Stroke): StrokeBounds {
   }
   return { left, top, right, bottom };
 }
-/** Committed strokes only. Includes each segment's half width. */
 export function strokeBounds(stroke: Stroke): StrokeBounds {
   let cached = bounds.get(stroke);
   if (!cached) { cached = measure(stroke); bounds.set(stroke, cached); }
   return cached;
 }
-/** Same as strokeBounds, never cached: for a still-growing (active) stroke. */
 export function liveBounds(stroke: Stroke): StrokeBounds { return measure(stroke); }
 function eraserBounds(eraser: Stroke): StrokeBounds {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
@@ -55,11 +50,6 @@ function eraserBounds(eraser: Stroke): StrokeBounds {
   }
   return { left, top, right, bottom };
 }
-// The exact test below accepts distances up to 12 + width / 2 between a pen
-// segment and an eraser segment, and the pen bounds already include width / 2,
-// so inflating them by the 12px contact radius can only reject true misses.
-// The extra margin keeps float rounding of the two comparisons from ever
-// rejecting a boundary contact.
 const CONTACT = 12 + 1e-6;
 function touchesStroke(stroke: Stroke, eraser: Stroke, pen: StrokeBounds, erase: StrokeBounds): boolean {
   if (pen.left - CONTACT > erase.right || pen.right + CONTACT < erase.left || pen.top - CONTACT > erase.bottom || pen.bottom + CONTACT < erase.top) return false;
@@ -73,8 +63,6 @@ function touchesStroke(stroke: Stroke, eraser: Stroke, pen: StrokeBounds, erase:
   }
   return false;
 }
-/** Pens in `visible` that `eraser` does not touch; the same array object when
- * it touches none (callers use identity to skip repaints). */
 function erase(visible: readonly Stroke[], eraser: Stroke): readonly Stroke[] {
   if (!visible.length) return visible;
   const area = eraserBounds(eraser), kept = visible.filter(pen => !touchesStroke(pen, eraser, strokeBounds(pen), area));
@@ -87,9 +75,6 @@ function extendsLast(history: readonly Stroke[]): boolean {
   for (let i = 0; i < last.history.length; i++) if (history[i] !== last.history[i]) return false;
   return true;
 }
-/** Keep eraser gestures in history so undo restores complete removed strokes.
- * Memoised per history array; one appended stroke is resolved incrementally.
- * The result is shared: never mutate it. */
 export function visibleStrokes(history: readonly Stroke[]): readonly Stroke[] {
   let visible = resolved.get(history);
   if (!visible) {
@@ -97,7 +82,6 @@ export function visibleStrokes(history: readonly Stroke[]): readonly Stroke[] {
       const stroke = history.at(-1)!;
       visible = stroke.tool === "pen" ? stroke.points.length ? [...last!.visible, stroke] : last!.visible : erase(last!.visible, stroke);
     } else {
-      // Both arrays `erase` can return here are owned by this loop.
       let replay: Stroke[] = [];
       for (const stroke of history) {
         if (stroke.tool === "pen" && stroke.points.length) replay.push(stroke);
@@ -110,21 +94,16 @@ export function visibleStrokes(history: readonly Stroke[]): readonly Stroke[] {
   last = { history, visible };
   return visible;
 }
-/** Visible committed strokes minus those touched by a still-growing eraser stroke. Never cached. */
 export function visibleUnderEraser(visible: readonly Stroke[], eraser: Stroke): readonly Stroke[] {
   return erase(visible, eraser);
 }
 const ids = new WeakMap<Stroke, number>();
 let nextStrokeId = 0;
-/** Committed strokes are never mutated or rebuilt, so identity stands for content. */
 function strokeId(stroke: Stroke): number {
   let id = ids.get(stroke);
   if (id === undefined) { id = ++nextStrokeId; ids.set(stroke, id); }
   return id;
 }
-/** History-only edits (or Undo back to the sent drawing) are not new image content.
- * Visible strokes are identified by object identity, not by their points: an
- * erased stroke redrawn with identical coordinates counts as changed. */
 export function inkSignature(history: readonly Stroke[], color: string): string {
   const visible = visibleStrokes(history);
   return visible.length ? `${color}|${visible.map(strokeId).join(",")}` : "";
@@ -147,8 +126,6 @@ export function paintSegment(context: CanvasRenderingContext2D, a: Point, b: Poi
 export function paintStroke(context: CanvasRenderingContext2D, stroke: Stroke, color: string): void {
   stroke.points.forEach((point, i) => paintSegment(context, stroke.points[Math.max(0, i - 1)]!, point, color));
 }
-/** Full repaint of already-resolved visible strokes. Leaves the world
- * transform set, so later segments can be painted on top incrementally. */
 export function paintStrokes(context: CanvasRenderingContext2D, width: number, height: number, visible: readonly Stroke[], color: string,
   origin: { x: number; y: number } = { x: 0, y: 0 }): void {
   const canvas = context.canvas;

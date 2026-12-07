@@ -22,12 +22,7 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
   const cleanups: (() => void)[] = [];
   const paletteController = new AbortController();
   let appliedPalette = appPalette().key, paletteTask: Promise<void> | undefined;
-  // Opaque public path strings are associated ONLY on an actual contextual click.
-  // No route parsing or global-current-session inference is used for targeting.
   const pageSessions = new Map<string, string>();
-  // Everything the host reads from this plugin: the Draw label (pending),
-  // hasPendingInput (pending, plus seenPoses for practice problem targets).
-  // Undo/tool shortcut predicates are evaluated at invocation, not on refresh.
   let hostKey: string | undefined;
   const sheets = new Sheets(reason => {
     if (disposed || ctx.signal.aborted || reason === "camera" || reason === "tool") return;
@@ -53,8 +48,6 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     sheets.observePoses(state, acceptedPoseKeys(context.view.messages), !hadState);
     if (wasOpen) { if (open?.session === state) close(open); return; }
     if (open) close(open);
-    // Acceptance can empty a sheet while it is closed. Apply the same empty-
-    // sheet policy as close before deciding whether this mount needs a reference.
     sheets.dropUntouched(state);
     const pad: OpenPad = { session: state, controller: new AbortController(), closed: false };
     open = pad;
@@ -67,8 +60,6 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
           pad.mounted = mounted;
           return () => {
             mounted.dispose();
-            // Content mounts can be replayed by the host (e.g. development
-            // StrictMode). Only the latest, genuinely departed mount owns close.
             queueMicrotask(() => {
               if (pad.mounted !== mounted) return;
               pad.mounted = undefined;
@@ -84,8 +75,6 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
   const action: PluginAction = {
     id: "draw", icon: PEN,
     shortcut: { scope: { sessions: ["teaching", "practice"] }, defaultBinding: "mod+shift+d" },
-    // A readonly string accessor uses public pathname + our click-time mapping;
-    // no state capture occurs in disabled/render-time predicates.
     get name() {
       const id = pageSessions.get(ctx.app.pathname());
       const state = id ? sheets.sessions.get(id) : undefined;
@@ -230,8 +219,6 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
           sheets.observePoses(state, acceptedPoseKeys(context.messages));
           await refreshPoses(state, context.signal);
         }
-        // Pose reads and palette rendering are asynchronous. Recheck the live
-        // palette after the last await, immediately before freezing the attempt.
         do {
           await abortable(refreshPalette(), context.signal);
           paletteController.signal.throwIfAborted();

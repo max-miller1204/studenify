@@ -2,7 +2,6 @@ import type { PluginSubmission } from "learnharness-plugin-api";
 import type { exportSheet } from "./capture.ts";
 type Image = Awaited<ReturnType<typeof exportSheet>>;
 
-/** Append to the existing native channel. Never change text, selections or JSON. */
 export function appendDrawing(input: PluginSubmission, image: Image): PluginSubmission {
   switch (input.type) {
     case "text": case "thinking": return { ...input, content: { ...input.content, images: [...input.content.images, image] } };

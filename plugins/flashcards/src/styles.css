@@ -69,7 +69,6 @@
 .fc-root.fc-review-surface:focus { outline: none; }
 .fc-root .fc-review-stage { --fc-rating-again: var(--fc-red); --fc-rating-hard: var(--fc-amber); --fc-rating-good: var(--fc-green); --fc-rating-easy: var(--fc-blue); container-type: inline-size; width: 100%; max-width: 44rem; flex: none; margin-block: auto; text-align: center; }
 .fc-root .fc-review-stage:focus { outline: none; }
-/* A width-based minimum keeps short cards 16:9 without constraining long answers. */
 .fc-root .fc-review-card { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 56.25cqw; padding: 32px; border: 1px solid var(--border, #8885); border-radius: 12px; background: var(--card, var(--background, transparent)); }
 .fc-root .fc-review-title { font-size: 16px; font-weight: 600; margin: 0 0 16px; line-height: 1.5; }
 .fc-root .fc-review-title:focus { outline: none; }

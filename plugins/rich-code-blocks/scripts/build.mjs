@@ -75,10 +75,6 @@ for (const file of ["manifest.json", "README.md", "LICENSE", "THIRD-PARTY.md"]) 
 const engine = path.join(root, "node_modules/isomorphic-tikzjax");
 fs.cpSync(path.join(engine, "tex"), path.join(output, "assets/tex"), { recursive: true });
 fs.cpSync(path.join(engine, "css/bakoma"), path.join(output, "assets/fonts/bakoma"), { recursive: true });
-// Inline the TeX @font-face rules into styles.css instead of @import-ing a second
-// stylesheet: axe-core and similar CSSOM walkers refetch an @import's raw href
-// against the page URL (404 /chat/assets/fonts/fonts.css). Font URLs are rebased
-// from css/ to the styles.css directory, so the browser resolves them as before.
 const fontFace = /^@font-face \{ font-family: ([a-z0-9]+); src: url\('(bakoma\/ttf\/[a-z0-9]+\.ttf)'\); \}$/;
 const fontLines = fs.readFileSync(path.join(engine, "css/fonts.css"), "utf8").split("\n").filter(line => line.trim());
 const fontCss = fontLines.map(line => {

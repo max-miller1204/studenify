@@ -1,10 +1,5 @@
-/** Unit-only public widget recorder, deliberately not a native widget substitute.
- * Real controls, focus, validation and overlay geometry are proved by native.mjs. */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-// Linkedom's declarations implement an older DOM lib and conflict with modern
-// lib.dom. Keep this test double behind a narrow typed runtime boundary rather
-// than weakening the product's skipLibCheck:false policy.
 const { parseHTML } = createRequire(import.meta.url)("linkedom") as { parseHTML(html: string): { document: Document } };
 import type { PluginFrontendContext, PluginTreeRow, PluginUi, PluginUiContent } from "learnharness-plugin-api";
 
@@ -29,8 +24,6 @@ export interface MountRecord {
   dictation: { toggle: number; finish: number; cancel: number };
   handle: { update(props: AnyProps): void; dispose(): void };
 }
-/** Only plugin-owned primary content lifetimes are simulated. No native tree
- * rows, controls, layout or keyboard behavior are implemented by this recorder. */
 function renderTreeContent(record: MountRecord): void {
   const visible = new Map<string, PluginUiContent>();
   const visit = (rows: readonly PluginTreeRow[]) => {

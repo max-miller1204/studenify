@@ -1,6 +1,3 @@
-// Narrow boundaries for pinned vendor packages: smiles-drawer's published SVG
-// declarations reference an unimported Vertex type; TikZ's default declarations
-// describe its Node entry rather than the browser Worker entry used by this build.
 declare module "rich-code-blocks-smiles" {
   const SmilesDrawer: {
     parse(source: string, success: (tree: unknown) => void, failure: (error: Error) => void): void;

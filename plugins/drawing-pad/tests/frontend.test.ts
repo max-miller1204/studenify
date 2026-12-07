@@ -108,8 +108,6 @@ it("late initial settings after activation cancellation cannot create UI registr
   assert.equal(f.actions.size, 0); assert.equal(f.schema(), undefined); off();
 });
 
-// Host refresh economy. Only browser mounting and PNG export are replaced (as in
-// theme-races.test.ts) so the real Sheets instance can be driven directly.
 const project = fileURLToPath(new URL("../", import.meta.url));
 const refreshBundle = await build({ stdin: { contents: `export {activate} from ${JSON.stringify(path.join(project, "src/main.ts"))};`,
   resolveDir: project, loader: "ts" }, bundle: true, write: false, platform: "node", format: "esm",

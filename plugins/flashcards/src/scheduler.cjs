@@ -51,7 +51,6 @@ function ordinal(now, startHour) {
 function reviewDue(now, days, dayStart) {
   const date = new Date(dayBounds(now, dayStart).start);
   date.setDate(date.getDate() + days);
-  // Restore the requested rollover even if the starting date crossed a DST gap.
   date.setHours(dayStart, 0, 0, 0);
   return +date;
 }
@@ -116,7 +115,6 @@ function interval(stability, settings) {
   return clamp(Math.round(stability * settings.modifier), 1, 36500);
 }
 
-// Reference BasicLearningStepsStrategy, using numeric minutes rather than strings.
 function learningInfo(schedule, rating, settings) {
   const steps = schedule.state === 2 || schedule.state === 3
     ? settings.relearningSteps : settings.learningSteps;
@@ -157,7 +155,6 @@ function rate(schedule, rating, now = Date.now(), settings = {}) {
   const steps = schedule.state === 2 || schedule.state === 3
     ? options.relearningSteps : options.learningSteps;
   if (steps.length && schedule.learning_steps >= steps.length) {
-    // Settings edits take effect when graded, never by moving an outstanding due.
     schedule = { ...schedule, learning_steps: steps.length - 1 };
   }
   const elapsed = schedule.state === 0 || schedule.last_review == null ? 0 :
@@ -175,7 +172,6 @@ function rate(schedule, rating, now = Date.now(), settings = {}) {
     if (schedule.state === 2) next.lapses += 1;
     applySteps(next, schedule, rating, now, options);
   } else {
-    // Compute all passing intervals together to preserve the reference ordering.
     const hard = Math.min(interval(reviewStability(schedule, 2, elapsed), options),
       interval(reviewStability(schedule, 3, elapsed), options));
     const good = Math.max(interval(reviewStability(schedule, 3, elapsed), options), hard + 1);
@@ -208,8 +204,6 @@ function chooseCue(cues, random = Math.random) {
 
 function isDue(schedule, now = Date.now(), startHour = 4) {
   const today = studyDay(now, startHour);
-  // Logical review dates survive timezone and rollover-setting changes. Older
-  // schedules without dueDay retain their original epoch cutoff until graded.
   if (schedule.state === 2 && schedule.dueDay) return today >= schedule.dueDay;
   return schedule.due <= now;
 }

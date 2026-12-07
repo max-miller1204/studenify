@@ -1,6 +1,3 @@
-/** Compilation-only compatibility for the engine's fixed standalone format.
- * Keep line breaks intact so TeX's input line numbers still identify the saved
- * source. This scans literal preamble commands, not expanded TeX/macros. */
 export function prepareTexSource(source: string): string {
   const removals: { start: number; end: number }[] = [];
   let depth = 0, brackets = 0;
@@ -20,19 +17,15 @@ export function prepareTexSource(source: string): string {
     if (depth !== 0 || brackets !== 0) continue;
     const name = command[1];
     if (["newcommand", "renewcommand", "providecommand", "DeclareRobustCommand"].includes(name!)) {
-      // An unbraced command name is an argument, not a declaration to heal.
       const at = whitespace(source, source[i] === "*" ? i + 1 : i);
       const argument = /^\\[a-zA-Z@]+/.exec(source.slice(at));
       if (argument) i = at + argument[0].length;
       continue;
     }
-    // These primitives can change tokenization or consume an unbraced command
-    // as data. Do not guess at their expansion or rewrite what follows them.
     if (["catcode", "def", "gdef", "edef", "xdef", "let", "futurelet", "csname", "string", "verb", "begingroup", "bgroup"].includes(name!)) break;
     if (name === "begin") {
       const argument = group(source, whitespace(source, i), "{", "}");
       if (argument && argument.value === "document") { documentStart = start; break; }
-      // Do not inspect literal/verbatim content or other environments.
       break;
     }
     if (name !== "documentclass" && name !== "documentstyle") continue;
@@ -53,13 +46,8 @@ export function prepareTexSource(source: string): string {
     }
     removals.push({ start, end }); i = end;
   }
-  // Work backwards: original offsets remain valid. No change to the caller's
-  // source, cache key, transcript, or raw-source fallback.
   let prepared = source;
   if (documentStart !== undefined) {
-    // Load AFTER authored package declarations, so e.g. amsmath[fleqn] or
-    // mathtools keeps its options. Requiring an already loaded package with no
-    // options is harmless. No extra newline means no diagnostic line drift.
     prepared = prepared.slice(0, documentStart) + "\\usepackage{amsmath}" + prepared.slice(documentStart);
   }
   for (const { start, end } of removals.reverse()) {
@@ -87,7 +75,6 @@ function group(source: string, start: number, open: string, close: string): { va
     const char = source[i]!;
     if (char === "%") { i = commentEnd(source, i) - 1; continue; }
     if (char === "\\") { value += char + (source[++i] ?? ""); continue; }
-    // Braced option values may contain a literal closing square bracket.
     if (open === "[") {
       if (char === "{") braces++;
       if (char === "}") braces--;

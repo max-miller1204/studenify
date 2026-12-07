@@ -83,8 +83,6 @@ function prepareFileChunks(options) {
     const input = { name, markdown: markdown.slice(start, end) }, prompt = promptFor(input);
     return { start, end, input, prompt, tokens: estimate(prompt) };
   };
-  // Match core extraction's source-only chars/4 budget. Filename, JSON
-  // escaping, instructions and schema remain in the full-request estimate.
   const characterAllowance = chunkBudget * 4;
   const chunks = [];
   for (const span of spans) {

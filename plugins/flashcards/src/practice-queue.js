@@ -1,4 +1,3 @@
-// Practice is a read-only snapshot, ordered by the saved deck/proposition/cue order.
 export function buildPracticeCards(state, scope = {}) {
   if (!state) return [];
   const decks = scope.deckIds === undefined ? null : new Set(scope.deckIds);

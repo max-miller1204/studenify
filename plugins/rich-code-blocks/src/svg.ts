@@ -30,10 +30,6 @@ function viewBox(value: string): string | undefined {
   return numbers.length === 4 && numbers.every(Number.isFinite) && numbers[2]! > 0 && numbers[3]! > 0 ? numbers.join(" ") : undefined;
 }
 
-/** Rebuild a static SVG from an inert XML document. Never insert the parsed tree.
- * No HTML, CSS rules, event handlers, animations, external references or arbitrary
- * attribute names survive. This is deliberately stricter than a generic SVG sanitizer.
- */
 export function sanitizeSvg(source: string, label: string, language?: Language): SVGSVGElement {
   checkSvgSize(source);
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) throw new Error("SVG document declarations are not supported.");
@@ -92,7 +88,6 @@ export function sanitizeSvg(source: string, label: string, language?: Language):
     if (element.namespaceURI !== NS || !ELEMENTS.has(element.localName)) return undefined;
     const output = document.createElementNS(NS, element.localName);
     for (const attribute of element.attributes) {
-      // Normalize xlink:href; all other foreign namespaces are discarded.
       const name = attribute.localName;
       if (attribute.namespaceURI && !(attribute.namespaceURI === "http://www.w3.org/1999/xlink" && name === "href")) continue;
       const value = safeValue(name, attribute.value);
@@ -101,22 +96,18 @@ export function sanitizeSvg(source: string, label: string, language?: Language):
         output.setAttribute(name, value);
       }
     }
-    // Parse declaration syntax with the browser, then admit only specific values.
-    // Never copy a stylesheet or an arbitrary CSS declaration into the live tree.
     const declarations = (element as SVGElement).style;
     if (declarations) for (const property of STYLE_ATTRIBUTES) {
       const value = safeValue(property, declarations.getPropertyValue(property));
       if (value !== undefined) output.setAttribute(property, value);
     }
-    // SMILES labels use CSS translateX/translateY. Admit only finite 2D
-    // transforms and turn them into static SVG matrix attributes, not live CSS.
     const cssTransform = declarations?.getPropertyValue("transform").trim();
     if (cssTransform && CSS_TRANSFORM.test(cssTransform)) {
       try {
         const matrix = new DOMMatrixReadOnly(cssTransform);
         const values = [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f];
         if (matrix.is2D && values.every(Number.isFinite)) output.setAttribute("transform", `matrix(${values.join(",")})`);
-      } catch { /* Unsupported transform syntax is discarded, never evaluated. */ }
+      } catch { }
     }
     for (const child of element.childNodes) {
       if (child.nodeType === Node.TEXT_NODE && ["text", "tspan", "title", "desc"].includes(element.localName)) output.append(document.createTextNode(child.textContent ?? ""));
@@ -131,32 +122,20 @@ export function sanitizeSvg(source: string, label: string, language?: Language):
     if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) throw new Error("SVG dimensions are missing or invalid.");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   }
-  // Keep only a natural width; CSS derives height from viewBox when fitting.
-  // Some renderers specify their natural size in style rather than attributes.
   const naturalWidth = (parsed.documentElement as unknown as SVGElement).style?.width || parsed.documentElement.getAttribute("width");
   if (naturalWidth && LENGTH.test(naturalWidth) && Number.isFinite(parseFloat(naturalWidth)) && parseFloat(naturalWidth) > 0) svg.setAttribute("width", naturalWidth);
   else svg.setAttribute("width", svg.viewBox.baseVal.width.toString());
   if (language === "tikz") {
-    // The pinned TeX engine's normal font is 10 viewBox units. Chat KaTeX uses
-    // 1.21em, so scale the entire diagram to that same text-relative font size.
-    // em units track surrounding text changes without JS observers or TeX work;
-    // authored relative font sizes, geometry and the tight viewBox stay intact.
     svg.setAttribute("width", `${svg.viewBox.baseVal.width * (1.21 / 10)}em`);
   }
   svg.removeAttribute("height");
   svg.setAttribute("role", "img"); svg.setAttribute("aria-label", label);
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-  // Only plugin-owned appearance declarations are added, after rebuilding the
-  // untrusted tree and before the final use-expanded resource admission check.
   if (language) prepareInk(svg, language);
   checkReferenceBudget(svg);
   return svg;
 }
 
-/** Apply the same 2 MiB output budget to use-expanded content, without expanding
- * it. Memoization plus a visiting set rejects cycles and acyclic reference bombs
- * in linear graph work; saturating arithmetic stops at the existing output cap.
- */
 function checkReferenceBudget(svg: SVGSVGElement): void {
   const targets = new Map<string, Element>();
   if (svg.id) targets.set(svg.id, svg);

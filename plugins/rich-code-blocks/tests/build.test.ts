@@ -32,12 +32,9 @@ test("build refuses symlinked dist and any misplaced dist/data without deleting 
 });
 
 test("build inlines the bundled TeX font faces into styles.css with URLs that resolve beside it", () => {
-  // The real build in place: a copied tree with symlinked node_modules trips the
-  // build's own runtime-input check. dist/ is git-ignored build output.
   const result = spawnSync(process.execPath, [path.join(root, "scripts/build.mjs")], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   const dist = path.join(root, "dist"), css = fs.readFileSync(path.join(dist, "styles.css"), "utf8");
-  // No import rule: CSSOM walkers such as axe-core resolve its raw href against the page URL.
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /@import/i);
   assert.equal(fs.existsSync(path.join(dist, "assets/fonts/fonts.css")), false);
   const faces = [...css.matchAll(/@font-face \{ font-family: (rich-code-blocks-font-[a-z0-9]+); src: url\('([^']+)'\); \}/g)];
