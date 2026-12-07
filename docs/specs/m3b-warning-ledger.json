@@ -4,8 +4,8 @@
 		{
 			"id": "app/api/activity/abort/route.ts:1",
 			"outcome": "test",
-			"ref": "tests/chat-flow.test.ts:626",
-			"reason": "A view cancelling its stream must not abort the running turn; the test cancels a reader and asserts the turn runs on."
+			"ref": "tests/plugin-worker-activity.test.tsx:194; tests/e2e/client-protocol.e2e.ts:255",
+			"reason": "The route maps abort outcomes to statuses; the route test asserts job/plugin-worker 200/404/409 and the e2e asserts a turn's 200 then 409 not_running."
 		},
 		{
 			"id": "app/api/chats/[id]/artifact-ui/route.ts:31",
@@ -45,9 +45,9 @@
 		},
 		{
 			"id": "app/api/chats/[id]/settings/route.ts:11",
-			"outcome": "test",
-			"ref": "tests/chat-birth-stamp.test.ts:87",
-			"reason": "Changing the strong slot must not alter existing sessions' models; the test asserts existing sessions keep their stamp."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/72",
+			"reason": "The PUT route's clamp/replace-whole write is where the strong slot could reach an existing session; no test calls this route, the birth-stamp test only covers creation."
 		},
 		{
 			"id": "app/api/chats/[id]/settings/route.ts:40",
@@ -88,8 +88,8 @@
 		{
 			"id": "app/api/graph/render-settings/route.ts:1",
 			"outcome": "test",
-			"ref": "tests/render-settings.test.ts:49",
-			"reason": "Garbage bodies must clamp to defaults rather than throw; the test feeds garbage to sanitizeRenderSettings and expects full defaults."
+			"ref": "tests/render-settings.test.ts:379; tests/render-settings.test.ts:49",
+			"reason": "The PUT body reaches disk via writeRenderSettings, which sanitizes; the store test writes out-of-range values and asserts snapped values on disk, and garbage yields defaults."
 		},
 		{
 			"id": "app/api/graph/status/route.ts:1",
@@ -154,8 +154,8 @@
 		{
 			"id": "app/globals.css:12",
 			"outcome": "lint",
-			"ref": "new: forbid arbitrary pixel Tailwind classes (text-[Npx], p-[Npx]) in components/",
-			"reason": "Components inventing pixel sizes breaks the 4px rhythm and type ladder; a class-pattern lint could catch it."
+			"ref": "new: forbid arbitrary-length Tailwind classes (text-/p*-/m*-/gap-[N px|rem|em]) in components/**/*.{ts,tsx} and app/**/*.{ts,tsx}",
+			"reason": "Pixel sizes get invented in class strings across components and app pages (app/layout.tsx too); a class-pattern lint over both trees catches them."
 		},
 		{
 			"id": "app/globals.css:25",
@@ -172,8 +172,8 @@
 		{
 			"id": "app/globals.css:117",
 			"outcome": "lint",
-			"ref": "new: forbid arbitrary font-size Tailwind classes (text-[Npx]) outside the --text-* ladder",
-			"reason": "Component sizes must come from the type ladder; an arbitrary-value class lint could enforce it."
+			"ref": "new: forbid arbitrary font-size classes (text-[N px|rem|em]) in components/**/*.{ts,tsx} and app/**/*.{ts,tsx}, plus literal font-size values in app/globals.css (stylelint)",
+			"reason": "Off-ladder sizes can enter via class strings in components or app pages, or raw font-size in globals.css; a lint over all three catches them."
 		},
 		{
 			"id": "app/globals.css:124",
@@ -237,9 +237,9 @@
 		},
 		{
 			"id": "app/globals.css:618",
-			"outcome": "test",
-			"ref": "tests/plugin-knowledge-picker.test.tsx:924",
-			"reason": "Clearance must divide by --lh-zoom because native lights don't scale; the test asserts the 92px / var(--lh-zoom) calc."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/72",
+			"reason": "The zoom division lives in .lh-lights-gutter and .lh-closed-toggle; the test only matches the separate .lh-native-window-clearance rule, so dropping / var(--lh-zoom) there passes."
 		},
 		{
 			"id": "app/pair/page.tsx:5",
@@ -328,8 +328,8 @@
 		{
 			"id": "components/artifacts/index.ts:44",
 			"outcome": "test",
-			"ref": "tests/render-practice-surface.test.tsx:84",
-			"reason": "The problem's commitment must never render; the test asserts ProblemCard shows the statement and never the commitment."
+			"ref": "tests/render-practice-surface.test.tsx:84; tests/tool-steps.test.tsx:11",
+			"reason": "The registry must map problem to ProblemCard, which hides the commitment; remapping it to ToolCallCard breaks the TOOL_STEPS parity test, and ProblemCard's test asserts it stays hidden."
 		},
 		{
 			"id": "components/artifacts/invert-disc.tsx:1",
@@ -370,8 +370,8 @@
 		{
 			"id": "components/artifacts/tool-call-card.tsx:18",
 			"outcome": "test",
-			"ref": "tests/tool-steps.test.tsx:27; tests/tool-steps.test.tsx:56",
-			"reason": "The :27 web-card test asserts Capped's cut note but strips the <pre> before its bidi check; the :56 ToolCallCard test asserts the output text's direction marks are escaped and none stay raw."
+			"ref": "tests/tool-steps.test.tsx:27; tests/tool-steps.test.tsx:57",
+			"reason": "Capped cuts and escapes the pre text; the :27 card test asserts the cut note, and the :57 ToolCallCard test asserts output direction marks are escaped and none stay raw."
 		},
 		{
 			"id": "components/artifacts/visual-card.tsx:15",
@@ -627,9 +627,9 @@
 		},
 		{
 			"id": "components/chat.tsx:1255",
-			"outcome": "test",
-			"ref": "tests/session-core.test.ts:1623",
-			"reason": "Mid-turn adoption must splice server-added steers by id without rewriting locals; the test asserts the steer appears and the live tail stays last."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/74",
+			"reason": "Chat's adoptAppendOnly must call readRecord with adoption \"append\" mid-turn; the test exercises the model's adoptRecord alone, so swapping in a full sync passes."
 		},
 		{
 			"id": "components/chat.tsx:1281",
@@ -760,8 +760,8 @@
 		{
 			"id": "components/chat.tsx:2487",
 			"outcome": "lint",
-			"ref": "new: forbid importing components/chat.tsx (DockOverlay) from the plugin SDK sources listed in scripts/build-plugin-types.mjs",
-			"reason": "The host-only seam leaking into the published plugin SDK would freeze it as public API."
+			"ref": "new: import/no-restricted-paths zone barring src/core/** (every plugin SDK source in scripts/build-plugin-types.mjs, plugin-tree.ts and their transitive core imports) from ./components",
+			"reason": "tsc emits the SDK sources plus every core module they import, so any src/core file importing components/chat.tsx leaks DockOverlay; a zone over all src/core catches it."
 		},
 		{
 			"id": "components/chat.tsx:2602",
@@ -1174,8 +1174,8 @@
 		{
 			"id": "components/graph-canvas.ts:128",
 			"outcome": "lint",
-			"ref": "new: forbid getComputedStyle/CSS var reads in components/graph-canvas.ts",
-			"reason": "The renderer reading CSS itself couples the draw loop to the DOM; a restricted-globals lint can catch it."
+			"ref": "new: forbid getComputedStyle, getPropertyValue and document/element style reads in components/graph-canvas.ts and its helper components/cluster-geometry.ts",
+			"reason": "The renderer could read CSS in graph-canvas.ts or the cluster-geometry helper it imports; a restricted-syntax lint over both files catches either."
 		},
 		{
 			"id": "components/graph-canvas.ts:151",
@@ -1197,9 +1197,9 @@
 		},
 		{
 			"id": "components/graph-canvas.ts:431",
-			"outcome": "test",
-			"ref": "tests/graph-canvas.test.ts:67",
-			"reason": "Node and cluster labels must not coexist at full opacity; the test asserts they cross-fade over the same span."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/77",
+			"reason": "The cross-fade lives in the draw loop's regionAlpha = 1 - nodeAlpha; the test computes 1 - labelAlpha itself, so changing the renderer's cluster alpha passes."
 		},
 		{
 			"id": "components/graph-canvas.ts:528",
@@ -1233,9 +1233,9 @@
 		},
 		{
 			"id": "components/graph-canvas.ts:815",
-			"outcome": "test",
-			"ref": "tests/graph-canvas.test.ts:209",
-			"reason": "Invalid dev tuning numbers must fall back to defaults; sanitizeRegionTuning tests assert defaults and clamping."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/77",
+			"reason": "setRegionTuning must route input through sanitizeRegionTuning; tests only call the sanitizer, so dropping the call in the renderer method passes."
 		},
 		{
 			"id": "components/graph-canvas.ts:820",
@@ -1564,8 +1564,8 @@
 		{
 			"id": "components/host-dialog.tsx:17",
 			"outcome": "lint",
-			"ref": "new: forbid z-index literals/arbitrary z-[N] classes in dialog components outside host-dialog paint ranks",
-			"reason": "Per-dialog foreground constants drift from the shared ranks; a class lint could catch them."
+			"ref": "new: forbid z-[N]/z-N classes and zIndex style literals in components/**/*.{ts,tsx} and app/**/*.tsx, except components/host-dialog.tsx and components/interaction-layers.tsx",
+			"reason": "Foreground constants can be added in any dialog, overlay, menu or plugin surface across components (not only *-dialog files); a repo-wide class/style lint with the rank owners exempt catches them."
 		},
 		{
 			"id": "components/host-dialog.tsx:116",
@@ -1870,8 +1870,8 @@
 		{
 			"id": "components/notes-import.tsx:18",
 			"outcome": "lint",
-			"ref": "eslint.config.mjs import/no-restricted-paths (zone target ./components, from ./src)",
-			"reason": "Client must not import the server extraction/agent module; the existing zone already forbids components importing src beyond the core barrel."
+			"ref": "new: extend import/no-restricted-paths so ./lib is also a zone target barred from ./src/agent, ./src/server and ./src/store, beside the existing ./components zone",
+			"reason": "notes-import.tsx imports lib/notes-import-*.ts, shared with src/server/graph.ts and outside every zone; barring lib too stops server code reaching the client."
 		},
 		{
 			"id": "components/notes-import.tsx:74",
@@ -2074,8 +2074,8 @@
 		{
 			"id": "components/plugin-input-focus.ts:7",
 			"outcome": "lint",
-			"ref": "new: forbid creating an interaction-layers store (createInteractionLayersStore / provider) outside components/interaction-layers.tsx",
-			"reason": "A fallback that creates a second store would split layer ownership; a restricted-syntax rule can catch it."
+			"ref": "new: forbid calling createInteractionLayers() outside components/interaction-layers.tsx, and rendering <InteractionLayersProvider> outside AppShell in components/sidebar.tsx, across components/**, app/** and lib/**",
+			"reason": "The factory is createInteractionLayers (no Store suffix) and AppShell mounts the provider; a fallback store could appear in any consumer, so the rule must name the real call repo-wide."
 		},
 		{
 			"id": "components/plugin-input-focus.ts:17",
@@ -2224,8 +2224,8 @@
 		{
 			"id": "components/plugin-ui-host.tsx:88",
 			"outcome": "lint",
-			"ref": "new: forbid react-dom/client createRoot imports in components/plugin-*.tsx (no-restricted-imports)",
-			"reason": "Rendering plugin widgets in isolated React roots would lose host context; an import restriction catches it."
+			"ref": "new: no-restricted-imports banning react-dom/client (createRoot, hydrateRoot) in all host source: components/**, lib/**, app/**, src/** (.ts and .tsx); the host imports it nowhere today",
+			"reason": "Plugin UI must render as portals in the host tree; any host file (plugins.tsx, plugin-manager.ts, plugin-ui-host.tsx) importing react-dom/client to make an isolated root is flagged."
 		},
 		{
 			"id": "components/plugin-ui-host.tsx:147",
@@ -2469,9 +2469,9 @@
 		},
 		{
 			"id": "components/question-layout.ts:173",
-			"outcome": "test",
-			"ref": "tests/question-layout-dock.test.tsx:375",
-			"reason": "Probe must share the real column's box model; test asserts probe uses the shared padding classes."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/86",
+			"reason": "The sharing lives at both use sites; the test pins only the probe's classes, so the live dock in question-dock.tsx swapping a constant for a literal passes."
 		},
 		{
 			"id": "components/question-layout.ts:242",
@@ -2626,8 +2626,8 @@
 		{
 			"id": "components/session-core.ts:97",
 			"outcome": "test",
-			"ref": "tests/session-core.test.ts:1755",
-			"reason": "Absorption keys on the local c_ prefix; test asserts server stamps are never absorbed."
+			"ref": "tests/session-core.test.ts:310; tests/session-core.test.ts:1755",
+			"reason": "localId mints the c_ prefix absorption keys on; the send test asserts the optimistic bubble's minted id matches /^c_/, and the absorbed test pins that only c_ ids absorb."
 		},
 		{
 			"id": "components/session-core.ts:177",
@@ -2734,8 +2734,8 @@
 		{
 			"id": "components/session-core.ts:888",
 			"outcome": "test",
-			"ref": "tests/plugin-question-frontend.test.ts:151",
-			"reason": "Send is ready-gated so a client never starts a turn while not ready; the test asserts send returns false while reconciliation has failed."
+			"ref": "tests/plugin-question-frontend.test.ts:151; tests/submission-evaluation-indicator.test.tsx:60",
+			"reason": "send's gate checks reconciliation and readyRef; one test refuses send while reconciliation failed, the other asserts a second send mid-turn returns false with one POST."
 		},
 		{
 			"id": "components/session-core.ts:913",
@@ -2806,8 +2806,8 @@
 		{
 			"id": "components/session-deletion.ts:1",
 			"outcome": "test",
-			"ref": "tests/folder-delete-viewing.test.tsx:63; tests/folder-delete-viewing.test.tsx:73",
-			"reason": "Reads during an in-flight delete could 404; 63 asserts reads hold in flight and after deletion, 73 asserts a refused delete lets them run."
+			"ref": "tests/folder-delete-viewing.test.tsx:63; tests/folder-delete-viewing.test.tsx:74",
+			"reason": "Reads during an in-flight delete could 404; :63 asserts reads hold in flight and after deletion, :74 asserts a refused delete lets them run."
 		},
 		{
 			"id": "components/session-deletion.ts:19",
@@ -2830,8 +2830,8 @@
 		{
 			"id": "components/session-deletion.ts:146",
 			"outcome": "test",
-			"ref": "tests/folder-delete-viewing.test.tsx:63; tests/folder-delete-viewing.test.tsx:73",
-			"reason": "Holds must never release after deletion yet release on refusal; 63 asserts held-after-delete, 73 asserts refused reads run now."
+			"ref": "tests/folder-delete-viewing.test.tsx:63; tests/folder-delete-viewing.test.tsx:74",
+			"reason": "sessionReadHold must never release after deletion yet release on refusal; :63 asserts held-after-delete, :74 asserts refused reads run now."
 		},
 		{
 			"id": "components/session-deletion.ts:156",
@@ -2854,8 +2854,8 @@
 		{
 			"id": "components/session-find.tsx:49",
 			"outcome": "test",
-			"ref": "tests/session-find.test.tsx:136; tests/session-find.test.tsx:147",
-			"reason": "Surfaced layers must outrank Find's Esc while closed Radix layers must not; 136 and 147 assert both directions."
+			"ref": "tests/session-find.test.tsx:136; tests/session-find.test.tsx:148",
+			"reason": "Surfaced layers must outrank Find's Esc while closed Radix layers must not; :136 and :148 assert both directions."
 		},
 		{
 			"id": "components/session-find.tsx:56",
@@ -3022,8 +3022,8 @@
 		{
 			"id": "components/settings/appearance.tsx:107",
 			"outcome": "test",
-			"ref": "tests/settings-pure.test.ts:103",
-			"reason": "Resets never reverted without removal; the test asserts staleVarNames returns delta-only names after going back to factory."
+			"ref": "tests/settings-pure.test.ts:103; tests/theme-live.test.tsx:122; tests/session-width-settings.test.tsx:134",
+			"reason": "Stale names are cleared by AppearanceProvider's removeProperty loop; mounted tests assert reset fonts and the Full transcript cap clear, and the pure test pins staleVarNames."
 		},
 		{
 			"id": "components/settings/appearance.tsx:196",
@@ -3171,9 +3171,9 @@
 		},
 		{
 			"id": "components/settings/settings-dialog.tsx:198",
-			"outcome": "test",
-			"ref": "tests/settings-dialog-interaction.test.tsx:151",
-			"reason": "Re-opening the same section must retarget; test opens twice and asserts the older intent is invalidated."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/88",
+			"reason": "SettingsDialog's setActive effect must depend on navigationRequest; tests only retarget to different sections or check opening intents, so dropping the dep passes."
 		},
 		{
 			"id": "components/settings/settings-dialog.tsx:222",
@@ -3244,8 +3244,8 @@
 		{
 			"id": "components/settings/update-settings.tsx:127",
 			"outcome": "test",
-			"ref": "tests/render-update-settings.test.tsx:1613",
-			"reason": "Everything control must only ask the app's own confirmation dialog; the test asserts it asks the app and names nothing."
+			"ref": "tests/update-everything.test.ts:213; tests/update-everything.test.ts:194",
+			"reason": "The hazard is main's install() in electron/update-everything.cjs; tests assert it asks its Update everything dialog and that Cancel downloads, posts and installs nothing."
 		},
 		{
 			"id": "components/settings/update-settings.tsx:219",
@@ -3724,8 +3724,8 @@
 		{
 			"id": "electron/chatgpt.cjs:3",
 			"outcome": "lint",
-			"ref": "new: no-restricted-imports in electron/** forbidding pi's bundled OAuth/login modules",
-			"reason": "Importing pi's bundled login would bypass the app-owned OAuth flow; an import ban catches it."
+			"ref": "new: no-restricted-syntax banning require(), import() and import of pi-ai's OAuth/login modules in electron/**/*.cjs (un-ignored, .cjs added to files) and src/server/**/*.ts",
+			"reason": "The hazard is a require() or import() in electron/chatgpt.cjs, which ESLint ignores and no-restricted-imports can't see; the rule must lint .cjs and catch both forms."
 		},
 		{
 			"id": "electron/chatgpt.cjs:131",
@@ -3897,15 +3897,15 @@
 		},
 		{
 			"id": "electron/main.cjs:906",
-			"outcome": "test",
-			"ref": "tests/update-everything.test.ts:492",
-			"reason": "The run must use one pinned version; the test asserts the pinned version installs after the feed moved."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/90",
+			"reason": "main.cjs wires the run's updater (pin, downloadPinned, installPinned) in updateEverythingDeps; tests fake that updater or call updateActions directly, so rewiring installPinned to installUpdateNow passes."
 		},
 		{
 			"id": "electron/main.cjs:945",
 			"outcome": "test",
-			"ref": "tests/automatic-updates.test.ts:946; tests/automatic-updates.test.ts:920",
-			"reason": "Menu Download/Restart must act only on the dialog's named version; 946 asserts Download and 920 asserts Restart refuse a newer version."
+			"ref": "tests/automatic-updates.test.ts:1007; tests/automatic-updates.test.ts:920",
+			"reason": "The hazard is the menu deps passing expect to downloadUpdateNow/installUpdateNow; 1007 and 920 drive the menu dialogs and assert a newer feed version neither downloads nor installs."
 		},
 		{
 			"id": "electron/main.cjs:1057",
@@ -4030,8 +4030,8 @@
 		{
 			"id": "electron/release-notes.cjs:266",
 			"outcome": "test",
-			"ref": "tests/update-notes.test.ts:407",
-			"reason": "Entity escaping must survive the release-page round trip; tests 397/407 assert bodies parse back exactly."
+			"ref": "tests/nightly-release-body.test.ts:70",
+			"reason": "Hazard is escapeBodyText in summaryBody; this test runs the workflow's summaryBody on items with <br>, links and entities and asserts they parse back exactly (397/407 use plain text)."
 		},
 		{
 			"id": "electron/remote-chatgpt.cjs:16",
@@ -4108,8 +4108,8 @@
 		{
 			"id": "electron/server-list.cjs:505",
 			"outcome": "test",
-			"ref": "tests/automatic-updates.test.ts:868",
-			"reason": "The content-window getter must never return the server panel or a popup; the test asserts the menu targets only the app window."
+			"ref": "tests/desktop-server-list.test.ts:1163; tests/desktop-server-list.test.ts:1142",
+			"reason": "Hazard is server-list.cjs appWindow(); these assert it returns the server's content window and null with only the list panel open (the old ref used main's dev-mode path)."
 		},
 		{
 			"id": "electron/skeleton.cjs:112",
@@ -4132,8 +4132,8 @@
 		{
 			"id": "electron/startup-messages.cjs:100",
 			"outcome": "test",
-			"ref": "tests/startup-messages.test.ts:139",
-			"reason": "Observation must not steal input or focus; the test asserts it waits without focusing the window."
+			"ref": "tests/startup-messages.test.ts:139; tests/startup-messages.test.ts:95",
+			"reason": "Hazard is startMessages' input and focus listeners; 139 asserts it never focuses the window, 95 emits input with a bare {} event, so an added preventDefault throws."
 		},
 		{
 			"id": "electron/subscriptions.cjs:111",
@@ -4174,14 +4174,14 @@
 		{
 			"id": "electron/update-actions.cjs:148",
 			"outcome": "test",
-			"ref": "tests/automatic-updates.test.ts:920",
-			"reason": "Buttons must act only on the version their dialog named; tests 920 and 946 assert it."
+			"ref": "tests/update-actions.test.ts:284; tests/update-actions.test.ts:290; tests/update-actions.test.ts:296",
+			"reason": "Hazard is dialogFor's unchanged() check; these run checkNatively with fake deps and assert no download or install after a run or newer version appears while the dialog is open."
 		},
 		{
 			"id": "electron/update-everything-dialog.cjs:3",
 			"outcome": "test",
-			"ref": "tests/update-everything.test.ts:786",
-			"reason": "Only main's own dialog may start a run; the test asserts page calls alone never do."
+			"ref": "tests/update-everything-dialog.test.ts:70; tests/update-everything.test.ts:786",
+			"reason": "Hazard is the dialog module's own view, channel checks and arming; 70 asserts a sandboxed view, refused foreign senders, blocked page keys and an early Update ignored."
 		},
 		{
 			"id": "electron/update-everything-dialog.cjs:26",
@@ -4390,8 +4390,8 @@
 		{
 			"id": "lib/notes-import-limits.ts:55",
 			"outcome": "test",
-			"ref": "tests/notes-import-paths.test.ts:32",
-			"reason": "Relative paths are identity, not disk paths, in both Chromium forms; the test asserts both remain valid."
+			"ref": "tests/notes-import-paths.test.ts:40; tests/notes-import-paths.test.ts:32",
+			"reason": "Hazard is validNotesPath in the notes-import route; 40 asserts .., absolute, drive and backslash paths are refused, 32 asserts both Chromium path forms stay valid."
 		},
 		{
 			"id": "next.config.ts:22",
@@ -4413,15 +4413,15 @@
 		},
 		{
 			"id": "next.config.ts:126",
-			"outcome": "test",
-			"ref": "tests/cross-site-cookie.test.ts:310",
-			"reason": "No page may be framed; the test asserts frame-ancestors 'none' and X-Frame-Options DENY on every path."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Framing headers are pinned by cross-site-cookie.test.ts:310, but serverExternalPackages (the pi engine kept external) is pinned by no test; dropping pi-ai from it passes."
 		},
 		{
 			"id": "plugins/coding-questions/src/contract.ts:94",
 			"outcome": "test",
-			"ref": "plugins/coding-questions/tests/contract.test.ts:90",
-			"reason": "Readiness must never trim the answer; the test asserts schemas agree and code is never trimmed."
+			"ref": "plugins/coding-questions/tests/contract.test.ts:90; plugins/coding-questions/tests/browser.mjs:110; plugins/coding-questions/tests/browser.mjs:113",
+			"reason": "The answer flows through editor.ts onChange; contract 90 pins isReady, browser.mjs 110/113 assert the editor reports untrimmed code and whitespace-only values unchanged."
 		},
 		{
 			"id": "plugins/coding-questions/src/diagnostics.ts:14",
@@ -4546,8 +4546,8 @@
 		{
 			"id": "plugins/drawing-pad/src/state.ts:142",
 			"outcome": "test",
-			"ref": "plugins/drawing-pad/tests/poses.test.ts:18",
-			"reason": "Conclusion/dismissal must not reset accepted-pose identity; the test asserts it."
+			"ref": "plugins/drawing-pad/tests/state.test.ts:96; plugins/drawing-pad/tests/poses.test.ts:18",
+			"reason": "Hazard is observePoses' reset in state.ts; state test 96 asserts only a new latest pose resets, poses 18 asserts conclusion and dismissal leave accepted keys unchanged."
 		},
 		{
 			"id": "plugins/drawing-pad/src/strokes.ts:27",
@@ -4756,8 +4756,8 @@
 		{
 			"id": "plugins/rich-code-blocks/src/tex-worker.ts:15",
 			"outcome": "test",
-			"ref": "plugins/rich-code-blocks/tests/tex-runner.test.ts:31",
-			"reason": "TeX resources must come from the plugin's local asset root, not a CDN; runner test asserts the local resourcesUrl is sent."
+			"ref": "plugins/rich-code-blocks/tests/browser.mjs:411; plugins/rich-code-blocks/tests/tex-runner.test.ts:31",
+			"reason": "tex-worker.ts builds its loader from the runner's local resourcesUrl; browser.mjs:411 fails on any non-local worker fetch (Puppeteer records worker requests), tex-runner pins the URL sent."
 		},
 		{
 			"id": "plugins/rich-code-blocks/src/tex-worker.ts:23",
@@ -4810,8 +4810,8 @@
 		{
 			"id": "plugins/ui-showcase/tests/native.mjs:1",
 			"outcome": "lint",
-			"ref": "new: no-restricted-imports in plugins/ui-showcase/tests/native.mjs forbidding host runtime (src/, app/, lib/) imports",
-			"reason": "The native proof must only use test helpers; importing checkout host runtime would invalidate the packaged-product proof."
+			"ref": "new: no-restricted-imports plus no-restricted-syntax for import() in plugins/ui-showcase/tests/{native,isolated,surface-fixture}.mjs forbidding host runtime (app/, components/, lib/, src/, electron/) imports",
+			"reason": "native.mjs runs its whole proof through isolated.mjs and surface-fixture.mjs, so a host-runtime import there escapes a native.mjs-only rule; the widened scope covers all three."
 		},
 		{
 			"id": "plugins/ui-showcase/tests/native.mjs:113",
@@ -4881,9 +4881,9 @@
 		},
 		{
 			"id": "scripts/build-server.mjs:52",
-			"outcome": "test",
-			"ref": "tests/desktop-payload.test.ts:190",
-			"reason": "Dev secrets (auth.json, .env) must never ship; payload test asserts build-server refuses each with REFUSING."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "build-server.mjs refuses auth.json, .env files and subscription *-credentials.json; desktop-payload.test.ts pins only auth.json and .env, so dropping subscriptionSecrets from the refusal loop passes."
 		},
 		{
 			"id": "scripts/build-server.mjs:66",
@@ -4894,8 +4894,8 @@
 		{
 			"id": "scripts/build-server.mjs:82",
 			"outcome": "test",
-			"ref": "tests/plugin-authoring-bundle.test.ts:134",
-			"reason": "The authoring bundle must be regenerated from source, never a stale copy; test asserts deterministic regeneration without stale files."
+			"ref": "tests/desktop-payload.test.ts:136; tests/plugin-authoring-bundle.test.ts:139",
+			"reason": "build-server.mjs:84 must rebuild authoring standalone; desktop-payload.test.ts:136 fails if that call is dropped or swapped for a copy, and the bundle test rejects stale expanded files."
 		},
 		{
 			"id": "scripts/build-server.mjs:86",
@@ -4972,8 +4972,8 @@
 		{
 			"id": "scripts/smoke-demo-runtime.mjs:77",
 			"outcome": "test",
-			"ref": "tests/demo-runtime-payload.test.ts:79",
-			"reason": "Resolution falling back to checkout node_modules would fake a passing payload; test asserts failure when payload package is absent."
+			"ref": "tests/demo-runtime-payload.test.ts:68",
+			"reason": "Fallback is refused at smoke-demo-runtime.mjs:77 and again by the resolve hook; :79's tmp fixture never reaches checkout node_modules, but :68 fails once the hook stops confining."
 		},
 		{
 			"id": "scripts/smoke-demo-runtime.mjs:102",
@@ -4990,8 +4990,8 @@
 		{
 			"id": "scripts/smoke-file-paths.mjs:82",
 			"outcome": "test",
-			"ref": "scripts/smoke-file-paths.mjs:277",
-			"reason": "Smoke harness comment: intercepted agent/answer/import POSTs are recorded and asserted never submitted by typing, paste or drop."
+			"ref": "scripts/smoke-file-paths.mjs:317",
+			"reason": "The interception at smoke-file-paths.mjs:84 is proven by :317, which needs the explicit send recorded; :277 still passes if interception is dropped and posts are forwarded."
 		},
 		{
 			"id": "scripts/smoke-file-paths.mjs:226",
@@ -5206,8 +5206,8 @@
 		{
 			"id": "scripts/verify-release.ts:503",
 			"outcome": "test",
-			"ref": "tests/verify-release.test.ts:383",
-			"reason": "Verifying from the wrong revision would check the wrong version; test asserts verify fails when tag disagrees with package.json."
+			"ref": "tests/verify-release.test.ts:395; tests/verify-release.test.ts:383",
+			"reason": "loadRepoConfig reads package.json from the cwd; the version-bump test runs from a temp cwd with another version, so reading the script's own checkout fails it."
 		},
 		{
 			"id": "selfhost/lh.ts:580",
@@ -5217,9 +5217,9 @@
 		},
 		{
 			"id": "selfhost/lh.ts:610",
-			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:476",
-			"reason": "Rollback onto unverified code must be refused without --allow-unverified; test asserts the refusal."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "The CLI refusal lives in lh.ts switchCommand, which writes allowUnverified whenever a problem exists; the supervisor test never runs lh use/rollback, so removing the fail is unguarded."
 		},
 		{
 			"id": "selfhost/lh.ts:699",
@@ -5284,8 +5284,8 @@
 		{
 			"id": "selfhost/src/auth-store.ts:307",
 			"outcome": "test",
-			"ref": "selfhost/tests/auth-store.test.ts:304",
-			"reason": "A damaged sessions file must not consume a pairing code; test asserts the code still works after repair."
+			"ref": "selfhost/tests/auth-store.test.ts:304; tests/cross-site-cookie.test.ts:288",
+			"reason": "claimPairingCode reads sessions and the signing key before spending; the damaged-sessions test and the unreadable signing-key route test both assert the code stays unspent."
 		},
 		{
 			"id": "selfhost/src/auth-store.ts:351",
@@ -5307,9 +5307,9 @@
 		},
 		{
 			"id": "selfhost/src/backup.ts:92",
-			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:263",
-			"reason": "Restoring userdata under a running server would corrupt data; the stop-before-restore ordering is not asserted. Guard test added in #71."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "restore() callers must stop the server first; the supervisor test pins only rollback's stop-then-restore order, while lh restore's service.stop() before restore is untested."
 		},
 		{
 			"id": "selfhost/src/backup.ts:96",
@@ -5319,9 +5319,9 @@
 		},
 		{
 			"id": "selfhost/src/config.ts:117",
-			"outcome": "test",
-			"ref": "selfhost/tests/modules.test.ts:401",
-			"reason": "Desktop-shell secrets must not reach a self-hosted server; test asserts LH_DESKTOP_API_SECRET is stripped."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "buildChildEnv deletes both desktop-shell variables; the test seeds only LH_DESKTOP_API_SECRET, so dropping the LH_DESKTOP_SERVER delete still passes."
 		},
 		{
 			"id": "selfhost/src/feed-signature.ts:34",
@@ -5367,9 +5367,9 @@
 		},
 		{
 			"id": "selfhost/src/paths.ts:40",
-			"outcome": "test",
-			"ref": "selfhost/tests/supervisor.test.ts:430",
-			"reason": "Switch-target checks and folder replacement must not interleave; test asserts both happen under the versions lock."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "The versions lock must wrap both sides; the supervisor test pins the switch check, but nothing asserts replaceVersionFolder (release.ts) swaps folders while holding it."
 		},
 		{
 			"id": "selfhost/src/preview.ts:57",
@@ -5410,14 +5410,14 @@
 		{
 			"id": "selfhost/src/release.ts:239",
 			"outcome": "test",
-			"ref": "selfhost/tests/feed-signature.test.ts:243",
-			"reason": "Provenance must not ride on the feed object so hand-made feeds carry none; test asserts an unverified feed is refused staging."
+			"ref": "selfhost/tests/feed-signature.test.ts:83; selfhost/tests/feed-signature.test.ts:243",
+			"reason": "Provenance lives in a WeakMap beside the verified feed; the test asserts a copied or re-parsed feed has none, and staging refuses an unverified feed."
 		},
 		{
 			"id": "selfhost/src/release.ts:334",
 			"outcome": "test",
-			"ref": "selfhost/tests/feed-signature.test.ts:200",
-			"reason": "Pinned updates must read that release's own signed feed; test asserts fetchRelease reads it and refuses unsigned."
+			"ref": "selfhost/tests/feed-signature.test.ts:200; tests/self-update.test.ts:628",
+			"reason": "fetchRelease reads v<version>/latest.json and the pinned install path in self-update.ts must call it; tests assert both the per-release read and that startInstallVersion never uses the pointer."
 		},
 		{
 			"id": "selfhost/src/release.ts:445",
@@ -5427,9 +5427,9 @@
 		},
 		{
 			"id": "selfhost/src/release.ts:510",
-			"outcome": "test",
-			"ref": "selfhost/tests/feed-signature.test.ts:348",
-			"reason": "A planted link at the nonce path must never be followed; test asserts the link is not followed."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "writeReceipt opens the nonce with wx; the test's archive link is removed by the preceding rm, so swapping wx for w (the post-rm race) still passes."
 		},
 		{
 			"id": "selfhost/src/release.ts:560",
@@ -5488,8 +5488,8 @@
 		{
 			"id": "selfhost/src/tailscale.ts:1",
 			"outcome": "lint",
-			"ref": "new: forbid the string 'funnel' in tailscale CLI args under selfhost/src (no-restricted-syntax on spawn arrays)",
-			"reason": "Enabling Tailscale Funnel would expose the server publicly; no test or rule prevents it."
+			"ref": "new: no-restricted-syntax over selfhost/**/*.ts (lh.ts, src/, scripts/; not tests) banning an array-element literal 'funnel' and any string or template containing 'tailscale funnel', in any call (tailscale() wrapper, spawn, sh -c)",
+			"reason": "Funnel could be enabled via tailscale.ts's tailscale() wrapper (not a spawn array) or a spawn in lh.ts; the rule must cover every selfhost .ts argument array."
 		},
 		{
 			"id": "selfhost/src/version-order.ts:31",
@@ -5554,8 +5554,8 @@
 		{
 			"id": "src/agent/background-capture.ts:99",
 			"outcome": "test",
-			"ref": "tests/background-capture.test.ts:190",
-			"reason": "A failed continuation must not be paired with the previous reply; test asserts it keeps its own request/error only."
+			"ref": "tests/background-capture.test.ts:190; tests/background-capture.test.ts:129",
+			"reason": "begin() resets response and toolResults; the failed-continuation test catches stale tool results, and the latest-request test asserts a new request never keeps the previous reply."
 		},
 		{
 			"id": "src/agent/chatgpt-bridge.ts:40",
@@ -5601,9 +5601,9 @@
 		},
 		{
 			"id": "src/agent/chatgpt-stream.ts:69",
-			"outcome": "test",
-			"ref": "tests/chatgpt-stream.test.ts:116",
-			"reason": "Dispatching ChatGPT through openai Models would fall back to ambient API keys; test asserts OPENAI_API_KEY is never used."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/94",
+			"reason": "The seam calls openai-responses streamSimple directly; the test only covers lease failures before dispatch, so routing through an openai Models registry with its env-key fallback still passes."
 		},
 		{
 			"id": "src/agent/claude-code/binary.ts:25",
@@ -5626,8 +5626,8 @@
 		{
 			"id": "src/agent/claude-code/context-window.ts:63",
 			"outcome": "test",
-			"ref": "tests/claude-code-context-window.test.ts:54",
-			"reason": "Waiting on metadata would block the user prompt; test asserts init errors/timeouts fall back to prompt delivery."
+			"ref": "tests/claude-code-context-window.test.ts:27; tests/claude-code-context-window.test.ts:54",
+			"reason": "proceed() sends the prompt right after issuing the summary query; the test asserts the prompt goes before any summary reply, and init errors/timeouts still deliver it."
 		},
 		{
 			"id": "src/agent/claude-code/installation.ts:26",
@@ -5667,9 +5667,9 @@
 		},
 		{
 			"id": "src/agent/claude-code/search.ts:220",
-			"outcome": "test",
-			"ref": "tests/claude-grok-search.test.ts:91",
-			"reason": "A disallowed tool list must stop the search; test asserts add() returns the restrict failure and finish throws."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/94",
+			"reason": "The stop lives at searchClaudeCode's call site (kill on add()'s failure); tests check add() alone and an end-to-end fake that exits itself, so dropping kill() passes."
 		},
 		{
 			"id": "src/agent/claude-code/search.ts:268",
@@ -5746,8 +5746,8 @@
 		{
 			"id": "src/agent/claude-code/stream.ts:696",
 			"outcome": "test",
-			"ref": "tests/claude-code-stream.test.ts:781",
-			"reason": "The tutor must not inherit user CLAUDE.md/memory while keeping native auth; tests assert the memory switch is pinned and auth preserved."
+			"ref": "tests/claude-code-stream.test.ts:781; tests/claude-code-stream.test.ts:829",
+			"reason": "toClaudeEnv spreads the native CLI env and pins CLAUDE_CODE_DISABLE_CLAUDE_MDS; tests assert the switch is pinned and launch-environment credentials reach the child."
 		},
 		{
 			"id": "src/agent/claude-code/stream.ts:771",
@@ -5902,8 +5902,8 @@
 		{
 			"id": "src/agent/pricing.ts:1",
 			"outcome": "test",
-			"ref": "tests/pricing-native-parity.test.ts:14; tests/pricing-zero-rate.test.ts:85",
-			"reason": "Tests assert saved usage is never mutated, native CLI stays unpriced, and all-zero non-free models store no cost and read as unknown."
+			"ref": "tests/pricing-native-parity.test.ts:14; tests/pricing-zero-rate.test.ts:85; tests/usage-price-per-call.test.ts:349",
+			"reason": "pricing.ts captures from the dispatched model's rates without mutating usage; tests assert in-flight catalog refreshes don't change the price, native CLI stays unpriced, and all-zero non-free models read unknown."
 		},
 		{
 			"id": "src/agent/pricing.ts:39",
@@ -5955,9 +5955,9 @@
 		},
 		{
 			"id": "src/agent/side-chat.ts:80",
-			"outcome": "test",
-			"ref": "tests/side-chat.test.ts:501",
-			"reason": "Side answers must report failures as outcomes, not throw; test asserts a failed answer is saved and retryable."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/94",
+			"reason": "Never-throwing is guarded by the saved-error test, but nothing asserts onText receives the full text so far; passing deltas (append) through streamSideAnswer's onText still passes."
 		},
 		{
 			"id": "src/agent/side-chat.ts:115",
@@ -6010,8 +6010,8 @@
 		{
 			"id": "src/agent/subagents/extraction.ts:388",
 			"outcome": "test",
-			"ref": "tests/extraction.test.ts:1134",
-			"reason": "Every session proposition must carry a messageId anchor; test asserts submits missing it never pass."
+			"ref": "tests/extraction.test.ts:1522; tests/extraction.test.ts:1527; tests/extraction.test.ts:1134",
+			"reason": "SESSION_MESSAGE_ID_RULE must ride only the session instructions; tests pin its exact text, assert the notes prompt never mentions messageId, and that the schema rejects unanchored submits."
 		},
 		{
 			"id": "src/agent/subagents/extraction.ts:564",
@@ -6033,9 +6033,9 @@
 		},
 		{
 			"id": "src/agent/subagents/extraction.ts:933",
-			"outcome": "test",
-			"ref": "tests/extraction.test.ts:628; tests/extraction.test.ts:596",
-			"reason": "Dropped built-in models must fail at once and refreshed models never run stale; tests assert both behaviours."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/95",
+			"reason": "Tests cover a dropped built-in model and re-resolution after the gate, but no extraction test lets a subscription's catalog miss reach the connection gate; throwing every ModelUnavailableError passes."
 		},
 		{
 			"id": "src/agent/subagents/extraction.ts:1008",
@@ -6129,9 +6129,9 @@
 		},
 		{
 			"id": "src/agent/subagents/headless.ts:9",
-			"outcome": "test",
-			"ref": "tests/pdf-native-render.test.ts:179",
-			"reason": "Verification must not require shipping a browser for PDFs; test asserts rendering with no browser present."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/95",
+			"reason": "SVG renders are browser-forbidden by svg-native-render's mocks, but the PDF test just renders a page without mocking puppeteer or spawn, so a browser-backed PDF path passes wherever Chrome exists."
 		},
 		{
 			"id": "src/agent/subagents/headless.ts:59",
@@ -6189,9 +6189,9 @@
 		},
 		{
 			"id": "src/agent/subagents/pdf-markdown.ts:192",
-			"outcome": "test",
-			"ref": "tests/pdf-markdown.test.ts:94",
-			"reason": "Sideways margin text must not set the body size; test asserts sideways text never becomes a heading."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/95",
+			"reason": "bodySize skips rotated lines, but the sideways test's stamp has fewer characters than its body and headings already reject rotated lines, so counting sideways text in bodySize passes."
 		},
 		{
 			"id": "src/agent/subagents/pdf-markdown.ts:245",
@@ -7053,9 +7053,9 @@
 		},
 		{
 			"id": "src/core/contracts/graph.ts:289",
-			"outcome": "test",
-			"ref": "tests/graph.test.ts:626",
-			"reason": "Imp nodes leaking into the stored-truth list; test asserts propositions never carry arg_ implication nodes."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/98",
+			"reason": "graphSnapshot's propositions field could be set to view nodes unnoticed; the only assertion runs on a fixture with zero imp nodes, so it is vacuous."
 		},
 		{
 			"id": "src/core/contracts/graph.ts:303",
@@ -7083,9 +7083,9 @@
 		},
 		{
 			"id": "src/core/contracts/jobs.ts:21",
-			"outcome": "test",
-			"ref": "tests/jobs-route.test.ts:86",
-			"reason": "A path added to plugin job metadata would reach clients; test pins the plugin view to exactly the non-path linkage keys."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/98",
+			"reason": "Plugin job metadata is built in plugin-background-tools; the route test hand-builds it, so a path added at the producer fails no test."
 		},
 		{
 			"id": "src/core/contracts/jobs.ts:42",
@@ -7096,8 +7096,8 @@
 		{
 			"id": "src/core/contracts/jobs.ts:55",
 			"outcome": "test",
-			"ref": "tests/usage.test.ts:55",
-			"reason": "Absent job usage must read as unknown, not zero cost; jobCost({}) is asserted null."
+			"ref": "tests/usage.test.ts:56; tests/render-activity-dock.test.tsx:108; tests/render-activity-dock.test.tsx:243",
+			"reason": "Absent usage must render '—': jobCost({}) is asserted null, and the dock's toBlobs keeps null cost and renders '—', so a zero fallback in either fails."
 		},
 		{
 			"id": "src/core/contracts/jobs.ts:63",
@@ -7156,8 +7156,8 @@
 		{
 			"id": "src/core/contracts/models.ts:1",
 			"outcome": "lint",
-			"ref": "eslint.config.mjs import/no-restricted-paths zone target ./components (only @/src/core barrel)",
-			"reason": "Client components importing the server band would ship server code; the components zone already forbids it."
+			"ref": "new: import/no-restricted-paths zones targeting ./components and ./lib (client helpers components import), from ./src/server, ./src/agent and ./src/store",
+			"reason": "Client code importing the server band ships server code; the existing zone covers components/ only, so lib/ helpers that components import are unguarded."
 		},
 		{
 			"id": "src/core/contracts/plan.ts:36",
@@ -7222,8 +7222,8 @@
 		{
 			"id": "src/core/coverage.ts:108",
 			"outcome": "test",
-			"ref": "tests/coverage.test.ts:115",
-			"reason": "Messages without view lines must be neither covered nor uncovered; the test asserts learner messages and tool results are invisible."
+			"ref": "tests/coverage.test.ts:215; tests/send-to-user.test.ts:234",
+			"reason": "coverageOf's zero-token skip hides view-less messages; the tests feed learner, tool-result and failed-output messages to coverageOf and assert they are never uncovered."
 		},
 		{
 			"id": "src/core/coverage.ts:152",
@@ -7288,8 +7288,8 @@
 		{
 			"id": "src/core/graph.ts:96",
 			"outcome": "lint",
-			"ref": "eslint.config.mjs import/no-restricted-paths zone target ./src/core (from agent/server/store)",
-			"reason": "The pure-core merger must not reach the chat store itself; the core zone already forbids importing store/server adapters."
+			"ref": "new: no-restricted-syntax in src/core/graph.ts banning Identifier[name='chatStore'] inside FunctionDeclaration[id.name='mergeFindings'], beside the existing src/core import zone",
+			"reason": "mergeFindings receives deps carrying chatStore, so it could read the chat store without any import; the import zone misses that, the planned selector catches it."
 		},
 		{
 			"id": "src/core/graph.ts:397",
@@ -7300,8 +7300,8 @@
 		{
 			"id": "src/core/graph.ts:512",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:626",
-			"reason": "The stored-truth list must not carry derived imp nodes; the test asserts snapshot propositions never include arg_ ids."
+			"ref": "tests/graph.test.ts:1344; tests/graph.test.ts:1348",
+			"reason": "graphSnapshot must hand the chain table stored chains, not the derived fan-out; the test deep-equals snapshot.chains to the merged stored chains."
 		},
 		{
 			"id": "src/core/graph.ts:559",
@@ -7426,8 +7426,8 @@
 		{
 			"id": "src/core/layout-settle.ts:6",
 			"outcome": "lint",
-			"ref": "new: no-restricted-syntax in src/core/index.ts banning export of ./layout-settle.ts and ./clusters.ts",
-			"reason": "Re-exporting the settle through the core barrel would ship clustering code to the browser; nothing guards the barrel."
+			"ref": "new: no-restricted-imports and no-restricted-syntax in src/core/index.ts and every barrel-reachable src/core module (layout.ts included), banning import or re-export of ./layout-settle.ts and ./clusters.ts",
+			"reason": "The settle ships to the browser if the barrel or any module it re-exports pulls it in; the planned index.ts-only rule misses layout.ts and other barrel modules."
 		},
 		{
 			"id": "src/core/layout-settle.ts:36",
@@ -7498,8 +7498,8 @@
 		{
 			"id": "src/core/math-delims.ts:117",
 			"outcome": "lint",
-			"ref": "new: no-restricted-imports of repairMathForDisplay outside display components (forbid in src/server, src/agent, grading code)",
-			"reason": "Using the display projection for parsing, identities, grading or model history would corrupt saved source; an import rule can catch it."
+			"ref": "new: no-restricted-imports (importNames repairMathForDisplay, from math-delims and the core barrel) in src/server/**, src/agent/**, src/store/** and src/core/** except math-delims.ts and answer-presentation.ts",
+			"reason": "Parsers, identities, grading and model history live mostly in src/core (tool-parts, question-core, native-messages); the planned server/agent-only scope misses them."
 		},
 		{
 			"id": "src/core/model-unavailable.ts:5",
@@ -7510,8 +7510,8 @@
 		{
 			"id": "src/core/native-messages.ts:2",
 			"outcome": "test",
-			"ref": "tests/plugin-question-projection.test.ts:177; tests/golden-fixtures.test.ts:87",
-			"reason": "Record ids must be stripped and markers/dangling calls made provider-legal; tests assert no id on the wire and legal, fully answered roles."
+			"ref": "tests/plugin-question-projection.test.ts:177; tests/golden-fixtures.test.ts:87; tests/chat-flow.test.ts:556",
+			"reason": "toLlmMessages strips ids and makes records provider-legal; a live teacher turn also asserts the model sees a flattened marker, catching an unwired convertToLlm."
 		},
 		{
 			"id": "src/core/native-messages.ts:58",
@@ -7545,9 +7545,9 @@
 		},
 		{
 			"id": "src/core/native-messages.ts:139",
-			"outcome": "test",
-			"ref": "tests/side-conversation-context.test.ts:129",
-			"reason": "Trailing side-question markers must not change the dismissal pause or continuation decisions."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/97",
+			"reason": "Tests cover dismissal and continuation only; the Retry/recovery tail scans in input-events.ts that skip side-question markers could drop that skip and no test fails."
 		},
 		{
 			"id": "src/core/native-messages.ts:210",
@@ -7737,9 +7737,9 @@
 		},
 		{
 			"id": "src/core/plan-layout.ts:31",
-			"outcome": "test",
-			"ref": "tests/render-plan-block.test.tsx:161",
-			"reason": "Label line breaking must never split a word; the test pins an over-long word on its own line."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/97",
+			"reason": "The real-font breaker (browserLines in components/plan-block.tsx) is what users see; tests pin only chartMeasure's breaker, so word-splitting there fails no test."
 		},
 		{
 			"id": "src/core/plan-layout.ts:199",
@@ -7785,9 +7785,9 @@
 		},
 		{
 			"id": "src/core/plugin-agents.ts:1",
-			"outcome": "test",
-			"ref": "tests/plugin-agents.test.ts:390",
-			"reason": "Managed-agent records must live in the plugin's own store; the assertion pins the agents directory contents to the one record."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/97",
+			"reason": "The record location is set in src/server/plugins.ts createServices (dataDirectory/agents); every test hand-builds its own store directory, so rewiring it into data/chats fails nothing."
 		},
 		{
 			"id": "src/core/plugin-agents.ts:18",
@@ -7996,14 +7996,14 @@
 		{
 			"id": "src/core/question-core.ts:1",
 			"outcome": "test",
-			"ref": "tests/question-core.test.ts:519",
-			"reason": "The model-visible answer carries nothing the model authored, explanation included."
+			"ref": "tests/question-core.test.ts:519; tests/session-core.test.ts:1944",
+			"reason": "The model-visible answer is built in newAnswerResult via compactAnswerForModel; tests pin both the helper and newAnswerResult's model content, so an explanation leak fails."
 		},
 		{
 			"id": "src/core/question-core.ts:59",
 			"outcome": "test",
-			"ref": "tests/question-core.test.ts:206",
-			"reason": "JSON-encoded string options must be coerced on the client path; the assertion checks normalizeOptions parses them."
+			"ref": "tests/question-core.test.ts:206; tests/tool-heal.test.ts:112",
+			"reason": "parseOptionsIfString is shared by normalizeOptions (client) and the quiz tool's prepareArguments (server); tests pin both paths healing a JSON-string options array."
 		},
 		{
 			"id": "src/core/question-core.ts:76",
@@ -8127,9 +8127,9 @@
 		},
 		{
 			"id": "src/core/question-core.ts:700",
-			"outcome": "test",
-			"ref": "tests/question-core.test.ts:305",
-			"reason": "resolveCorrect indices track post-shuffle display order."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/97",
+			"reason": "The after-shuffle order lives in question-dock.tsx's QuestionData build; tests call resolveCorrect on their own shuffles or hand-build correctIndices, so passing pre-shuffle options fails nothing."
 		},
 		{
 			"id": "src/core/question-core.ts:785",
@@ -8452,8 +8452,8 @@
 		{
 			"id": "src/core/tool-steps.ts:12",
 			"outcome": "test",
-			"ref": "tests/tool-step-failure.test.ts:38",
-			"reason": "Asserts declared fields are all a step shows of its input, so extras never reach the page."
+			"ref": "tests/tool-step-failure.test.ts:38; tests/streaming-tool-privacy.test.tsx:70; tests/streaming-tool-privacy.test.tsx:81",
+			"reason": "Declared fields are all a step shows: toolStepInput is pinned, and ToolCallCard and LiveToolCard renders assert undeclared or nested SECRET input never reaches the page."
 		},
 		{
 			"id": "src/core/tool-steps.ts:35",
@@ -8674,8 +8674,8 @@
 		{
 			"id": "src/server/chat-handler.ts:154",
 			"outcome": "test",
-			"ref": "tests/extraction.test.ts:548; tests/extraction.test.ts:640",
-			"reason": "Missing keys refuse before any batch and outages defer; tests assert the pre-batch throw and deferred-then-recovered run."
+			"ref": "tests/extraction.test.ts:548; tests/extraction.test.ts:640; tests/subscription-outage.test.ts:262",
+			"reason": "The gate is wired into chat-handler's production extraction pipeline; subscription-outage drives that instance and asserts outage defers and disconnect refuses, so dropping the wiring fails."
 		},
 		{
 			"id": "src/server/chat-handler.ts:332",
@@ -8692,8 +8692,8 @@
 		{
 			"id": "src/server/chat-handler.ts:430",
 			"outcome": "test",
-			"ref": "tests/side-context-budget.test.ts:16; tests/side-context-budget.test.ts:21",
-			"reason": "CLI windows come from matching reports, never placeholders, and Retry omission can't revive them; tests assert both."
+			"ref": "tests/side-context-budget.test.ts:16; tests/side-context-budget.test.ts:21; tests/side-chat-cli-budget.test.ts:50",
+			"reason": "The saved-plus-live report history is built in chat-handler's fitsSideContext; the handler-level CLI scenarios (retry-real-error, fresh-missing) fail if it used the omitted retry prefix."
 		},
 		{
 			"id": "src/server/chat-handler.ts:458",
@@ -8812,8 +8812,8 @@
 		{
 			"id": "src/server/compaction.ts:163",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:80; tests/compaction.test.ts:105",
-			"reason": "Estimates anchor on the last usage plus tail and refuse pre-cut anchors; tests assert tail-only estimation and marker invalidation."
+			"ref": "tests/compaction.test.ts:80; tests/compaction.test.ts:105; tests/compaction-service.test.ts:326",
+			"reason": "Core tests pin the anchor and pre-cut refusal; the service test asserts projectedContextTokens' fallback drops the cut span after a real compaction, guarding the server-side half."
 		},
 		{
 			"id": "src/server/compaction.ts:182",
@@ -8830,8 +8830,8 @@
 		{
 			"id": "src/server/custom-provider-auth.ts:1",
 			"outcome": "test",
-			"ref": "tests/custom-provider-boundaries.test.ts:378",
-			"reason": "Credentials could be composed from a stale env copy instead of the atomic file record. Guard test added in #69."
+			"ref": "tests/custom-provider-boundaries.test.ts:408",
+			"reason": "customAuthState must ignore a fill-gapped env copy; the test plants a stale env key and asserts key, source and binding all come from the file record."
 		},
 		{
 			"id": "src/server/custom-provider-http.ts:23",
@@ -8895,9 +8895,9 @@
 		},
 		{
 			"id": "src/server/data-lock.ts:1",
-			"outcome": "test",
-			"ref": "tests/self-update.test.ts:1104",
-			"reason": "A second server on the same data folder must fail to take the lock."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/99",
+			"reason": "Only tryAcquireDataLock's exclusivity is tested; holdDataLock's exit 78 on a held folder and its startup call in instrumentation.ts could be dropped and no test fails."
 		},
 		{
 			"id": "src/server/desktop-access.ts:1",
@@ -8991,9 +8991,9 @@
 		},
 		{
 			"id": "src/server/jobs.ts:293",
-			"outcome": "test",
-			"ref": "tests/jobs.test.ts:1303",
-			"reason": "Registering the live agent before runPiTurn lets pending markers ride the first LLM call."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/99",
+			"reason": "Ordering lives in chat-handler (registerLiveAgent before runPiTurn); test 1303 calls registerLiveAgent directly, so moving the handler registration after runPiTurn still passes."
 		},
 		{
 			"id": "src/server/jobs.ts:309",
@@ -9148,8 +9148,8 @@
 		{
 			"id": "src/server/model-catalog.ts:289",
 			"outcome": "test",
-			"ref": "tests/claude-code-opt-in.test.ts:70",
-			"reason": "Unchanged unavailable saved pins must not block repair; test asserts validateModelsSettings(models, models) is ok."
+			"ref": "tests/claude-code-opt-in.test.ts:70; tests/models-settings-repair.test.ts:63",
+			"reason": "Pass-through lives in validateModelsSettings plus the settings route passing record.models; repair test PUTs one slot beside disconnected saved slots and expects 200."
 		},
 		{
 			"id": "src/server/model-catalog.ts:317",
@@ -9160,8 +9160,8 @@
 		{
 			"id": "src/server/model-catalog.ts:324",
 			"outcome": "test",
-			"ref": "tests/model-catalog.test.ts:230",
-			"reason": "Pinned level must clamp to the new model's nearest supported level; test asserts xhigh->max, minimal->low, off->low."
+			"ref": "tests/model-catalog.test.ts:230; tests/models-settings-repair.test.ts:67",
+			"reason": "Clamp lives in clampModelsLevels and the settings route that stores it; route test asserts stored xhigh->max. Chat-route clampChatLevel storage is untested."
 		},
 		{
 			"id": "src/server/observability.ts:36",
@@ -9190,8 +9190,8 @@
 		{
 			"id": "src/server/pi/call-ids.ts:3",
 			"outcome": "test",
-			"ref": "tests/call-ids.test.ts:97",
-			"reason": "Ids uniquify once and history is never rewritten; test asserts prior-turn ids verbatim and current turn minted."
+			"ref": "tests/call-ids.test.ts:97; tests/chat-flow.test.ts:1721",
+			"reason": "Uniquifier class plus its runPiTurn/chat-handler seeding; chat-flow Lacan test drives two call_0 turns through the handler and asserts distinct persisted ids."
 		},
 		{
 			"id": "src/server/pi/call-ids.ts:78",
@@ -9400,14 +9400,14 @@
 		{
 			"id": "src/server/plugin-worker-activity.ts:1",
 			"outcome": "test",
-			"ref": "tests/plugin-worker-activity.test.tsx:89",
-			"reason": "Activity feed must not rescan task history; test asserts streaming deltas do not rescan tasks or clone transcripts."
+			"ref": "tests/plugin-worker-activity.test.tsx:59; tests/plugin-worker-activity.test.tsx:89",
+			"reason": "Feed rows come from this live registry; test 59 renders activityFeed and asserts task store listed only once, 89 covers streaming deltas."
 		},
 		{
 			"id": "src/server/plugins.ts:95",
-			"outcome": "test",
-			"ref": "tests/plugin-task-records.test.ts:159",
-			"reason": "Bootstrap recovery must include disabled packages via data-only reads; test asserts disabled tasks recovered from files."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/99",
+			"reason": "Bootstrap sweep call in plugins.ts runtime (before host.initialize, covering disabled packages) is untested; tests call recoverPluginTaskRecords directly, so removing the call passes."
 		},
 		{
 			"id": "src/server/remote-model-catalog.ts:63",
@@ -9430,8 +9430,8 @@
 		{
 			"id": "src/server/search.ts:1",
 			"outcome": "test",
-			"ref": "tests/search.test.ts:289",
-			"reason": "Automatic engine order must stay Tavily, Brave, Exa, Firecrawl, Ollama; test pins the order."
+			"ref": "tests/search.test.ts:289; tests/search.test.ts:296; tests/search.test.ts:307",
+			"reason": "Automatic order is resolved in resolveSearchEngineFor here: 289 pins the engine list, 296 the resolution over every key combination, 307 explicit pins never falling back."
 		},
 		{
 			"id": "src/server/search.ts:107",
@@ -9538,8 +9538,8 @@
 		{
 			"id": "src/server/settings-body.ts:75",
 			"outcome": "test",
-			"ref": "tests/settings-body.test.ts:150",
-			"reason": "Section parsers must reject bad values with 400 rather than clamp; test 150 asserts rejection, never clamps."
+			"ref": "tests/settings-body.test.ts:32; tests/settings-body.test.ts:150; tests/settings-body.test.ts:293",
+			"reason": "Strictness lives in each section parser and SETTINGS_SECTIONS: 32 general rejects non-booleans, 150 appearance rejects rather than clamps, 293 pins the route section map."
 		},
 		{
 			"id": "src/server/settings-body.ts:138",
@@ -9597,9 +9597,9 @@
 		},
 		{
 			"id": "src/server/startup-pairing.ts:1",
-			"outcome": "test",
-			"ref": "tests/auth-routes.test.ts:230",
-			"reason": "Pairing link must not reach lh/desktop log files; the test asserts nothing prints under LH_SELFHOST or LH_DESKTOP_SERVER."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/99",
+			"reason": "Test injects the writer, so only the LH_SELFHOST/desktop skip is guarded; switching the default process.stdout writer to console.* (leaking into next dev logs) passes."
 		},
 		{
 			"id": "src/server/stores.ts:42",
@@ -9676,8 +9676,8 @@
 		{
 			"id": "src/server/web-subscriptions.ts:1",
 			"outcome": "lint",
-			"ref": "eslint.config.mjs no-restricted-imports: browser shell imports only the @/src/core barrel",
-			"reason": "Client code importing this Node owner would leak server code to the browser; the browser-shell import rule blocks it."
+			"ref": "new: import/no-restricted-paths zone forbidding ./src/server (incl. web-subscriptions.ts) and ./src/store for targets ./components, ./lib and ./src/client-protocol (.ts and .tsx)",
+			"reason": "Client leak lives in any browser-reachable importer; existing zone targets only ./components, missing lib/*.ts helpers that components import, so widen the targets."
 		},
 		{
 			"id": "src/store/atomic-write.ts:1",
@@ -9808,8 +9808,8 @@
 		{
 			"id": "src/store/jobs.ts:1",
 			"outcome": "test",
-			"ref": "tests/job-write-integration.test.ts:38; tests/job-write-integration.test.ts:24",
-			"reason": "Plugin-linked jobs must write atomically while native jobs keep the fallback; 38 and 24 assert each."
+			"ref": "tests/job-write-integration.test.ts:38; tests/job-write-integration.test.ts:24; tests/job-delivery-recovery.test.ts:80",
+			"reason": "38 pins plugin-linked atomic failure, 24 the native fallback, 80 the toolCallId dedup: repeated dispatch spawns one job."
 		},
 		{
 			"id": "src/store/jobs.ts:29",
@@ -9898,8 +9898,8 @@
 		{
 			"id": "src/store/settings.ts:1",
 			"outcome": "test",
-			"ref": "tests/settings-store.test.ts:105",
-			"reason": "Writes must be sanitized so disk never holds bad knob values; the assertion checks an invalid written field is dropped."
+			"ref": "tests/settings-store.test.ts:128; tests/settings-store.test.ts:105",
+			"reason": "Write-side sanitize in writeSettings: 128 reads the raw settings.json and asserts dropped fields never reach disk; 105 covers the read-side drop."
 		},
 		{
 			"id": "src/store/settings.ts:33",
@@ -9927,21 +9927,21 @@
 		},
 		{
 			"id": "tests/api-key-hook.test.ts:1",
-			"outcome": "test",
-			"ref": "tests/api-key-hook.test.ts:40",
-			"reason": "A reintroduced getApiKey hook would send the wrong key to non-OpenRouter providers; the test asserts no hook."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hook deletion lives in teacher-agent.ts and subagents/pi-run.ts; test 40 pins only teacher/prober builds, so reintroducing getApiKey in runSubagent's Agent passes."
 		},
 		{
 			"id": "tests/atomic-write.test.ts:1",
 			"outcome": "test",
-			"ref": "tests/atomic-write.test.ts:91",
-			"reason": "File header summarizing the atomic-write guarantees that tests 61-304 assert."
+			"ref": "tests/atomic-write.test.ts:91; tests/atomic-write.test.ts:162; tests/atomic-write.test.ts:261",
+			"reason": "Header claims live in atomic-write.ts: 91 pins old-or-new bytes on crash, 162 the fallback keeping its temp midway, 261 the fallback staying opt-in."
 		},
 		{
 			"id": "tests/attachment-draft-restore.test.tsx:1",
 			"outcome": "test",
-			"ref": "tests/attachment-draft-restore.test.tsx:203",
-			"reason": "File header for #367; the cancelled-upload test asserts it's released and never duplicated or half restored."
+			"ref": "tests/attachment-draft-restore.test.tsx:163; tests/attachment-draft-restore.test.tsx:203; tests/attachment-draft-restore.test.tsx:236",
+			"reason": "Each restore rule is its own hazard: 163 finished upload restored and sendable, 203 running upload released never duplicated, 236 server-dropped upload goes quietly."
 		},
 		{
 			"id": "tests/attachment-draft-restore.test.tsx:496",
@@ -9988,8 +9988,8 @@
 		{
 			"id": "tests/back-to-deleted-session.test.tsx:1",
 			"outcome": "test",
-			"ref": "tests/back-to-deleted-session.test.tsx:325",
-			"reason": "File header for #328; tests 284-633 assert Back never shows a deleted session's cached transcript."
+			"ref": "tests/back-to-deleted-session.test.tsx:284; tests/back-to-deleted-session.test.tsx:325; tests/back-to-deleted-session.test.tsx:394",
+			"reason": "Three delete paths each invalidate the cache: 284 folder Delete, 325 single Delete, 394 graph source Delete; each fails if Back shows the cached transcript."
 		},
 		{
 			"id": "tests/byok-refusal.test.ts:68",
@@ -10162,8 +10162,8 @@
 		{
 			"id": "tests/chat-hydration-owners.test.tsx:1",
 			"outcome": "test",
-			"ref": "tests/chat-hydration-owners.test.tsx:123",
-			"reason": "File header for #366; tests assert pre-hydration text survives owners' mount effects."
+			"ref": "tests/chat-hydration-owners.test.tsx:123; tests/chat-hydration-owners.test.tsx:167; tests/chat-hydration-owners.test.tsx:205",
+			"reason": "Each owner's mount reset is a hazard site: 123 drives Chat with its composer, 167 ReadingThinkingField notes, 205 ChatSessionComposer alone; each fails if text is clobbered."
 		},
 		{
 			"id": "tests/chat-input-performance.test.tsx:177",
@@ -10174,8 +10174,8 @@
 		{
 			"id": "tests/chat-kind.test.ts:1",
 			"outcome": "test",
-			"ref": "tests/chat-kind.test.ts:72",
-			"reason": "File header; tests 60 and 72 assert absent kind reads as teach without migration."
+			"ref": "tests/chat-kind.test.ts:60; tests/chat-kind.test.ts:65; tests/chat-kind.test.ts:72",
+			"reason": "Kind rules live in createChat and the summary projection: 60 asserts no default field, 65 the practice stamp, 72 absent normalizes to teach."
 		},
 		{
 			"id": "tests/chat-plugin-action-refresh.test.tsx:28",
@@ -10366,8 +10366,8 @@
 		{
 			"id": "tests/cross-site-cookie.test.ts:1",
 			"outcome": "test",
-			"ref": "tests/cross-site-cookie.test.ts:37",
-			"reason": "File header for #303; tests assert Fetch Metadata rules and refusal of cross-site cookie use."
+			"ref": "tests/cross-site-cookie.test.ts:37; tests/cross-site-cookie.test.ts:63; tests/cross-site-cookie.test.ts:109",
+			"reason": "Rule is cookieOriginAllowed plus its callers: 37 the helper, 63 the proxy login gate refusing cross-site use, 109 the browser-session route refusing cross-site set."
 		},
 		{
 			"id": "tests/cross-site-cookie.test.ts:279",
@@ -10863,9 +10863,9 @@
 		},
 		{
 			"id": "tests/graph-canvas.test.ts:68",
-			"outcome": "test",
-			"ref": "tests/graph-canvas.test.ts:74",
-			"reason": "Describes the assertions that node and cluster label alphas sum to 1 and stay clamped."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hazard is graph-canvas.ts draw()'s regionAlpha = 1 - nodeAlpha; the test computes 1 - node itself, so changing the renderer's cluster alpha fails nothing."
 		},
 		{
 			"id": "tests/graph-canvas.test.ts:301",
@@ -11247,9 +11247,9 @@
 		},
 		{
 			"id": "tests/pdf-native-render.test.ts:180",
-			"outcome": "lint",
-			"ref": "new: no-restricted-imports of puppeteer/chrome launcher in the native PDF render module",
-			"reason": "Native PDF render must never launch Chrome; only a runtime smoke exists, no import-graph check."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "renderPdfPages lives in headless.ts beside the puppeteer demo runner, so no import rule can scope it; no PDF test forbids spawn/connect like the SVG suite does."
 		},
 		{
 			"id": "tests/pdf-reader.test.ts:169",
@@ -11289,9 +11289,9 @@
 		},
 		{
 			"id": "tests/plan-window.test.tsx:50",
-			"outcome": "test",
-			"ref": "tests/plan-window.test.tsx:52",
-			"reason": "planExists must be false without a real tree to avoid an invisible clickable button; asserted."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hazard is chat.tsx passing plan={hasPlan ? <PlanMarginalia/> : undefined} to the plan-marginalia button; the test checks planExists alone, so ungating the wrapper fails nothing."
 		},
 		{
 			"id": "tests/plan-window.test.tsx:68",
@@ -11355,9 +11355,9 @@
 		},
 		{
 			"id": "tests/plugin-question-lifecycle.test.tsx:51",
-			"outcome": "test",
-			"ref": "tests/plugin-question-lifecycle.test.tsx:131",
-			"reason": "Reconnecting effects must request fresh authority for the same question; asserted by request counts."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hazard is chat.tsx's pluginCanonicalIdentity effect calling reconcile on every reconnect; the test re-creates that effect in its own Boundary, so a ref guard in chat.tsx fails nothing."
 		},
 		{
 			"id": "tests/plugin-settings-slider.test.tsx:34",
@@ -11506,8 +11506,8 @@
 		{
 			"id": "tests/question-core.test.ts:41",
 			"outcome": "test",
-			"ref": "tests/question-core.test.ts:123",
-			"reason": "An ungradeable quiz must fail the authoring boundary; asserted."
+			"ref": "tests/question-core.test.ts:123; tests/chat-flow.test.ts:699",
+			"reason": "Hazard is quizInputProblems plus the quiz tool's execute rejecting on it; 123 pins the predicate, chat-flow 699 fails if the teach quiz stops rejecting at the boundary."
 		},
 		{
 			"id": "tests/question-core.test.ts:477",
@@ -11517,9 +11517,9 @@
 		},
 		{
 			"id": "tests/question-core.test.ts:702",
-			"outcome": "test",
-			"ref": "tests/question-core.test.ts:706",
-			"reason": "buildAnswer for dontKnow must carry no text; asserted."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hazard is question-dock.tsx's captureRequest/submit gate; buildAnswer copies text even with dontKnow and the test passes none, so a dock sending text fails nothing."
 		},
 		{
 			"id": "tests/question-core.test.ts:714",
@@ -11733,9 +11733,9 @@
 		},
 		{
 			"id": "tests/render-extraction-coverage.test.tsx:39",
-			"outcome": "test",
-			"ref": "tests/render-extraction-coverage.test.tsx:60",
-			"reason": "The meter denominator must come from the core resolver's factory, not a hand-rolled constant; asserted."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hazard is fetchGraphRead deriving chunkTokens via resolveSettings; every test pins the literal 4096, so a hand-rolled `?? 4096` fallback in fetchGraphRead passes all cases."
 		},
 		{
 			"id": "tests/render-graph-chrome.test.tsx:1",
@@ -12040,8 +12040,8 @@
 		{
 			"id": "tests/session-core.test.ts:315",
 			"outcome": "test",
-			"ref": "tests/session-core.test.ts:318",
-			"reason": "Streamed assistant text must be replaced via full partials, not deltas; asserted."
+			"ref": "tests/session-core.test.ts:351",
+			"reason": "Hazard is SessionModel's message_update apply; 318 reads the post-settle record refetch, while 351 checks mid-stream text equals the latest partial, failing on delta appends."
 		},
 		{
 			"id": "tests/session-core.test.ts:346",
@@ -12286,8 +12286,8 @@
 		{
 			"id": "tests/tool-abort.test.ts:100",
 			"outcome": "test",
-			"ref": "tests/tool-abort.test.ts:111",
-			"reason": "Cooperative tools must handle already-aborted signals and return partial results; asserted."
+			"ref": "tests/fs-tools.test.ts:413; tests/fs-tools.test.ts:420; tests/tool-abort.test.ts:111",
+			"reason": "The upfront-poll contract lives in the real find/grep tools; 413 and 420 fail if they ignore a pre-aborted signal, 111 pins serverExecute's partial settle with a fake tool."
 		},
 		{
 			"id": "tests/tool-abort.test.ts:116",
@@ -12297,9 +12297,9 @@
 		},
 		{
 			"id": "tests/tool-heal.test.ts:1",
-			"outcome": "test",
-			"ref": "tests/tool-heal.test.ts:92; tests/tool-heal.test.ts:130; tests/tool-heal.test.ts:179",
-			"reason": "Every registry must heal quote-encoded literals, strip value debris, and the display parse must mirror it; the three tests assert each fix."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Fix 1 lives in every registry's healToolRecord wrap; 92 pins only bareQuestionTools, and dropping the wrap from createTeacherTools (teach quiz's quoted type) fails no test."
 		},
 		{
 			"id": "tests/tool-parts.test.ts:34",
@@ -12333,9 +12333,9 @@
 		},
 		{
 			"id": "tests/tooltip-mechanism.test.tsx:1",
-			"outcome": "test",
-			"ref": "tests/tooltip-mechanism.test.tsx:23",
-			"reason": "Hint shortcut suffix must follow the live registry; asserted."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "Hazard is hintText reading bindingForAction's live, override-aware binding; test 23 checks only default bindings, so a static defaults lookup passes and no rebind is ever exercised."
 		},
 		{
 			"id": "tests/turn-liveness.test.ts:58",
@@ -12477,9 +12477,9 @@
 		},
 		{
 			"id": "tests/zero-keys.test.tsx:41",
-			"outcome": "test",
-			"ref": "tests/zero-keys.test.tsx:42",
-			"reason": "A tool-only key like Deepgram must not suppress the zero-keys pill; asserted."
+			"outcome": "issue",
+			"ref": "https://github.com/max-miller1204/studenify/issues/91",
+			"reason": "The pill shows via noUsableProvider(catalog.providers); hasProviderKey has no production caller, so a tool key entering the catalog's provider rows fails no test."
 		},
 		{
 			"id": "tests/zero-keys.test.tsx:57",
