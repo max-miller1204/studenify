@@ -1,11 +1,3 @@
-/** Plugins use the documented per-server initialization hook. A plugin failure
- * must not prevent access to existing learning data or teaching/practice.
- *
- * Before anything touches the data folder, the server takes the
- * one-server-per-data-folder lock (src/server/data-lock.ts), except during
- * `next build`, whose workers never serve. The self-hosted updater starts
- * last; it does nothing unless the `lh` launcher started this server. A
- * server outside `lh` and the desktop app prints a one-time pairing link. */
 export async function register() {
 	if (process.env.NEXT_RUNTIME === "nodejs") {
 		if (process.env.NEXT_PHASE !== "phase-production-build") {
