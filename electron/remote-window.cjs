@@ -13,7 +13,6 @@ function createRemoteWindow({ BrowserWindow, session, origin, token, signal, bac
 	const win = new BrowserWindow({
 		width: 1440, height: 900, minWidth: 640, minHeight: 600,
 		show: false, title: "LearnHarness", autoHideMenuBar: true, ...(backgroundColor && { backgroundColor }),
-		// remote-preload.cjs exposes only window.lh.desktopUpdate and window.lh.chatgptSignIn.
 		webPreferences: { session: isolated, sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, "remote-preload.cjs") },
 	});
 	const contents = win.webContents;
@@ -22,8 +21,6 @@ function createRemoteWindow({ BrowserWindow, session, origin, token, signal, bac
 	const filter = { urls: ["<all_urls>"] };
 	const belongs = (details) => details.webContentsId === id && !win.isDestroyed();
 	let popup;
-	// The ghost dashboard paints in this window's own page before anything
-	// from the server loads. Only that one local page, and only until then.
 	let remoteLoaded = false;
 
 	async function openInBrowser(target) {
@@ -74,10 +71,8 @@ function createRemoteWindow({ BrowserWindow, session, origin, token, signal, bac
 		const mainFrame = details.resourceType === "mainFrame";
 		if (!allowsRemoteRedirect(details, origin)) {
 			let target;
-			try { target = new URL(redirectLocation(details), details.url); } catch { /* Cancel below. */ }
+			try { target = new URL(redirectLocation(details), details.url); } catch { }
 			if (mainFrame && target && !atOrigin(target, origin)) {
-				// Cancelling here would replace the page with a Chromium error.
-				// will-redirect stops this navigation and keeps the current page.
 				respond({});
 				if (details.method === "GET") void openInBrowser(target).catch(() => {});
 				return;
@@ -101,12 +96,9 @@ function createRemoteWindow({ BrowserWindow, session, origin, token, signal, bac
 		if (!atOrigin(target, origin)) void openInBrowser(target).catch(() => {});
 	});
 	contents.on("will-redirect", (event) => {
-		// The redirected request is also refused in onBeforeSendHeaders.
 		if (event.isMainFrame && !isRemotePage(event.url, origin)) event.preventDefault();
 	});
 	contents.setWindowOpenHandler(({ url, postBody }) => {
-		// The web subscription client reserves about:blank synchronously.
-		// It gets a window handle, but no URL is ever loaded in the popup.
 		if (url === "about:blank" && !popup) return { action: "allow", overrideBrowserWindowOptions: { show: false } };
 		if (!postBody && url !== "about:blank") void handoff(url).catch(() => {});
 		return { action: "deny" };
@@ -122,8 +114,6 @@ function createRemoteWindow({ BrowserWindow, session, origin, token, signal, bac
 	});
 	contents.on("will-attach-webview", (event) => event.preventDefault());
 	contents.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
-		// Chromium also reports an empty HTTP error response as a load
-		// failure. It is still a page response, unlike a network failure.
 		if (code !== -3 && code !== -379 && mainFrame && !win.isDestroyed()) onProblem(false);
 	});
 	win.once("closed", () => {

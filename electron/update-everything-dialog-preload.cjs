@@ -1,6 +1,5 @@
 "use strict";
 
-// Main's own Update everything dialog (update-everything-dialog.cjs): its plan, and its answer.
 const { contextBridge, ipcRenderer } = require("electron");
 
 const CHANNEL = "lh:update-everything-dialog";

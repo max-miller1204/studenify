@@ -5,9 +5,6 @@ const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { parseOrigin, validToken, ServerProblem } = require("./remote-server.cjs");
 
-// `setUp`: the first setup has saved a default, so a later empty default (the default
-// was removed) stays empty. Lists from before the field have it whenever a default is set.
-// With no saved server and no default left, the list is back at first setup (owner, 2026-11-20).
 const emptyList = () => ({ defaultServer: null, servers: [], setUp: false });
 const settled = (list) => ({ ...list, setUp: list.setUp && (list.servers.length > 0 || list.defaultServer !== null) });
 
@@ -44,12 +41,9 @@ async function openServerList(file, safeStorage, platform = process.platform) {
 			await fs.rm(temporary, { force: true });
 		}
 	}
-	// Opaque handles for saved pairings: the same one until that server is paired again or removed.
 	const pairings = new WeakMap();
 	const linux = platform === "linux";
 	async function requireEncryption() {
-		// On Linux the synchronous API reports which backend will actually
-		// encrypt this record. Require a system keyring over the basic fallback.
 		const available = linux
 			? safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend() !== "basic_text"
 			: await safeStorage.isAsyncEncryptionAvailable();
@@ -61,15 +55,12 @@ async function openServerList(file, safeStorage, platform = process.platform) {
 		get damaged() { return damaged; },
 		async reset() {
 			if (!damaged) return;
-			// Clear the active path without following a symlink or deleting
-			// contents if a directory is occupying the file's place.
 			try { await fs.rename(file, `${file}.${randomUUID()}.damaged`); }
 			catch (error) { if (error.code !== "ENOENT") throw error; }
 			state = emptyList();
 			damaged = false;
 		},
 		get defaultServer() { return state.defaultServer; },
-		/** Nothing set up yet, or everything removed since: the next successful setup saves the launch default. */
 		get firstSetup() { return !state.setUp; },
 		get origins() { return state.servers.map(({ origin }) => origin); },
 		async saveDefault(server) {
@@ -85,15 +76,12 @@ async function openServerList(file, safeStorage, platform = process.platform) {
 			const servers = state.servers.filter((saved) => saved.origin !== origin).concat({ origin, credential });
 			await save({ ...state, servers });
 		},
-		/** The saved pairing of `origin` as an opaque handle, or null: compare it with ===. */
 		pairing(origin) {
 			const saved = state.servers.find((entry) => entry.origin === origin);
 			if (!saved) return null;
 			if (!pairings.has(saved)) pairings.set(saved, Object.freeze({}));
 			return pairings.get(saved);
 		},
-		/** Whether the file on disk still saves `origin` with the same credential as in memory:
-		 *  after a failed write, the pairing is verifiably still there. */
 		async persisted(origin) {
 			const saved = state.servers.find((entry) => entry.origin === origin);
 			if (!saved) return false;
@@ -102,7 +90,6 @@ async function openServerList(file, safeStorage, platform = process.platform) {
 				return Array.isArray(disk?.servers) && disk.servers.some((entry) => entry?.origin === origin && entry.credential === saved.credential);
 			} catch { return false; }
 		},
-		/** Forgets a saved server and its credential. The launch default falls back to none. */
 		async remove(origin) {
 			if (!this.origins.includes(origin)) return;
 			await save(settled({

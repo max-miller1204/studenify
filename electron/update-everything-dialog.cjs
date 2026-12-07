@@ -21,14 +21,11 @@ const PAGE = path.join(__dirname, "update-everything-dialog.html");
 const PAGE_URL = pathToFileURL(PAGE).href;
 const CHANNEL = "lh:update-everything-dialog";
 const ACTIONS = new Set(["plan", "update", "cancel"]);
-// The dialog's Update is ignored this long after it shows (its page disables it as long).
 const UPDATE_ARM_MS = 500;
-// One session for every dialog: its own, never the server page's.
 const PARTITION = "update-everything-dialog";
 
-/** `ipcMain`, `WebContentsView` and `session` are Electron's; `themeMode()` the app theme's mode. */
 function createUpdateEverythingDialog({ ipcMain, WebContentsView, session, themeMode = () => "dark", now = Date.now }) {
-	let open = null; // { contents, plan, finish, shownAt }
+	let open = null;
 	ipcMain.handle(CHANNEL, (event, action, ...extra) => {
 		const dialog = open;
 		const frame = event.senderFrame;
@@ -41,14 +38,10 @@ function createUpdateEverythingDialog({ ipcMain, WebContentsView, session, theme
 			dialog.shownAt ??= now();
 			return dialog.plan;
 		}
-		// Too early to be the user's answer to this dialog: ignored, it stays open.
 		if (action === "update" && (dialog.shownAt === null || now() - dialog.shownAt < UPDATE_ARM_MS)) return;
 		dialog.finish(action === "update");
 	});
 
-	/** Shows `plan` over `win` until the user answers: { update, keyboard }, `update` true only for
-	 *  Update and `keyboard` when a key press, not a click, closed it. One at a time; a window that
-	 *  closes, or a view that goes away, answers no. */
 	function ask(win, plan) {
 		if (open || !win || win.isDestroyed()) return Promise.resolve({ update: false, keyboard: false });
 		return new Promise((resolve) => {
@@ -63,13 +56,11 @@ function createUpdateEverythingDialog({ ipcMain, WebContentsView, session, theme
 			contents.on("will-navigate", (event) => event.preventDefault());
 			contents.setWindowOpenHandler(() => ({ action: "deny" }));
 			contents.on("will-attach-webview", (event) => event.preventDefault());
-			// What the user last pressed in the dialog, a key or the pointer: main's own record.
 			let byKey = false;
 			contents.on("input-event", (_event, input) => {
 				if (input.type === "rawKeyDown" || input.type === "keyDown") byKey = true;
 				else if (input.type === "mouseDown" || input.type === "touchStart" || input.type === "gestureTapDown") byKey = false;
 			});
-			// Clear behind the dialog's own dim backdrop: the page shows through it.
 			view.setBackgroundColor("#00000000");
 			const fit = () => {
 				if (win.isDestroyed()) return;
@@ -79,7 +70,6 @@ function createUpdateEverythingDialog({ ipcMain, WebContentsView, session, theme
 			fit();
 			win.contentView.on("bounds-changed", fit);
 			win.contentView.addChildView(view);
-			// While main asks, the server's page takes no keys, and window focus comes back here.
 			const block = (event) => event.preventDefault();
 			const focus = () => { if (!contents.isDestroyed()) contents.focus(); };
 			win.webContents.on("before-input-event", block);

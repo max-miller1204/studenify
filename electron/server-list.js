@@ -18,8 +18,6 @@ function showPair(origin = "") {
 
 function render() {
 	const { servers, active, defaultServer, damaged, busy, removing, problem, notice } = state;
-	// Also with This computer open once every saved server and the default are removed:
-	// what is picked on the setup screen then becomes the default.
 	const firstRun = !defaultServer && !problem && servers.length === 0 && !notice;
 	$("welcome").hidden = !firstRun || adding;
 	$("list").hidden = (firstRun || adding) && !problem;
@@ -68,8 +66,6 @@ function render() {
 			remove.setAttribute("aria-label", `Remove ${server} from this device`);
 			remove.onclick = async () => {
 				await api.remove(server);
-				// Its row is gone: focus Add a server, or the first control when the list
-				// gave way to the setup screen.
 				if (!document.activeElement || document.activeElement === document.body) {
 					const usable = (button) => !button.disabled && !button.closest("[hidden]");
 					(usable($("add")) ? $("add") : [...document.querySelectorAll("main button")].find(usable))?.focus();
@@ -92,7 +88,6 @@ $("connect-remote").onclick = () => showPair();
 $("reset").onclick = () => void api.reset();
 $("add").onclick = () => { state = { ...state, problem: null }; showPair(); };
 $("back").onclick = () => { adding = false; render(); };
-// A pasted pairing link becomes the address and fills in the code.
 $("address").addEventListener("input", async (event) => {
 	$("filled").hidden = true;
 	const text = event.target.value;
