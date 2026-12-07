@@ -1,27 +1,4 @@
 "use client";
-/**
- * The Keys section (wave-5 polish, 2026-09-21 — owner design): a MINIMAL
- * key-value table. Provider left, masked key right, no description hints
- * (they took too much space), the "Get a key ↗" link a tiny muted guest.
- * Clicking a writable row unfolds a paste field + Save (+ Delete for a
- * file-sourced value) beneath it; Esc or a second click folds it away.
- * The Add-provider control is the LAST ROW of the table and uses the
- * app's shared dropdown look (ProviderMenuList — fuzzy search over the
- * 33 pi-ai providers).
- *
- * Owner rulings carried in:
- *  - Env-owned rows (a real environment variable owns the name — dev
- *    .env.local or launch env) render READ-ONLY + dimmed, no paste field:
- *    a paste box on a key the UI cannot make live would mislead.
- *  - OpenRouter is NOT special: one provider among 33, a row only when
- *    stored, otherwise it lives in the Add dropdown like everyone else.
- *  - Providers groups API keys, subscriptions, dictation and search.
- *    Unknown variables stay masked/read-only at the end of Model API keys.
- *
- * API: GET /api/keys (masked statuses + the providers array), PUT
- * /api/keys/:id (shape-gated 400s land inline), DELETE. Saves take
- * effect immediately. Plaintext never returns from the store.
- */
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -44,8 +21,6 @@ import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { DictationLanguageSetting } from "@/components/dictation-language";
 
-/** One pi-ai provider with plain API-key auth (the Platform seam —
- *  derived from pi-ai's own env-key table; no drift possible). */
 export interface ProviderKeyInfo {
 	id: string;
 	envVar: string;
@@ -57,7 +32,6 @@ interface KeysResponse {
 	providers?: ProviderKeyInfo[];
 }
 
-/** The custom endpoint's non-secret status (GET /api/custom-provider). */
 interface CustomStatus {
 	keyReuseRequired: boolean;
 	revision: string;
@@ -65,7 +39,6 @@ interface CustomStatus {
 	keySource: "env" | "file" | "none";
 	baseUrl: string;
 	models: CustomModel[];
-	/** User pins by model id (context / max output / thinking). */
 	overrides: Record<string, CustomModelOverride>;
 	manualModels: string[];
 	keyPresent: boolean;
@@ -78,34 +51,21 @@ async function readCustomStatus(inspectKey = false): Promise<CustomStatus> {
 	return { keyReuseRequired: Boolean(cp.keyReuseRequired), revision: response.headers.get("etag") ?? "", authMode: cp.authMode ?? "keyless", keySource: cp.keySource ?? "none", baseUrl: cp.baseUrl ?? "", models: cp.models ?? [], overrides: cp.overrides ?? {}, manualModels: cp.manualModels ?? [], keyPresent: Boolean(cp.keyPresent) };
 }
 
-/** The curated tools group, pinned by id (the catalog owns the copy;
- *  these ids are the contract). Derived from the catalog (search wave,
- *  2026-09-20: the Google CSE pair retired, Tavily + Brave joined) — the
- *  section can never drift from core/auth-keys.ts again. */
 const TOOL_IDS = AUTH_KEYS.map((k) => k.id) as readonly string[];
 
-/** The custom endpoint's synthetic Add-provider entry (offered only while unconfigured). */
 export const CUSTOM_PROVIDER_INFO: ProviderKeyInfo = {
 	id: CUSTOM_PROVIDER.id,
 	envVar: CUSTOM_PROVIDER.envVar,
 	label: CUSTOM_PROVIDER.label,
 };
 
-/** The classification driving the table groups. Pure — exported for
- *  tests. OpenRouter is un-pinned (wave-5 owner ruling): no synthesis,
- *  no special row — it rides the same provider classification. */
 export function classifyKeys(
 	statuses: readonly AuthKeyStatus[],
 	providers: readonly ProviderKeyInfo[] | undefined,
 ): {
-	/** Stored provider keys (env or file), in GET order. */
 	providerRows: AuthKeyStatus[];
-	/** The curated tools rows (synthesized when absent — always shown,
-	 *  they carry the docs links a first boot needs). */
 	toolRows: AuthKeyStatus[];
-	/** Unknown file vars — preserved, read-only. */
 	unknownRows: AuthKeyStatus[];
-	/** Providers without a stored key — the Add dropdown's options. */
 	addable: ProviderKeyInfo[];
 } {
 	const byId = new Map(statuses.map((s) => [s.id, s]));
@@ -123,14 +83,9 @@ export function classifyKeys(
 	const unknownRows: AuthKeyStatus[] = [];
 	for (const s of statuses) {
 		if (isTool(s.id)) continue;
-		// The custom endpoint's key has its OWN home (the Custom endpoint
-		// section), so it never shows here — not as a provider row, not as an
-		// "other stored variable".
 		if (s.id === CUSTOM_PROVIDER.envVar) continue;
 		if (providerEnv.has(s.id) || (!s.info && providers === undefined)) providerRows.push(s);
 		else if (!s.info) unknownRows.push(s);
-		// (pre-interlude catalogs: a curated-but-unclassified status still
-		// renders as a provider row so nothing disappears)
 		else providerRows.push(s);
 	}
 	return {
@@ -141,16 +96,12 @@ export function classifyKeys(
 	};
 }
 
-/** A key row names its credential, not whichever provider sorts first.
- * Pi exposes Zen and Go separately but both read OPENCODE_API_KEY. */
 export function providerKeyLabel(id: string, providers: readonly ProviderKeyInfo[] | undefined): string | undefined {
 	const matches = providers?.filter((p) => p.envVar === id);
 	if (matches?.some((p) => p.id === "opencode") && matches.some((p) => p.id === "opencode-go")) return "OpenCode (Zen / Go)";
 	return matches?.[0]?.label;
 }
 
-/** The minimal status line, e.g. "…ab12 · 64 chars" (" · env" marks an
- *  environment-owned value — the row itself is read-only then). Pure. */
 export function keyStatusLine(status: AuthKeyStatus): string {
 	if (!status.present || !status.masked) return "not set";
 	const tail = status.masked.replace(/ \((\d+) chars\)$/, "");
@@ -158,9 +109,6 @@ export function keyStatusLine(status: AuthKeyStatus): string {
 	return `${tail} · ${chars}${status.source === "env" ? " · env" : ""}`;
 }
 
-/** One table row: label left, tiny docs link + status right. Writable
- *  rows click-unfold an editor beneath (owner interaction); env-owned
- *  rows are dimmed and read-only (a paste box there would mislead). */
 function KeyTableRow({
 	label,
 	docsUrl,
@@ -173,15 +121,12 @@ function KeyTableRow({
 	testid,
 }: {
 	label: string;
-	/** The "Get a key ↗" target — curated keys carry one. */
 	docsUrl?: string;
 	status: AuthKeyStatus;
 	expanded: boolean;
 	onToggle: () => void;
 	onSave: (value: string) => Promise<string | null>;
 	onDelete?: () => Promise<void>;
-	/** Folds the editor (owner, fix wave: the way OUT of a paste prompt
-	 *  must be visible — Cancel beside Save/Delete, not only Esc). */
 	onCancel: () => void;
 	testid: string;
 }) {
@@ -200,10 +145,6 @@ function KeyTableRow({
 		setBusy(false);
 	}
 
-	// INLINE editing (owner, fix wave: "type the keys in line — more
-	// table-like"): the expanded row becomes the editor itself — label
-	// left, the paste field filling the middle, Save | Cancel (| Delete)
-	// right — instead of a second line beneath the row.
 	if (expanded && !envOwned) {
 		return (
 			<div data-testid={testid}>
@@ -300,8 +241,6 @@ function KeyTableRow({
 	);
 }
 
-/** The Add-provider control — the table's last row, the app's shared
- *  dropdown look (portaled menu, the search + arrow-walk machine). */
 function AddProviderRow({
 	addable,
 	onPick,
@@ -346,8 +285,6 @@ function AddProviderRow({
 					preferredSide="down"
 					menuClass="flex w-72 flex-col rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
 				>
-					{/* Close on pick (owner, fix wave): a chosen provider ends
-					    the dropdown — the paste row is the next step. */}
 					<ProviderMenuList
 						providers={addable}
 						onPick={(p) => {
@@ -362,10 +299,6 @@ function AddProviderRow({
 }
 
 export function KeysSection({
-	/** A deep-linked row to unfold on arrival (zero-keys wave): the
-	 *  dictation error's click lands here on DEEPGRAM_API_KEY. Followed
-	 *  while mounted too — the settings dialog's while-open retarget
-	 *  pattern. undefined = nothing seeded. */
 	initialRow,
 }: {
 	initialRow?: string;
@@ -373,16 +306,10 @@ export function KeysSection({
 	const [statuses, setStatuses] = useState<AuthKeyStatus[] | null>(null);
 	const [providers, setProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
 	const [loading, setLoading] = useState(true);
-	/** The unfolded row (its id), null = all folded. Seeded by the
-	 *  deep-link (initialRow) and re-followed when it retargets. */
 	const [openRow, setOpenRow] = useState<string | null>(initialRow ?? null);
-	/** The paste editor for a freshly chosen Add-provider target. */
 	const [adding, setAdding] = useState<ProviderKeyInfo | null>(null);
-	// Only previously opened providers are cached. Escape folds their editors
-	// without destroying drafts; explicit Save/Cancel still discard them.
 	const [addingEditors, setAddingEditors] = useState<ProviderKeyInfo[]>([]);
 	const [addError, setAddError] = useState<string | null>(null);
-	/** The custom endpoint's status + whether its connect editor is open. */
 	const [custom, setCustom] = useState<CustomStatus | null>(null);
 	const [addingCustom, setAddingCustom] = useState(false);
 	const [customEditorMounted, setCustomEditorMounted] = useState(false);
@@ -413,12 +340,9 @@ export function KeysSection({
 		} finally {
 			setLoading(false);
 		}
-		// Best-effort and independent: the custom endpoint's status must never
-		// blank the provider-key list above if its fetch fails.
 		try {
 			setCustom(await readCustomStatus());
 		} catch {
-			/* custom status unavailable — leave it unset */
 		}
 	};
 
@@ -426,9 +350,6 @@ export function KeysSection({
 		void reload();
 	}, []);
 
-	// The deep-link follow: a retarget while the section is open (the
-	// same while-open pattern the dialog's section nav uses) unfolds the
-	// named row; a fresh mount seeds it via the useState initializer.
 	useEffect(() => {
 		if (initialRow !== undefined) setOpenRow(initialRow);
 	}, [initialRow]);
@@ -444,9 +365,6 @@ export function KeysSection({
 			return body.error ?? `Save failed (${res.status})`;
 		}
 		await reload();
-		// The cross-surface keys signal (zero-keys wave): the zero-keys pill,
-		// the setup dialog's stage advance, and any other keys reader hear
-		// that a key landed — deletions included (see deleteKey below).
 		notifySettingsSaved("keys");
 		return null;
 	}
@@ -457,8 +375,6 @@ export function KeysSection({
 		notifySettingsSaved("keys");
 	}
 
-	/** Forget the custom endpoint (config + key server-side), same rhythm as
-	 *  deleteKey: fire, re-read, broadcast so the catalog narrows everywhere. */
 	async function disconnectCustom(revision: string): Promise<string | null> {
 		const res = await fetch("/api/custom-provider", { method: "DELETE", headers: { "content-type": "application/json", "if-match": revision }, body: JSON.stringify({}) }).catch(() => null);
 		if (!res?.ok) return res ? ((await res.json().catch(() => ({}))).error ?? "Disconnect failed.") : "Disconnect failed. Check your connection.";
@@ -496,7 +412,7 @@ export function KeysSection({
 						onToggle={() => setOpenRow(openRow === status.id ? null : status.id)}
 						onSave={async (v) => {
 							const err = await saveKey(status.id, v);
-							if (!err) setOpenRow(null); // fold on success — rest state
+							if (!err) setOpenRow(null);
 							return err;
 						}}
 						onCancel={() => setOpenRow(null)}
@@ -616,8 +532,6 @@ export function KeysSection({
 	);
 }
 
-/** The paste field for a provider chosen in the Add dropdown — rendered
- *  beneath the Add row until saved or cancelled. */
 function AddProviderEditor({
 	provider,
 	active,
@@ -679,8 +593,6 @@ function AddProviderEditor({
 	);
 }
 
-/** One donor editor for first setup and Settings; setup omits offline pin and
- * disconnect controls, while authentication/revisions/manual IDs stay identical. */
 export function CustomEndpointSetup({ onSaved }: { onSaved: () => void | Promise<void> }) {
 	const [status, setStatus] = useState<CustomStatus | null>(null);
 	const [error, setError] = useState(false);
@@ -693,7 +605,6 @@ export function CustomEndpointSetup({ onSaved }: { onSaved: () => void | Promise
 	return <CustomEndpointEditor key={status.revision} setup revision0={status.revision} authMode0={status.authMode} keySource0={status.keySource} keyReuseRequired0={status.keyReuseRequired} baseUrl0={status.baseUrl} keyPresent={status.keyPresent} models={status.models} overrides={status.overrides} manualModels0={status.manualModels} onSaved={onSaved} onPinsSaved={reload} onReload={reload} onCancel={reload} />;
 }
 
-/** The custom endpoint's status row (shown once configured); clicking re-opens the editor. */
 function CustomEndpointRow({
 	status,
 	expanded,
@@ -723,8 +634,6 @@ function CustomEndpointRow({
 	);
 }
 
-/** A pin row's raw input state — "" means "no pin": the endpoint's own value,
- *  then the compiled default, decides. `reasoning` is tri-state. */
 interface PinDraft {
 	context: string;
 	maxTokens: string;
@@ -737,7 +646,6 @@ const pinDraft = (pin: CustomModelOverride | undefined): PinDraft => ({
 	reasoning: pin?.reasoning === undefined ? "" : pin.reasoning ? "on" : "off",
 });
 
-/** One draft row per discovered model, seeded from the stored pins. */
 function draftsFor(
 	models: readonly CustomModel[],
 	overrides: Record<string, CustomModelOverride>,
@@ -745,8 +653,6 @@ function draftsFor(
 	return Object.fromEntries(models.map((m) => [m.id, pinDraft(overrides[m.id])]));
 }
 
-/** Drafts → the PATCH payload (replace-whole): a blank field sends nothing and
- *  a fully blank model is absent — which IS the un-pin. */
 function pinsPayload(drafts: Record<string, PinDraft>): Record<string, CustomModelOverride> {
 	const out: Record<string, CustomModelOverride> = {};
 	for (const [id, d] of Object.entries(drafts)) {
@@ -759,13 +665,8 @@ function pinsPayload(drafts: Record<string, PinDraft>): Record<string, CustomMod
 	return out;
 }
 
-/** testids must survive ids carrying slashes, colons, dots. */
 const pinTestid = (prefix: string, id: string) => `${prefix}-${id.replace(/[^a-z0-9-]/gi, "_")}`;
 
-/** The custom endpoint's connect editor: base URL + key → POST /api/custom-provider
- *  (validate + discover + register), and the per-model limits form → PATCH (pins,
- *  no probe, so it works with the local server switched off). Image capability is
- *  detected automatically. */
 function CustomEndpointEditor({
 	setup = false,
 	active = true,
@@ -789,13 +690,10 @@ function CustomEndpointEditor({
 	onReload: () => void | Promise<void>;
 	baseUrl0: string;
 	keyPresent: boolean;
-	/** The discovered models — one limits row each. */
 	models: readonly CustomModel[];
-	/** Their stored user pins. */
 	overrides: Record<string, CustomModelOverride>;
 	manualModels0: readonly string[];
 	onSaved: () => void | Promise<void>;
-	/** Pins saved — the editor stays open (a form, not a connect). */
 	onPinsSaved: () => void | Promise<void>;
 	onCancel: () => void;
 	onDelete?: (revision: string) => Promise<string | null>;
@@ -832,8 +730,6 @@ function CustomEndpointEditor({
 	const [manualModels, setManualModels] = useState(manualModels0.join(", "));
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// The limits form: edited drafts over the stored pins, plus the last saved
-	// payload as the dirty baseline (the server's echo is what gets stored).
 	const [drafts, setDrafts] = useState<Record<string, PinDraft>>(() => draftsFor(models, overrides));
 	const [baseline, setBaseline] = useState(() => JSON.stringify(pinsPayload(draftsFor(models, overrides))));
 	const [pinsBusy, setPinsBusy] = useState(false);
@@ -863,7 +759,6 @@ function CustomEndpointEditor({
 			return;
 		}
 		setRevision(res.headers.get("etag") ?? revision);
-		// The server's stored map is the truth — echo it back.
 		const body = (await res.json().catch(() => null)) as { overrides?: Record<string, CustomModelOverride> } | null;
 		const next = draftsFor(models, body?.overrides ?? pinsPayload(current));
 		setDrafts(next);
@@ -958,9 +853,6 @@ function CustomEndpointEditor({
 				>
 					Cancel
 				</button>
-				{/* Disconnect rides beside Connect, exactly the stored-key rows' Delete:
-				    quiet text, one click, no confirm — and only once there IS an
-				    endpoint (a fresh add has nothing to delete). */}
 				{onDelete && baseUrl0.trim() && (
 					<button
 						type="button"
