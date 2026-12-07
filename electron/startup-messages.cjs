@@ -32,7 +32,6 @@ function selectMessage(feed, dismissed) {
 			newestTime = time;
 		}
 	}
-	// Dismissing the latest announcement never reveals older entries.
 	return newest && !dismissed.has(newest.id) ? newest : null;
 }
 
@@ -45,7 +44,6 @@ async function fetchFeed(signal, fetchImpl) {
 		await response.body?.cancel();
 		return null;
 	}
-	// The actual byte limit is on the decoded stream, not Content-Length.
 	const reader = response.body.getReader();
 	const chunks = [];
 	let bytes = 0;
@@ -65,8 +63,6 @@ async function fetchFeed(signal, fetchImpl) {
 }
 
 function dismissalStore(profileDir) {
-	// The renderer's loopback origin/port is different on each app launch.
-	// Store only dismissed IDs in the stable desktop profile, never in localStorage.
 	const file = path.join(profileDir, "startup-message-dismissals.json");
 	return {
 		async read() {
@@ -97,8 +93,6 @@ function dismissalStore(profileDir) {
 	};
 }
 
-// Own just the first desktop window in this launch. Observations never prevent
-// any native or web input. Closing/reopening the window is not another launch.
 function startMessages(win, store, { fetchImpl = globalThis.fetch, windowMs = STARTUP_WINDOW_MS } = {}) {
 	const { webContents } = win;
 	const lifetime = new AbortController();
@@ -117,8 +111,6 @@ function startMessages(win, store, { fetchImpl = globalThis.fetch, windowMs = ST
 	const onNavigate = details => {
 		if (!details.isMainFrame) return;
 		if (initialUrl === undefined) initialUrl = details.url;
-		// Next.js hydration replaces history at the same URL. It is not a
-		// route change; a reload or a different URL still cancels the offer.
 		else if (!details.isSameDocument || details.url !== initialUrl) stop();
 	};
 	win.once("ready-to-show", painted);
@@ -142,7 +134,6 @@ function startMessages(win, store, { fetchImpl = globalThis.fetch, windowMs = ST
 		webContents.removeListener("before-mouse-event", onPointer);
 		webContents.removeListener("did-start-navigation", onNavigate);
 	}, { once: true });
-	// Let createWindow initiate the local navigation before doing any feed work.
 	const candidate = Promise.resolve().then(() => lifetime.signal.aborted ? [] : Promise.all([fetchFeed(lifetime.signal, fetchImpl), store.read(), ready]))
 		.then(([feed, ids, shown]) => shown && { message: selectMessage(feed, ids), ids })
 		.catch(() => null);

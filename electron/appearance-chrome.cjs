@@ -1,7 +1,4 @@
 "use strict";
-/** Native appearance must be ready before creating a window, independently
- * of the renderer's first report. Keep the small preset boot projection
- * pinned to core's full catalog in appearance-chrome.test.ts. */
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -28,14 +25,10 @@ function normalizeAppearance(a) {
 	};
 }
 
-/** Preserve Electron's pre-theme OS-following menus/dialogs for dark.
- * The app/window palette itself remains pinned to the selected theme. */
 function themeSourceFor(mode) {
 	return mode === "light" ? "light" : "system";
 }
 
-/** Mirror the server's data path in external-dev mode, not the shell's
- * separate -dev userData. Packaged uses the path given to its child. */
 function serverDataDir({ devUrl, env, packagedDataDir, repoRoot }) {
 	if (!devUrl) return packagedDataDir;
 	return env.LH_DATA_DIR ? path.resolve(env.LH_DATA_DIR) : path.join(repoRoot, "data");
@@ -44,20 +37,18 @@ function serverDataDir({ devUrl, env, packagedDataDir, repoRoot }) {
 function readAppearance(dataDir) {
 	let a;
 	try { a = JSON.parse(fs.readFileSync(path.join(dataDir, "settings.json"), "utf8"))?.appearance; }
-	catch { /* absent/corrupt record = factory */ }
+	catch { }
 	const id = typeof a?.theme === "string" ? a.theme : undefined;
 	let theme = Object.hasOwn(PRESET_APPEARANCE, id) ? PRESET_APPEARANCE[id] : PRESET_APPEARANCE.default;
 	if (typeof id === "string" && id.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && !Object.hasOwn(PRESET_APPEARANCE, id)) {
 		try {
 			const custom = JSON.parse(fs.readFileSync(path.join(dataDir, "themes", `${id}.json`), "utf8"));
-			// Match the data-only core parser: malformed files render Default,
-			// including files with a valid background but an invalid other ink.
 			if (typeof custom?.name === "string" && custom.name.trim() && /[a-z0-9]/i.test(custom.name.normalize("NFD")) &&
 				(custom.mode === "dark" || custom.mode === "light") && custom.colors && !Array.isArray(custom.colors) &&
 				COLOR_KEYS.every(key => typeof custom.colors[key] === "string" && HEX.test(custom.colors[key]))) {
 				theme = { mode: custom.mode, background: custom.colors.background };
 			}
-		} catch { /* missing/invalid selected file = Default */ }
+		} catch { }
 	}
 	return { mode: theme.mode, background: normalizeAppearance(a).background ?? theme.background };
 }
@@ -70,8 +61,6 @@ function luminance(hex) {
 	}, 0);
 }
 
-/** Title-bar glyph contrast follows the actual final background, including
- * overrides that do not match the selected theme's dark/light label. */
 function chromeColors(appearance) {
 	const color = appearance.background ?? (appearance.mode === "light" ? "#f5f5f3" : "#141414");
 	const bg = luminance(color);

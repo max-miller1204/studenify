@@ -1,6 +1,3 @@
-/* The ghost dashboard: the app layout from components/sidebar.tsx and
-   components/home.tsx in the Default theme (app/globals.css) or the app's
-   original light default. */
 :root {
 	color-scheme: dark;
 	--bg: #141414;

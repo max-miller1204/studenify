@@ -1,7 +1,5 @@
 "use strict";
 
-// Opt-in first-frame diagnostics for packaged runs: LH_DEBUG_FIRST_FRAME=1.
-// Times are milliseconds since process start.
 const enabled = process.env.LH_DEBUG_FIRST_FRAME === "1";
 let sink = (line) => console.log(line);
 
@@ -9,10 +7,9 @@ function setTraceSink(write) { sink = write; }
 
 function trace(event, detail) {
 	if (!enabled) return;
-	try { sink(`first-frame ${Math.round(performance.now())}ms ${event}${detail ? ` ${detail}` : ""}`); } catch { /* best effort */ }
+	try { sink(`first-frame ${Math.round(performance.now())}ms ${event}${detail ? ` ${detail}` : ""}`); } catch { }
 }
 
-/** Log a window's native show and the frames its own page produces. */
 function traceWindow(win, name) {
 	if (!enabled) return;
 	trace("window created", name);
