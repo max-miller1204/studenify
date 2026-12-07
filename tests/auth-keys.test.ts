@@ -121,10 +121,9 @@ describe("maskKey (plaintext never leaves)", () => {
 		assert.equal(maskKey("sk-or-v1-abcdefgh1234"), "…1234");
 	});
 
-	it("never reveals a degenerate short value in full", () => {
-		assert.equal(maskKey("ab"), "…ab");
-		assert.equal(maskKey("abcd"), "…abcd");
-		assert.equal(maskKey("abcde"), "…bcde");
+	it("shows no characters of a value shorter than any valid key", () => {
+		for (const value of ["ab", "abcd", "abcde", "abcdefghijk", "  abcdefghijk  "]) assert.equal(maskKey(value), "----", value);
+		assert.equal(maskKey("abcdefghijkl"), "…ijkl");
 	});
 
 	it("trims before masking", () => {

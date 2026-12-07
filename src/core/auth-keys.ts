@@ -217,12 +217,14 @@ export function genericProviderKeyGuard(id: string, rawValue: string): KeyShapeR
 	return { ok: false, error: `${id} must be at least 12 characters with no whitespace` };
 }
 
+const SHORTEST_VALID_KEY = 12;
+
 /** A masked key never leaves the server as plaintext (owner decision:
  *  last 4 chars + length — enough to identify which key is stored after
  *  rotating between several, and to spot a mis-pasted family). */
 export function maskKey(value: string): string {
 	const v = value.trim();
-	if (v.length <= 4) return `…${v}`; // degenerate paste — still never the whole value
+	if (v.length < SHORTEST_VALID_KEY) return "----";
 	return `…${v.slice(-4)}`;
 }
 

@@ -105,3 +105,40 @@ it("newer/corrupt data refuses reads and writes without overwriting its bytes", 
 		}
 	} finally { fs.writeFileSync(SOURCE_ORGANIZATION_FILE, before); }
 });
+
+it("renaming a notes source and moving it into a folder leaves its extraction identity unchanged", async () => {
+	const { graphView } = await import("../src/server/graph.ts");
+	const { getGraph } = await import("../src/core/graph.ts");
+	const { sourceDigest } = await import("../src/agent/subagents/extraction.ts");
+	const filePath = "Identity/Lecture_7.md", id = sourceId(filePath);
+	sourceDirectory.registerImport(filePath);
+	stores.graphStore.upsertSource({ id, filePath, importedAt: "2026-11-01T00:00:00Z" });
+	for (const n of ["a", "b", "c"]) stores.graphStore.appendNode({ id: `n_identity_${n}`, name: `Identity ${n}`, statement: `Identity statement ${n}.`, aliases: [], createdAt: "2026-11-01T00:00:00Z", provenance: [{ chatId: id, messageId: "" }] });
+	stores.graphStore.appendChain({ id: "arg_identity", premises: ["n_identity_a", "n_identity_b"], conclusion: "n_identity_c", createdAt: "2026-11-01T00:00:00Z", provenance: [{ chatId: id, messageId: "" }] });
+	const identity = () => {
+		const view = graphView();
+		return {
+			fileSource: view.fileSources[id],
+			nodeSessions: Object.fromEntries(Object.entries(view.nodeSessions).filter(([node]) => node.startsWith("n_identity_"))),
+			provenance: stores.graphStore.readNodes().filter((n) => n.id.startsWith("n_identity_")).map((n) => n.provenance),
+			chains: stores.graphStore.readChains().filter((c) => c.id === "arg_identity"),
+			source: stores.graphStore.readSources().find((s) => s.id === id),
+			digest: sourceDigest(getGraph(stores.graphStore), id),
+			clusterMembers: view.clusters.find((c) => c.id === id)?.members,
+		};
+	};
+	const before = identity();
+	assert.equal(before.fileSource, filePath);
+	assert.ok(before.digest.includes("n_identity_a"));
+	const created = await (await change({ action: "create-folder", name: "Identity folder", parentId: null })).json();
+	assert.equal((await change({ action: "rename-source", id, name: "Shown name" })).status, 200);
+	assert.equal((await change({ action: "move", kind: "source", id, parentId: created.createdFolderId })).status, 200);
+	const directory = await (await GET()).json();
+	assert.equal(directory.sources.find((s: { id: string }) => s.id === id).label, "Shown name");
+	assert.equal(directory.organization.placements[id].folderId, created.createdFolderId);
+	assert.equal(graphView().clusters.find((c) => c.id === id)?.label, "Shown name");
+	assert.deepEqual(identity(), before);
+	sourceDirectory.registerImport(filePath);
+	assert.equal(sourceId(filePath), id);
+	assert.deepEqual(identity(), before);
+});
