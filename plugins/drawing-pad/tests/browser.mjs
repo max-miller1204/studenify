@@ -19,8 +19,6 @@ try {
     define: { "process.env.NODE_ENV": '"production"' }, logLevel: "warning",
     banner: { js: 'globalThis.process ??= { env: { NODE_ENV: "production" } };' },
     plugins: [{ name: "discard-unused-node-only-barrel-import", setup(builder) {
-      // Inject only the React hook's manager context; keep the actual host
-      // dispatcher, shortcut resolver and Keyboard settings component intact.
       builder.onResolve({ filter: /^\.\/plugins$/ }, args => args.importer === path.join(repo, "components/plugin-shortcuts.tsx")
         ? { path: path.join(root, "tests/keyboard-context.mjs") } : undefined);
       if (process.argv.includes("--built")) builder.onResolve({ filter: /^\.\.\/src\/main\.ts$/ }, args =>
@@ -258,7 +256,6 @@ try {
     const canvas = document.querySelector(".drawing-pad-ink"), r = canvas.getBoundingClientRect(), pointerId = window.fixture.lastPenId;
     canvas.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId, pointerType: "pen", pressure: .8, buttons: 32, button: 5, clientX: r.x + r.width * .4, clientY: r.y + r.height * .725 }));
   });
-  // Live eraser previews repaint once per animation frame.
   await run(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
   assert.equal(await ink(), 0, "held eraser bit removes the entire intersected stroke");
   await run(() => {
@@ -394,7 +391,6 @@ try {
   group("capture waits for the actual asynchronous host Mermaid renderer");
 
   const codeLines = Array.from({ length: 39 }, (_, line) => `value_${line} = ${line}`);
-  // Only this last line reaches the sampled columns, well before the right edge.
   codeLines.push(`value_39 = "${"M".repeat(28)}"`);
   const longCode = { ...diagram, question: { ...diagram.question,
     question: `Read this code.\n\n\`\`\`python\n${codeLines.join("\n")}\n\`\`\`` } };
@@ -404,7 +400,6 @@ try {
     const image = document.querySelector(".drawing-pad-background"); await image.decode();
     const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
-    // Count bright glyph pixels near the bottom of the fixture's dark reference.
     const pixels = context.getImageData(150, canvas.height - 40, 85, 38).data;
     return pixels.filter((red, i) => i % 4 === 0 && Math.max(red, pixels[i + 1], pixels[i + 2]) > 100).length;
   });
@@ -436,7 +431,6 @@ try {
   await page.mouse.move(heldBox.x + heldBox.width * .3, heldBox.y + heldBox.height * .6); await page.mouse.down();
   await page.mouse.move(heldBox.x + heldBox.width * .5, heldBox.y + heldBox.height * .65, { steps: 4 });
   assert.deepEqual(await editButtons(), [[true, "1"], [true, "1"]], "Undo and Clear remain disabled without fading during a stroke");
-  // Bypass the native disabled click suppression to check the handler guards too.
   await run(() => {
     for (const button of document.querySelectorAll(".drawing-pad-tools button")) {
       if (button.getAttribute("aria-label") === "Undo" || button.textContent === "Clear") button.dispatchEvent(new MouseEvent("click"));
@@ -664,8 +658,6 @@ try {
     await page.focus("#shortcut-editor"); await page.keyboard.type("native typing");
     const textBefore = await run(() => document.querySelector("#shortcut-editor").value ?? document.querySelector("#shortcut-editor").textContent);
     await chord("h", true); await chord("e", true); assert.equal(await selectedTool(), "Pen");
-    // Headless Chrome has no OS Edit menu accelerator: attach Blink's native
-    // Undo command to the real key event. preventDefault would still block it.
     await chord("z", false, "Meta", ["Undo"]);
     assert.notEqual(await run(() => document.querySelector("#shortcut-editor").value ?? document.querySelector("#shortcut-editor").textContent), textBefore);
     assert.equal(await ink(), shortcutInk); assert.equal(await run(() => window.fixture.keyEvents.filter(event => event.binding === "mod+z").at(-1).invoked), false);
@@ -712,8 +704,6 @@ try {
   assert.deepEqual(await pageStyles(), stylesBefore);
   group("closing during font embedding aborts font fetches and reopening recovers without stylesheet mutation");
 
-  // Repaint economy: full display repaints are counted through clearRect, which
-  // only a full repaint calls. A fresh page keeps the theme step to one sheet.
   await page.reload({ waitUntil: "networkidle0" }); await page.waitForFunction(() => window.fixtureReady);
   await call("navigate", "repaint-economy", "teaching", question); await open();
   await run(() => {
@@ -823,8 +813,6 @@ try {
   assert.equal(await canvasData(), beforeCulling, "panning back repaints culled ink exactly"); await button("Pen");
   group("repaint economy: off-screen strokes are skipped in full repaints, restored exactly, and still exported");
 
-  // A DPR-only change need not notify the CSS ResizeObserver. Ordinary input
-  // must reconcile density, without making subsequent strokes repaint fully.
   const density = () => run(() => {
     const canvas = document.querySelector(".drawing-pad-ink"), rect = canvas.getBoundingClientRect();
     return { css: [rect.width, rect.height], pixels: [canvas.width, canvas.height], scale: canvas.getContext("2d").getTransform().a };
@@ -844,8 +832,6 @@ try {
   await matchesFullRepaint("DPR-only tool reconciliation equals a full repaint");
   group("DPR-only changes reconcile on ordinary pen/tool input without full per-stroke repainting");
 
-  // Controlled context loss: reset() really discards the bitmap and transform;
-  // isContextLost/events supply a deterministic lifecycle, not a driver crash.
   const loseInk = () => run(() => {
     const canvas = document.querySelector(".drawing-pad-ink"), context = canvas.getContext("2d");
     window.fixture.lostCanvas = canvas; window.fixture.inkLost = true;
@@ -873,7 +859,6 @@ try {
   await restoreInk(); assert.ok(await ink() > 0);
   await page.mouse.move(rx + 90, ry + 35); await page.mouse.up();
   await matchesFullRepaint("a pen stroke spanning context restoration retains all segments and the world transform");
-  // Also recover when the entire commit happens while the context is lost.
   await loseInk(); await stroke(-.1); assert.equal(await ink(), 0);
   await restoreInk(); await matchesFullRepaint("a stroke committed while lost is reconstructed on restore");
   group("context recovery: active and committed-while-lost pen strokes survive with exact pixels");
@@ -898,8 +883,6 @@ try {
   group("context recovery: teardown retires restore handlers and remount retains work");
   await run(() => { CanvasRenderingContext2D.prototype.clearRect = window.fixture.nativeClearRect; window.fixture.frames = undefined; });
 
-  // Keep the theme checks scoped to one saved reference rather than re-capturing
-  // every retained sheet from the independent lifecycle groups above.
   await page.reload({ waitUntil: "networkidle0" }); await page.waitForFunction(() => window.fixtureReady);
   await setScale(100);
   const inkGeometry = () => run(() => {
@@ -978,8 +961,6 @@ try {
   assert.equal(images(await call("submit", { accept: false }))[0].data, themedPNG);
   await button("Undo"); assert.equal(await ink(), 0);
   group("live mode/palette re-rasterization retains original Markdown, stroke geometry/Undo, pan, dimensions and coherent PNG colors");
-  // DP-IR-1: change mode inside the backend pose await, then hold the new
-  // reference render. The actual built exporter must not bypass that raster.
   await page.reload({ waitUntil: "networkidle0" }); await page.waitForFunction(() => window.fixtureReady); await setScale(100);
   const raceProblem = { ...problem, problem: { ...problem.problem, occurrence: occurrence("palette-pose") } };
   await call("setHistory", "palette-pose", pose("palette-pose"));
@@ -997,8 +978,6 @@ try {
   await assertPalettePNG(images(racedSubmission)[0].data, [239, 241, 245], [0, 0, 0], [76, 79, 105]);
   group("DP-IR-1: theme changes during asynchronous practice pose reads wait for the matching raster before built PNG export");
 
-  // DP-IR-2: keep the old problem's repaint pending while a replacement sheet
-  // completes its own light capture. That new paper must immediately draw black.
   await page.reload({ waitUntil: "networkidle0" }); await page.waitForFunction(() => window.fixtureReady); await setScale(100);
   await call("setHistory", "palette-reset", pose("palette-old"));
   await call("navigate", "palette-reset", "practice", { ...problem, problem: { ...problem.problem, occurrence: occurrence("palette-old") } });

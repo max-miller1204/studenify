@@ -1,11 +1,9 @@
-/** The teacher supplies a complete test process recipe, not a language profile. */
 export type CodingTests = {
   program: string;
   args: string[];
   code: string;
 };
 
-/** A test-process observation, never a claim that the learner's code is correct. */
 export type CodingTestResult = {
   status: "passed" | "failed" | "error";
   exitCode: number | null;
@@ -16,7 +14,6 @@ export type CodingTestResult = {
   message?: string;
 };
 
-/** Defensive reading of saved plugin data; never coerce or infer a missing result. */
 export function readTestResult(value: unknown): CodingTestResult | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   const result = value as Record<string, unknown>;

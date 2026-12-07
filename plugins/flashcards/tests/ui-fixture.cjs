@@ -1,6 +1,5 @@
 const { parseHTML } = require('linkedom');
 
-// Public controlled UI contract only; no native widget implementation imports.
 function fixture(document) {
   const app = document.createElement('main'); document.body.append(app);
   const settings = document.createElement('aside'); document.body.append(settings);

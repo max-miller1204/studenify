@@ -7,7 +7,6 @@ function unescapeCss(value: string): string {
     return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? "\ufffd" : String.fromCodePoint(code);
   });
 }
-/** CSS family lists may contain quoted commas and escaped quotes/commas. */
 export function fontFamilies(value: string): string[] {
   const parts: string[] = []; let start = 0, quote = "";
   for (let index = 0; index < value.length; index++) {
@@ -24,7 +23,6 @@ export function fontFamilies(value: string): string[] {
   }).filter(Boolean);
 }
 export interface CssUrl { start: number; end: number; url: string }
-/** Read URL tokens, not lookalikes inside strings such as local("url(name)"). */
 export function cssUrls(value: string): CssUrl[] {
   const urls: CssUrl[] = [];
   const stringEnd = (start: number) => {
@@ -63,9 +61,6 @@ function readDataUrl(blob: Blob, signal: AbortSignal): Promise<string> {
     signal.addEventListener("abort", abort, { once: true }); reader.readAsDataURL(blob);
   });
 }
-/** Build detached font CSS from browser-parsed, already-loaded stylesheets.
- * Never fetch/parse an imported stylesheet or insert rules into the live page.
- * CSSImportRule.styleSheet has the browser-resolved URL for relative font assets. */
 export async function referenceFontCSS(root: HTMLElement, signal: AbortSignal): Promise<string> {
   signal.throwIfAborted();
   const document = root.ownerDocument, window = document.defaultView!;

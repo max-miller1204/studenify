@@ -1,5 +1,3 @@
-/** Compile-only public SDK contract checks; included by strict typecheck.
- * No host implementation imports and no runtime test or provider calls. */
 import type {
   PluginBackendContext, PluginBadgeProps, PluginButtonColors, PluginButtonColorState, PluginButtonProps, PluginFrontendContext, PluginKnowledgePickerProps, PluginSettingsRow,
   PluginStandardComposerProps, PluginSurfaceProps, PluginSurfaceTarget, PluginTreeProps, PluginUi, PluginWidgetHandle, PluginWidgetOptions,
@@ -45,32 +43,30 @@ export type DocumentConversionHasExactAsyncShape = Assert<Equal<PluginFrontendCo
   (file: File, options?: { signal?: AbortSignal }) => Promise<{ name: string; markdown: string; notices: string[] }>>>;
 export type DocumentsAreFrontendOnly = Assert<Equal<"documents" extends keyof PluginBackendContext ? true : false, false>>;
 
-// File and optional caller cancellation only; no host implementation imports.
 export function publicDocumentExamples(frontend: PluginFrontendContext, backend: PluginBackendContext, file: File, signal: AbortSignal): void {
   void frontend.documents.toMarkdown(file);
   void frontend.documents.toMarkdown(file, {});
   void frontend.documents.toMarkdown(file, { signal });
-  // @ts-expect-error The documents context member is readonly.
+  // @ts-expect-error
   frontend.documents = frontend.documents;
-  // @ts-expect-error A disk path is not a browser File.
+  // @ts-expect-error
   void frontend.documents.toMarkdown("/tmp/document.txt");
-  // @ts-expect-error A Blob lacks the required File identity.
+  // @ts-expect-error
   void frontend.documents.toMarkdown(new Blob(["text"]));
-  // @ts-expect-error URLs are not uploaded Files.
+  // @ts-expect-error
   void frontend.documents.toMarkdown(new URL("https://example.invalid/document.txt"));
-  // @ts-expect-error No path option or filesystem access.
+  // @ts-expect-error
   void frontend.documents.toMarkdown(file, { path: "/tmp/document.txt" });
-  // @ts-expect-error No URL-fetch option.
+  // @ts-expect-error
   void frontend.documents.toMarkdown(file, { url: "https://example.invalid/document.txt" });
-  // @ts-expect-error Caller cancellation must be an AbortSignal.
+  // @ts-expect-error
   void frontend.documents.toMarkdown(file, { signal: "abort" });
-  // @ts-expect-error Conversion has no model selection or inference options.
+  // @ts-expect-error
   void frontend.documents.toMarkdown(file, { model: { provider: "fixture", id: "fixture" } });
-  // @ts-expect-error Conversion is not exposed to plugin backends.
+  // @ts-expect-error
   void backend.documents;
 }
 
-// No host implementation imports: icon markup is data, never a renderer or DOM node.
 export function publicButtonExamples(ui: PluginUi, container: HTMLElement, signal: AbortSignal): void {
   const icon = '<svg viewBox="0 0 16 16"><path d="M4 8h8" /></svg>';
   ui.mountButton(container, { label: "Settings", icon, onClick() {} }, { signal });
@@ -81,9 +77,8 @@ export function publicButtonExamples(ui: PluginUi, container: HTMLElement, signa
     focusVisible: { border: "currentColor", ring: "var(--plugin-ring)" }, disabled: { text: "gray" } };
   const custom = ui.mountButton(container, { label: "Custom", variant: "custom", colors, onClick() {} }, { signal });
   custom.update({ colors: { hover: { text: "white" } } });
-  custom.update({ variant: "outline" }); // Valid palette is retained, but ignored.
-  custom.update({ variant: "custom", colors: undefined }); // Native custom defaults.
-  // Current Flashcards consumer palette, expressed entirely through public props.
+  custom.update({ variant: "outline" });
+  custom.update({ variant: "custom", colors: undefined });
   for (const label of ["Again", "Hard", "Good", "Easy"]) {
     const color = `var(--fc-rating-${label.toLowerCase()})`;
     const tint = (percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
@@ -94,45 +89,42 @@ export function publicButtonExamples(ui: PluginUi, container: HTMLElement, signa
       focusVisible: { border: color, ring: tint(50) },
     }, onClick() {} }, { signal });
   }
-  // @ts-expect-error No arbitrary CSS properties or geometry overrides.
+  // @ts-expect-error
   custom.update({ colors: { position: "fixed" } });
-  // @ts-expect-error CSS colors are strings, not style objects or numbers.
+  // @ts-expect-error
   custom.update({ colors: { background: 42 } });
-  // @ts-expect-error Ring colors belong to focusVisible only.
+  // @ts-expect-error
   custom.update({ colors: { hover: { ring: "white" } } });
-  // @ts-expect-error State slots contain color objects, not arbitrary CSS strings.
+  // @ts-expect-error
   custom.update({ colors: { disabled: "opacity: 0" } });
-  // @ts-expect-error An icon-only button still requires its accessible label.
+  // @ts-expect-error
   ui.mountButton(container, { icon, iconOnly: true, onClick() {} }, { signal });
-  // @ts-expect-error Icons accept trusted SVG strings, not custom renderers.
+  // @ts-expect-error
   gear.update({ icon: () => document.createElement("span") });
-  // @ts-expect-error Icons are not DOM injection slots.
+  // @ts-expect-error
   gear.update({ icon: document.createElement("span") });
-  // @ts-expect-error Icon-only presentation is a boolean, not a size or label.
+  // @ts-expect-error
   gear.update({ iconOnly: "icon" });
 }
 
-// Generic display only: no status enum, grading result, event or background override.
 export function publicBadgeExamples(ui: PluginUi, container: HTMLElement, signal: AbortSignal): void {
   const badge = ui.mountBadge(container, { text: "Tests passed", color: "var(--plugin-accent)" }, { signal });
   badge.update({ text: "Any outcome", color: "#123456" });
   badge.update({ color: undefined });
   badge.dispose();
   ui.mountBadge(container, { text: "Neutral" }, { signal });
-  // @ts-expect-error Text is required, not inferred from a grade.
+  // @ts-expect-error
   ui.mountBadge(container, { color: "green" }, { signal });
-  // @ts-expect-error Badge content is plain text, not rich content.
+  // @ts-expect-error
   badge.update({ text: document.createElement("span") });
-  // @ts-expect-error One CSS color, not an independent background override.
+  // @ts-expect-error
   badge.update({ background: "red" });
-  // @ts-expect-error No grading semantics or mandatory status vocabulary.
+  // @ts-expect-error
   badge.update({ status: "correct" });
-  // @ts-expect-error Every widget has an explicit mount lifetime.
+  // @ts-expect-error
   ui.mountBadge(container, { text: "Missing lifetime" });
 }
 
-// Positive SDK-only fixture: strings, rich content, hierarchy, metadata and
-// independent controlled callbacks must compile without implementation imports.
 export const publicTreeExample: PluginTreeProps = {
   label: "Compile-only tree", header: "Name",
   columns: [{ key: "kind", header: "Kind", width: "5rem" }, { key: "count", header: "Count", width: 56, align: "right" }],

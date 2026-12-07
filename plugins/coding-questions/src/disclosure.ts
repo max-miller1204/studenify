@@ -1,5 +1,3 @@
-/** A random RFC 4122 version 4 UUID. crypto.randomUUID exists only in a secure context, and a
- *  self-hosted server at http://<LAN address> isn't one; crypto.getRandomValues works everywhere. */
 function randomId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -9,7 +7,6 @@ function randomId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** A tucked text-only control, matching the native quiz's Why button. */
 export function mountDisclosure(container: HTMLElement, kind: "test-output" | "model-solution", label: string, signal: AbortSignal, render: (body: HTMLElement) => void | (() => void)): () => void {
   const document = container.ownerDocument;
   const root = document.createElement("div");
@@ -44,7 +41,6 @@ export function mountDisclosure(container: HTMLElement, kind: "test-output" | "m
     root.append(body);
     try {
       const cleanup = render(body);
-      // A widget can synchronously abort its owning mount while rendering.
       if (disposed || !open) cleanup?.();
       else contentCleanup = cleanup;
     } catch (error) { close(); throw error; }

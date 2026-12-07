@@ -1,5 +1,3 @@
-// A random RFC 4122 version 4 UUID. crypto.randomUUID exists only in a secure context, and a
-// self-hosted server at http://<LAN address> isn't one; crypto.getRandomValues works everywhere.
 export function uuid() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));

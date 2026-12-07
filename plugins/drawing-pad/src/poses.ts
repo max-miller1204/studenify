@@ -1,7 +1,5 @@
 import type { PluginSubmissionOccurrence } from "learnharness-plugin-api";
 
-// Read only the small acknowledgment vocabulary; do not instantiate arbitrary
-// recursively immutable custom payload/solution types while inspecting identity.
 type History = readonly unknown[];
 function object(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -9,9 +7,6 @@ function object(value: unknown): Record<string, unknown> | undefined {
 export function occurrenceKey(occurrence: PluginSubmissionOccurrence): string {
   return JSON.stringify([occurrence.messageId, occurrence.contentIndex, occurrence.toolCallId, occurrence.toolName]);
 }
-/** Observe pose ACKNOWLEDGMENTS only, never infer active input, shuffle options,
- * read solutions, or interpret conclude/dismissal/model prose. Custom identities
- * come from host-persisted details.pluginProblem, not arbitrary custom tool names. */
 export function acceptedPoseKeys(messages: History): string[] {
   const results = new Map<string, { index: number; native: boolean; custom: boolean }>();
   messages.forEach((value, index) => {

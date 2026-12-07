@@ -1,4 +1,3 @@
-// Page-bound review, using only the public plugin UI and RPC contracts.
 import { uuid } from './uuid.js';
 const ratings = ["Again", "Hard", "Good", "Easy"];
 const ratingOptions = label => {
@@ -34,7 +33,6 @@ function lifetime(...parents) {
   controller.signal.addEventListener("abort", () => {
     for (const parent of parents.filter(Boolean)) parent.removeEventListener("abort", abort);
   }, { once: true });
-  // Already-aborted parents must not retain listeners on the other parents.
   if (controller.signal.aborted) for (const parent of parents.filter(Boolean)) parent.removeEventListener("abort", abort);
   return controller;
 }
@@ -50,7 +48,6 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
     active?.close();
     if (owner.signal.aborted) return;
     const session = lifetime(owner.signal);
-    // Progress belongs to the logical session, not a replayable presentation.
     let practiceIndex = 0;
     let handle, closed = false;
     const close = () => {
@@ -62,8 +59,6 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
     };
     active = { close };
     const mount = (container, hostSignal) => {
-      // A host presentation may remount (including development effect replay).
-      // Its lifetime is narrower than the logical review session.
       if (closed || session.signal.aborted || hostSignal.aborted) return;
       const content = lifetime(session.signal, hostSignal);
       const root = el("div", `fc-root fc-review-surface${practice ? " fc-practice-surface" : ""}`);
@@ -88,8 +83,6 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
       const cleanup = () => { clearWait(); cardScope?.abort(); root.remove(); };
       content.signal.addEventListener("abort", cleanup, { once: true });
       function reset() {
-        // Move focus before removing a currently focused control, never reclaim
-        // focus from outside this surface. The permanent heading survives reset.
         if (card.contains(document.activeElement) || footer.contains(document.activeElement) || title.contains(document.activeElement)) focusOwned();
         clearWait(); cardScope?.abort(); cardScope = lifetime(content.signal);
         revealAction = null; rateAction = null; advanceAction = null; revealed = false;
@@ -115,8 +108,6 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
       }
       function nextPractice() {
         if (content.signal.aborted) return;
-        // Capture this presentation's cue so an overlapping stale control cannot
-        // reveal consumed material or advance the shared queue a second time.
         const cs = reset(), index = practiceIndex, cue = practiceCards[index];
         if (!cue) { footer.append(el("p", "fc-review-meta", "Practice complete.")); return; }
         const remaining = practiceCards.length - index - 1;
@@ -187,8 +178,6 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
                 if (!requests.has(rating)) requests.set(rating, uuid());
                 let accepted = false;
                 try {
-                  // Do not cancel accepted work when the view closes. A transport
-                  // retry of the same rating uses the exact same request identity.
                   await ctx.call("rate-review", { ticketId: ticket.id, rating, requestId: requests.get(rating) });
                   accepted = true;
                 } catch (cause) {
@@ -198,8 +187,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
                   ratingBusy = false;
                   if (!cs.aborted && !accepted) ratingButtons.forEach(handle => handle.update({ disabled: false }));
                 }
-                // Refresh is independent of whether this surface still exists.
-                try { void Promise.resolve(onRated?.()).catch(() => {}); } catch { /* A refresh cannot undo an accepted grade. */ }
+                try { void Promise.resolve(onRated?.()).catch(() => {}); } catch { }
                 if (!cs.aborted) await nextReview();
               };
               ratings.forEach((label, index) => ratingButtons.push(control(actions, `${label} · ${interval(result.intervals[index + 1])}`, () => rateAction?.(index + 1), cs, String(index + 1), ratingOptions(label))));
@@ -223,11 +211,8 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
         const target = event.target;
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || target?.closest?.("input,textarea,select,a,[contenteditable]:not([contenteditable=false])")) return;
         const space = event.code === "Space" || event.key === " ";
-        // No Space chord may activate our scheduled rating controls, including
-        // modified or repeated events. Editors and IME retain their own keys.
         if (!practice && revealed && space && target?.closest?.(".fc-rating")) { event.preventDefault(); return; }
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        // Unmodified scheduled Space reveals only, never rates.
         if (!practice && revealed && space) { event.preventDefault(); return; }
         if (event.repeat || target?.closest?.("button")) return;
         if (space) {
@@ -244,8 +229,6 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
       return () => content.abort();
     };
     try {
-      // Capture the active page now, never after awaiting a review RPC. Content
-      // can mount either during this call or later; it owns starting the request.
       handle = ctx.ui.openSurface({ title: practice ? "Flashcard practice" : "Flashcard review", background: "dimmed", content: mount, onClose: close }, { signal: session.signal });
       if (closed) handle.dispose();
     } catch (cause) { close(); throw cause; }

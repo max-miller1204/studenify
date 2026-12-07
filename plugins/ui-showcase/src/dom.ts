@@ -1,6 +1,5 @@
 import type { PluginButtonProps, PluginUi, PluginWidgetHandle } from "learnharness-plugin-api";
 
-/** A mount-local lifetime, including promises awaiting manual completion. */
 export class Scope {
   readonly controller = new AbortController();
   readonly signal = this.controller.signal;

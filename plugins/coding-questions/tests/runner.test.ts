@@ -29,7 +29,6 @@ function assertDead(pid: number) {
   if (process.platform === "win32") return;
   try { process.kill(pid, 0); }
   catch (error) { assert.equal((error as NodeJS.ErrnoException).code, "ESRCH"); return; }
-  // Linux may retain a killed process as a zombie until its init reaps it.
   if (process.platform === "linux") {
     const observation = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
     if (observation.stdout.trim().startsWith("Z")) return;
@@ -81,8 +80,8 @@ escaped.once('spawn', () => process.exit(0));
 `;
 
 async function cleanupEscaped(pid: number) {
-  try { process.kill(-pid, "SIGKILL"); } catch { /* Already gone. */ }
-  try { process.kill(pid, "SIGKILL"); } catch { /* Already gone. */ }
+  try { process.kill(-pid, "SIGKILL"); } catch { }
+  try { process.kill(pid, "SIGKILL"); } catch { }
   await delay(20);
   assertDead(pid);
 }
@@ -276,7 +275,6 @@ test("abort rejects only after driver/descendant and workspace cleanup; sibling 
   const marker = path.join(f.root, "pids.json");
   const controller = new AbortController();
   const running = runTests({ ...f, tests: nodeTests(descendantSource, [marker]), signal: controller.signal });
-  // Install rejection handling immediately, before requesting cancellation.
   const rejected = assert.rejects(running, { name: "AbortError" });
   const pids: number[] = JSON.parse(await waitForFile(marker));
   controller.abort();
@@ -298,8 +296,6 @@ test("abort settles and cleans its workspace even after an exited driver leaves 
     await within(rejected, 2000);
     assertDead(rootPid!);
     await assertEmptyWorkspace(f.dataDirectory, f.questionId);
-    // The fixture deliberately escaped the runner's process group. Confirm
-    // settlement was not contingent on killing it, then clean it ourselves.
     process.kill(escapedPid!, 0);
   } finally { await cleanupEscaped(escapedPid!); }
 });
@@ -328,7 +324,7 @@ test("fixed 30 second timeout settles with ordinary and escaped inherited-pipe d
         const result = await running;
         assert.ok(Date.now() - started >= 29_900);
         assert.equal(result.status, "error");
-        assert.equal(result.exitCode, 0); // Driver exit observed before deadline.
+        assert.equal(result.exitCode, 0);
         assert.match(result.message!, /30 second timeout/);
         assertDead(rootPid!);
         await assertEmptyWorkspace(f.dataDirectory, f.questionId);

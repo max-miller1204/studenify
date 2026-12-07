@@ -18,7 +18,6 @@ function codeFromAnswer(answer: PluginQuestionAnswerState): string {
   return normalizeLineEndings(answer.value);
 }
 
-/** Every editor is owned by one host mount; no global editor or plugin draft store. */
 function createCodeView(container: HTMLElement, language: string, code: string, active: boolean, onChange?: (code: string) => void) {
   const document = container.ownerDocument;
   const frame = document.createElement("div");
@@ -33,10 +32,6 @@ function createCodeView(container: HTMLElement, language: string, code: string, 
   frame.append(header);
   container.append(frame);
 
-  // Diagnostic tooltips live in a body-level host. Inside the editor, one
-  // measured under a transformed ancestor (the host's dock while it animates)
-  // switches the editor to absolute tooltips for good, and the editor's
-  // overflow then clips them.
   const tooltipHost = onChange ? document.createElement("div") : null;
   if (tooltipHost) {
     tooltipHost.className = "lh-coding-question__tooltips";
@@ -78,8 +73,6 @@ function createCodeView(container: HTMLElement, language: string, code: string, 
     status.textContent = "Loading highlighting…";
     void languageDescription.load().then(support => {
       if (disposed) return;
-      // Catalog support may include tag insertion, completion keymaps or other
-      // editing helpers. Install only its language/parser, never those extras.
       view.dispatch({ effects: languageSupport.reconfigure([
         support.language,
         ...(onChange && supportsSyntaxDiagnostics(languageDescription.name) ? [syntaxDiagnosticsExtension()] : []),
@@ -163,7 +156,6 @@ export function mountAnswerEditor(container: HTMLElement, props: PluginQuestionE
   return mountCodeEditor(container, props);
 }
 
-/** Adapt only the public controlled-state vocabulary; no fabricated question identity. */
 export function mountSubmissionEditor(container: HTMLElement, props: PluginProblemEditorProps<CodingPayload>): PluginProblemEditorHandle {
   const handle = mountCodeEditor(container, {
     input: props.input, signal: props.signal, active: props.active,

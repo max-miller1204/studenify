@@ -1,4 +1,3 @@
-/* Layout and plugin-owned text only. Never target host widget descendants. */
 .ui-showcase {
   box-sizing: border-box;
   width: 100%;

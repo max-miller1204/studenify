@@ -30,8 +30,6 @@
   max-height: min(24em, 40vh);
   overflow: auto;
   font-family: var(--font-mono, var(--font-ui, monospace));
-  /* Same Appearance policy as native inline/fenced code, for editable and
-     read-only CodeMirror instances. No plugin-local setting. */
   font-variant-ligatures: var(--lh-code-ligatures, none);
   line-height: 1.6;
 }
@@ -58,7 +56,6 @@
 }
 .lh-coding-test-result__badge { display: inline-flex; }
 .lh-coding-disclosure { margin-top: 0.5rem; }
-/* The native quiz Why button: text-xs/11px, font-medium, text-only hover. */
 .lh-coding-disclosure > button {
   display: inline-block;
   width: auto;

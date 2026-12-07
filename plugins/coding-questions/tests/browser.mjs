@@ -155,12 +155,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.host.reserved),["Shift+Tab"]);
   await fillCode("history");
   const mod=process.platform === "darwin" ? "Meta" : "Control";
-  // Press the physical key (KeyZ) so Shift makes event.key "Z", as a real
-  // keyboard does. Puppeteer's "z" keeps key "z" under Shift, which CodeMirror
-  // reads as Mod-z (undo) whenever there is still history to undo.
   const chord=async(mods,key)=>{for(const m of mods)await page.keyboard.down(m);await page.keyboard.press(key);for(const m of [...mods].reverse())await page.keyboard.up(m)};
-  // CodeMirror's standard history keymap: Mod+Shift+Z redoes on macOS and
-  // Linux, Ctrl+Y on Windows and Linux.
   const redoChords=[...(process.platform === "win32" ? [] : [[[mod,"Shift"],"KeyZ","Mod+Shift+Z"]]),...(process.platform === "darwin" ? [] : [[[mod],"KeyY","Ctrl+Y"]])];
   for(const [mods,key,label] of redoChords) {
     await chord([mod],"KeyZ");
@@ -441,7 +436,6 @@ try {
     assert.deepEqual(await state(), {status:'ready',value:valid});
   }
 
-  // Measure the scheduled update in browser time rather than relying on Node sleeps.
   await page.evaluate(()=>window.host.mount({language:'js',starterCode:'const value = 1;'}));
   await page.waitForFunction(()=>document.querySelector('#editor [role="status"]').textContent==='');
   await page.evaluate(()=> {
@@ -465,9 +459,6 @@ try {
   await page.waitForFunction(selector=>!document.querySelector(selector), {}, marker);
   assert.deepEqual(await state(), {status:'ready',value:'const value = 2;'});
 
-  // A tooltip first measured under a transformed ancestor (the host dock while
-  // it animates) must stay fixed and unclipped then and afterwards: diagnostic
-  // tooltips live in a body-level host that the editor removes on dispose.
   const tooltipHosts=()=>page.$$eval('.lh-coding-question__tooltips',nodes=>nodes.length);
   await page.evaluate(()=>window.host.unmount());
   const hostsBefore=await tooltipHosts();
@@ -521,8 +512,6 @@ try {
   });
   await new Promise(resolve=>setTimeout(resolve,450));
   assert.equal(await page.$eval('#editor',node=>node.textContent),'diagnostics-unmounted','Pending lint timers cannot resurrect an unmounted editor');
-  // Exercise the practice adapter with genuine public problem props (no question
-  // identity/answer), retained edits, independent saved attempts and observations.
   const privateSolution='PRIVATE_COMMITTED_PRACTICE_SOLUTION';
   const wrongCode='  function square(x) { return x; }  \n\n';
   const revisedCode='  function square(x) { return x * x; }  \n\n';
