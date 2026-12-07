@@ -31,7 +31,7 @@ export async function GET() {
 			body: JSON.stringify({ ttl_seconds: 300 }),
 		});
 		if (!res.ok) {
-			const detail = (await res.text()).split(key).join("[redacted]").slice(0, 200);
+			const detail = [key, key.trim()].filter(Boolean).reduce((text, secret) => text.split(secret).join("[redacted]"), await res.text()).slice(0, 200);
 			console.error(`[stt] Deepgram token grant failed (${res.status}): ${detail}`);
 			const message = res.status === 403
 				? "Deepgram refused the token grant (403). The key needs Member permission or higher in the Deepgram console."

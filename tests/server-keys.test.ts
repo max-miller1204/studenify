@@ -287,6 +287,16 @@ describe("plaintext never leaves the store", () => {
 				const serverLog = logged.map((args) => args.map(String).join(" ")).join("\n");
 				assert.match(serverLog, /upstream internals/, "the detail goes to the server log");
 				assert.ok(!serverLog.includes(deepgram), "the server log never carries the key");
+				const stored = process.env.DEEPGRAM_API_KEY;
+				process.env.DEEPGRAM_API_KEY = `${deepgram}\n`;
+				try {
+					logged.length = 0;
+					reply = () => new Response(`bad key ${deepgram}`, { status: 401 });
+					assert.ok(!(await (await GET()).text()).includes(deepgram));
+					assert.ok(!logged.map((args) => args.map(String).join(" ")).join("\n").includes(deepgram), "a key stored with whitespace is still redacted");
+				} finally {
+					if (stored === undefined) delete process.env.DEEPGRAM_API_KEY; else process.env.DEEPGRAM_API_KEY = stored;
+				}
 			} finally {
 				console.error = realError;
 			}
