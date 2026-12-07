@@ -26,7 +26,6 @@ import type { FeedKey } from "../src/feed-signature.ts";
 import { LAUNCHER_PROTOCOL, MIN_LAUNCHER_PROTOCOL } from "../src/protocol.ts";
 import { ARCHES, mergeFeedNotes, parseFeed, parseFeedNotes, verifyFeedBytes, type FeedNote, type LatestFeed } from "../src/release.ts";
 
-/** The previous feed's notes, when its signature verifies; [] and the reason otherwise. */
 export function verifiedPreviousNotes(previous: Uint8Array | undefined, signature: string | undefined, keys?: readonly FeedKey[]): { notes: FeedNote[]; dropped: string | null } {
 	if (previous === undefined) return { notes: [], dropped: null };
 	try {
@@ -42,12 +41,10 @@ export interface MakeFeedInput {
 	tag: string;
 	sha: string;
 	repo: string;
-	/** Folder with learnharness-<version>-<arch>.tar.gz.sha256 files. */
 	dir: string;
 	publishedAt?: string;
 	launcherProtocol?: number;
 	minLauncherProtocol?: number;
-	/** This release's notes entry (the parsed notes.json). */
 	entry?: unknown;
 	previousNotes?: readonly FeedNote[];
 }

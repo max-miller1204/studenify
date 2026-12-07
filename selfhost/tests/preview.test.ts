@@ -1,9 +1,3 @@
-/**
- * `lh preview <N>` (docs/specs/pr-previews.md): the pure helpers, and a real
- * run of the launcher against a file: feed whose archive holds a stub server
- * (the host Node behind a shell script, plus a server.js that answers
- * /api/health and records its environment).
- */
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -57,7 +51,6 @@ describe("preview helpers", () => {
 			process.env.PATH = savedPath;
 			fs.rmSync(dir, { recursive: true, force: true });
 		}
-		// The real ps takes the same arguments.
 		const started = processStartTime(process.pid);
 		assert.ok(started, "this process has a start time");
 		assert.equal(processStartTime(process.pid), started, "and it does not change");
@@ -157,7 +150,6 @@ describe("lh preview", { skip: process.platform !== "linux" }, () => {
 		fs.writeFileSync(layout(home).auth, '{"anthropic":"real-key"}\n');
 		fs.writeFileSync(layout(home).serviceEnv, "FROM_SERVICE_ENV=1\n");
 	});
-	// Every `lh preview` a case spawns, so a failed case can't leave one holding a port.
 	const running: ChildProcess[] = [];
 	const track = (child: ChildProcess) => { running.push(child); return child; };
 	afterEach(async () => {
@@ -166,11 +158,10 @@ describe("lh preview", { skip: process.platform !== "linux" }, () => {
 			child.kill("SIGKILL");
 			await new Promise((resolve) => child.once("exit", resolve));
 		}
-		// The preview server it started outlives a killed launcher.
 		try {
 			const pid = Number(fs.readFileSync(previewPidPath(home, 7), "utf8"));
 			if (fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`LH_HOME=${previewHome(home, 7)}`)) process.kill(pid, "SIGKILL");
-		} catch { /* nothing left running */ }
+		} catch { }
 		fs.rmSync(home, { recursive: true, force: true });
 		fs.rmSync(work, { recursive: true, force: true });
 	});
@@ -206,7 +197,6 @@ describe("lh preview", { skip: process.platform !== "linux" }, () => {
 		assert.equal(fs.existsSync(path.join(layout(pHome).data, "real.txt")), false);
 		assert.equal(JSON.parse(fs.readFileSync(layout(pHome).config, "utf8")).port, port);
 
-		// A second preview of the same PR is refused while this one runs.
 		const second = track(spawn(process.execPath, [LH, "preview", "7", "--port", String(port + 1), "--feed-url", feedUrl], { env: { ...process.env, LH_HOME: home }, stdio: ["ignore", "pipe", "pipe"] }));
 		let secondOut = "";
 		second.stderr?.on("data", (chunk: Buffer) => { secondOut += chunk.toString(); });
@@ -243,7 +233,6 @@ describe("lh preview", { skip: process.platform !== "linux" }, () => {
 		}
 	});
 
-	// A stub `tailscale` on PATH that logs each call.
 	function stubTailscale(): { env: Record<string, string>; calls: () => string } {
 		const bin = path.join(work, "bin");
 		fs.mkdirSync(bin, { recursive: true });
@@ -269,7 +258,6 @@ describe("lh preview", { skip: process.platform !== "linux" }, () => {
 		assert.match(output, /https:\/\/box\.tail\.ts\.net:8444\/pair#token=/);
 		assert.equal(fs.readFileSync(previewServeMarker(home, 7), "utf8").trim(), "8444");
 
-		// An SSH drop: the output pipes close, then SIGHUP.
 		child.stdout?.destroy();
 		child.stderr?.destroy();
 		child.kill("SIGHUP");
@@ -350,9 +338,6 @@ describe("lh preview", { skip: process.platform !== "linux" }, () => {
 	});
 
 	it("waits for the port of a preview server that is already dying", async () => {
-		// The pid file names a process whose environment no longer names the
-		// preview, as while it exits, but which holds the port until just after
-		// the launcher starts (its lock file appears).
 		const port = await freePort();
 		const feedUrl = buildFeed(work);
 		const holder = track(spawn(process.execPath, ["-e", `
@@ -441,8 +426,6 @@ require("node:module").syncBuiltinESMExports();
 		}
 	});
 
-	// The launcher believes it runs on macOS (a preload), so it records and
-	// checks the server's start time; a stub ps reports one for any live pid.
 	describe("off Linux", () => {
 		const STARTED = "Wed Nov 18 09:41:07 2026";
 		let bin: string;
@@ -500,8 +483,6 @@ require("node:module").syncBuiltinESMExports();
 	});
 });
 
-// pr-preview-check.sh, the publish gate, against a stub `gh` answering from
-// fixtures for the PR, label timeline, trusted approval runs and build artifacts.
 const CHECK = path.join(import.meta.dirname, "..", "scripts", "pr-preview-check.sh");
 const GH_STUB = `#!/usr/bin/env bash
 set -euo pipefail

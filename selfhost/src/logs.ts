@@ -28,15 +28,12 @@ export function boundLog(logPath: string, maxBytes: number = LOG_MAX_BYTES): voi
 	try {
 		fs.truncateSync(logPath, 0);
 	} catch {
-		/* nothing else to free */
 	}
 }
 
-/** Append one timestamped line; never throws (a full disk must not stop the launcher). */
 export function appendLog(logPath: string, line: string): void {
 	try {
 		fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${line}\n`);
 	} catch {
-		/* best effort */
 	}
 }

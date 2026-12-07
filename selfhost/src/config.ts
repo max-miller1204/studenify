@@ -52,7 +52,6 @@ export function writeConfig(home: string, config: LhConfig): void {
 	writeFileDurably(layout(home).config, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-/** Names the launcher owns. service.env can't override them. */
 export const MANAGED_ENV_NAMES = new Set<string>([
 	"PATH",
 	"HOSTNAME",
@@ -78,10 +77,8 @@ export function readServiceEnv(home: string): Record<string, string> {
 
 const CHROME_CANDIDATES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
 
-/** macOS app bundles, in /Applications and then ~/Applications. */
 const MAC_CHROME_APPS = ["Google Chrome.app/Contents/MacOS/Google Chrome", "Chromium.app/Contents/MacOS/Chromium"];
 
-/** First Chrome/Chromium on PATH (or a common absolute path, or a Mac app), if any. */
 export function detectChrome(
 	searchPath: string = process.env.PATH ?? "",
 	{ platform = process.platform, systemDirs = ["/usr/bin", "/usr/local/bin", "/snap/bin"], appDirs = ["/Applications", path.join(os.homedir(), "Applications")] }: { platform?: string; systemDirs?: string[]; appDirs?: string[] } = {},
@@ -93,7 +90,7 @@ export function detectChrome(
 		try {
 			fs.accessSync(candidate, fs.constants.X_OK);
 			return candidate;
-		} catch { /* keep looking */ }
+		} catch { }
 	}
 	return undefined;
 }
@@ -104,7 +101,6 @@ export interface ChildEnvInput {
 	inherited?: NodeJS.ProcessEnv;
 	serviceEnv?: Record<string, string>;
 	trialUpdateId?: string;
-	/** Called once per managed name service.env tried to set. */
 	onIgnored?: (name: string) => void;
 }
 
@@ -114,7 +110,6 @@ export function buildChildEnv(input: ChildEnvInput): NodeJS.ProcessEnv {
 	const overrides = input.serviceEnv ?? {};
 	const env: Record<string, string | undefined> = { ...inherited };
 	delete env[ENV.trialUpdateId];
-	// Desktop-shell variables must never reach a self-hosted server.
 	delete env.LH_DESKTOP_SERVER;
 	delete env.LH_DESKTOP_API_SECRET;
 	for (const [name, value] of Object.entries(overrides)) {

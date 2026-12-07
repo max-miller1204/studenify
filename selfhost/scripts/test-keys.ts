@@ -1,13 +1,3 @@
-/**
- * Throwaway Ed25519 keys for tests and test builds (docs/decisions/0001-signed-self-host-updates.md).
- * None of this ships: the archive holds selfhost/lh.ts, package.json and src/ only.
- *
- * A test build trusts test keys by replacing selfhost/src/trusted-keys.ts while
- * it builds (renderTrustedKeysModule, test-build.ts). The replacement starts
- * with TEST_BUILD_BANNER, which a test forbids in the committed file.
- *
- * Node built-ins only, erasable TypeScript only.
- */
 import { generateKeyPairSync } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -21,7 +11,6 @@ export interface TestKey {
 	publicKeyPem: string;
 }
 
-/** The fixture's three keys: the two a test build trusts, and one it doesn't. */
 export interface TestKeys {
 	current: TestKey;
 	spare: TestKey;
@@ -41,7 +30,6 @@ export function generateTestKeys(): TestKeys {
 	return { current: generateTestKey("current"), spare: generateTestKey("spare"), unknown: generateTestKey("unknown") };
 }
 
-/** The keys a test build trusts: current and spare, never unknown. */
 export const trustedTestKeys = (keys: TestKeys): TrustedFeedKey[] =>
 	[keys.current, keys.spare].map(({ name, publicKeyPem }) => ({ name, publicKeyPem }));
 
@@ -53,7 +41,6 @@ export function readTestKeys(file: string): TestKeys {
 	return value;
 }
 
-/** selfhost/src/trusted-keys.ts as a test build has it. */
 export function renderTrustedKeysModule(keys: readonly TrustedFeedKey[]): string {
 	return [
 		TEST_BUILD_BANNER,
@@ -70,8 +57,6 @@ export function renderTrustedKeysModule(keys: readonly TrustedFeedKey[]): string
 
 const SELFHOST = path.resolve(import.meta.dirname, "..");
 
-/** A copy of the launcher (lh.ts, package.json, src/) that trusts `keys`, as a test build's
- *  archive holds it. Returns the copied lh.ts. */
 export function writeTestLauncher(dir: string, keys: readonly TrustedFeedKey[]): string {
 	fs.mkdirSync(dir, { recursive: true });
 	for (const entry of ["lh.ts", "package.json", "src"]) fs.cpSync(path.join(SELFHOST, entry), path.join(dir, entry), { recursive: true });

@@ -28,7 +28,6 @@ export function unitPath(name: string = serviceName()): string {
 	return path.join(unitDir(), `${name}.service`);
 }
 
-/** ~/.local/bin/lh; LH_BIN_DIR moves it (tests and the end-to-end check use a scratch folder). */
 export function shimPath(): string {
 	const dir = process.env.LH_BIN_DIR;
 	return path.join(dir && dir.length > 0 ? dir : path.join(os.homedir(), ".local", "bin"), "lh");
@@ -65,7 +64,6 @@ export function renderUnit(home: string, version: string, name: string = service
 
 const EXEC_START = /^(ExecStart=.*?[\\/]runtime[\\/]versions[\\/])([^\\/\s]+)([\\/]lh\b)/m;
 
-/** Point an existing unit's ExecStart at `version`; returns the new text (unchanged if no match). */
 export function repointUnitText(contents: string, version: string): string {
 	return contents.replace(EXEC_START, (_m, prefix: string, _old: string, suffix: string) => `${prefix}${version}${suffix}`);
 }
@@ -82,7 +80,6 @@ export function writeShim(home: string, version: string): void {
 	fs.chmodSync(shim, 0o755);
 }
 
-/** systemctl --user, the Linux backend. */
 export function systemctl(...args: string[]): { ok: boolean; stdout: string; stderr: string } {
 	const result = spawnSync("systemctl", ["--user", ...args], { encoding: "utf8" });
 	return { ok: result.status === 0, stdout: result.stdout ?? "", stderr: result.stderr ?? (result.error?.message ?? "") };
@@ -127,9 +124,6 @@ export function enableLinger(): boolean {
 	return spawnSync("loginctl", ["enable-linger", os.userInfo().username], { stdio: "inherit" }).status === 0;
 }
 
-// ---------------------------------------------------------------------------
-// One interface over systemd and launchd
-
 export interface ServiceResult {
 	ok: boolean;
 	stdout: string;
@@ -138,24 +132,17 @@ export interface ServiceResult {
 
 export interface ServiceManager {
 	readonly kind: "systemd" | "launchd";
-	/** The unit file or plist. */
 	readonly file: string;
-	/** What `lh status` names, e.g. learnharness.service or com.learnharness.server. */
 	readonly displayName: string;
 	available(): boolean;
-	/** Write the unit or plist and the shim for `version`, and reload the manager. */
 	write(home: string, version: string): void;
 	isRunning(): boolean;
-	/** systemd's is-active word, or launchd's job state. */
 	state(): string;
-	/** Start now and at every login. */
 	enable(): ServiceResult;
 	start(): ServiceResult;
 	stop(): ServiceResult;
 	restart(): ServiceResult;
-	/** Stop now and don't start at login. */
 	disable(): ServiceResult;
-	/** Delete the unit file or plist (after disable). */
 	remove(): void;
 }
 
@@ -185,7 +172,6 @@ function systemdManager(name: string): ServiceManager {
 	};
 }
 
-/** com.learnharness.server; a test service name gets its own label. */
 export function launchdLabel(name: string = serviceName()): string {
 	return name === "learnharness" ? "com.learnharness.server" : `com.learnharness.${name}`;
 }
@@ -255,7 +241,6 @@ export function renderPlist(home: string, name: string = serviceName(), environm
 	].join("\n");
 }
 
-/** The job state from `launchctl print` ("running", "not running", ...), or undefined. */
 export function parseLaunchdState(printed: string): string | undefined {
 	return /^\s*state = (.+?)\s*$/m.exec(printed)?.[1];
 }
@@ -286,7 +271,6 @@ function launchdManager(name: string): ServiceManager {
 		const stopped = stop();
 		if (!stopped.ok) return stopped;
 		launchctl("enable", target);
-		// A bootstrap right after a bootout can fail with EIO while launchd tears the old job down.
 		let result = launchctl("bootstrap", domain, file);
 		for (let attempt = 0; !result.ok && attempt < 5 && !loaded(); attempt++) {
 			pause(1000);
@@ -325,7 +309,6 @@ function launchdManager(name: string): ServiceManager {
 	};
 }
 
-/** The backend for this machine: launchd on macOS, systemd elsewhere. */
 export function serviceManager(platform: string = process.platform, name: string = serviceName()): ServiceManager {
 	return platform === "darwin" ? launchdManager(name) : systemdManager(name);
 }

@@ -1,38 +1,3 @@
-/**
- * Update feeds to prove signed self-host updates against
- * (docs/decisions/0001-signed-self-host-updates.md), laid out like GitHub
- * releases and served over local HTTPS. Everything is signed with throwaway
- * test keys, so only a test-key build (test-build.ts) or an install.sh
- * stamped here trusts it.
- *
- *   node selfhost/scripts/feed-fixture.ts keys    [--dir D]
- *   node selfhost/scripts/feed-fixture.ts publish [--dir D] --version V [--case C] [--archives A] [--pointer] [--base-url U] [--days-old N]
- *   node selfhost/scripts/feed-fixture.ts serve   [--dir D] [--port 8443]
- *
- * D defaults to data/jobs/feed-fixture. `keys` writes D/test-keys.json (the
- * current and spare keys a test build trusts, and an unknown one). `publish`
- * writes the release D/releases/download/v<V>/ with this platform's archive
- * (from A, a folder of test-build archives, or else a launcher-only archive
- * that can stage and verify but has no server), latest.json and, for the
- * signed cases, latest.json.sig. --pointer also copies them to the `nightly`
- * release with an install.sh stamped with the test keys. Cases:
- *
- *   signed          signed with the current key
- *   spare           signed with the spare key
- *   unsigned        no latest.json.sig
- *   unknown-key     signed with a key the build doesn't trust
- *   hash-rewritten  the archive's SHA-256 in latest.json changed after signing (bad signature)
- *   archive-swapped signed, but the archive served is not the one it names (hash mismatch)
- *   preview         a signed preview (V must be a -preview. version)
- *   stale           signed N days ago (--days-old, default 8): offered, with a warning
- *
- * `serve` answers https://localhost:<port>/<owner>/<repo>/releases/download/<tag>/<file>
- * from D/releases/download/<tag>/<file>, with a self-signed certificate
- * it makes in D/tls/ (trust it with CURL_CA_BUNDLE for curl and install.sh,
- * NODE_EXTRA_CA_CERTS for Node). --base-url (default
- * https://localhost:8443/fixture/learnharness) is what the archive URLs in
- * latest.json start with; file://<D> works without a server.
- */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -65,7 +30,6 @@ export function writeKeys(dir: string): TestKeys {
 	return keys;
 }
 
-/** A version archive with a test-key launcher and no server: enough for install.sh, staging and `lh update`. */
 export function launcherArchive(out: string, version: string, arch: Arch, keys: TestKeys): string {
 	const stage = fs.mkdtempSync(path.join(os.tmpdir(), "lh-fixture-"));
 	try {
@@ -96,7 +60,6 @@ export interface PublishOptions {
 	now?: number;
 }
 
-/** Write one release (and, with `pointer`, the `nightly` pointer). Returns the release folder. */
 export function publish(options: PublishOptions): string {
 	const { dir, version } = options;
 	const kind = options.case;
@@ -148,7 +111,6 @@ export function publish(options: PublishOptions): string {
 	return out;
 }
 
-/** The file a release-download path names, or undefined for anything else. */
 export function resolveDownload(dir: string, urlPath: string): string | undefined {
 	const match = /^\/[^/]+\/[^/]+\/releases\/download\/([^/]+)\/([^/]+)$/.exec(decodeURIComponent(urlPath.split("?")[0] ?? ""));
 	if (!match) return undefined;

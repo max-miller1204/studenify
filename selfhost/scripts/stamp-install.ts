@@ -1,13 +1,3 @@
-/**
- * Print selfhost/install.sh with the trusted feed keys stamped in, for the
- * `nightly` release (docs/decisions/0001-signed-self-host-updates.md):
- *
- *   node selfhost/scripts/stamp-install.ts > install.sh
- *
- * The keys come from selfhost/src/trusted-keys.ts, the one place they live.
- * The unstamped install.sh in the repo refuses to run. Tests and the feed
- * fixture stamp throwaway keys through stampInstallScript.
- */
 import { createPublicKey } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -17,7 +7,6 @@ import { TRUSTED_FEED_KEYS, type TrustedFeedKey } from "../src/trusted-keys.ts";
 export const INSTALL_SCRIPT = path.join(import.meta.dirname, "..", "install.sh");
 const BLOCK = /# >>> trusted keys\nTRUSTED_KEYS="[^"]*"\n# <<< trusted keys\n/;
 
-/** install.sh's source with `keys` in its trusted-keys block. */
 export function stampInstallScript(source: string, keys: readonly TrustedFeedKey[]): string {
 	if (!BLOCK.test(source)) throw new Error("install.sh has no trusted-keys block to stamp.");
 	if (keys.length === 0) throw new Error("no keys to stamp.");
