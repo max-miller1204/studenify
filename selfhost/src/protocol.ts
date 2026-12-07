@@ -1,3 +1,4 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export const LAUNCHER_PROTOCOL = 1;
 export const MIN_LAUNCHER_PROTOCOL = 1;
 export const FEED_SIGNATURES = 1;

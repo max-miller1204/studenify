@@ -1,3 +1,4 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export type SelectionActionPoint = { x: number; y: number };
 export type RectLike = { left: number; top: number; right: number; bottom: number };
 export type SelectionDismissReason = "interaction" | "cancel";

@@ -1,3 +1,4 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export const CITATION_MAX_TEXT_LENGTH = 8_000;
 export const CITATION_MAX_COMMENT_LENGTH = 8_000;
 export const CITATION_CONTEXT_LENGTH = 32;

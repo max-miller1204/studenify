@@ -1,3 +1,4 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { createTextSelector, findCitationText, type TextSelector } from "@/src/core";
 
 export const SOURCE_ATTRIBUTE = "data-source-message-id";

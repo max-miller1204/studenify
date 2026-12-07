@@ -1,3 +1,4 @@
+// Adapted from pi-subagents (github.com/nicobailon/pi-subagents) at 915b0e3e. MIT License, Copyright (c) 2026 Nico Bailon. See THIRD_PARTY_NOTICES.md.
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { createWebTools } from "../tools/web.ts";
