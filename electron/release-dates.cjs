@@ -1,19 +1,10 @@
 "use strict";
-/**
- * How a release note is dated, for every reader of the notes: the desktop's note reader
- * (electron/release-notes.cjs) and, through src/core/release-notes.ts, the server and the pages.
- * Plain CommonJS with no imports, so the Electron shell (whose asar holds only electron/) and the
- * Next server and client bundles load the same file.
- */
 
-// A date the page can show: YYYY-MM-DD, or an ISO time with a zone. Anything else is dropped.
 const RELEASED_AT = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 const MAX_RELEASED_AT_LENGTH = 40;
-// The update feed dates only the offered version; prerelease versions carry their UTC build day.
 const PRERELEASE_BUILD_DAY = /-(?:nightly|preview)\.(\d{4})(\d{2})(\d{2})\.\d+$/;
 
 /**
- * The value when it is a time the page can show and Date can read, else undefined.
  * @param {unknown} value
  * @returns {string | undefined}
  */
@@ -22,7 +13,6 @@ function readableReleasedAt(value) {
 }
 
 /**
- * A nightly's UTC build day (YYYY-MM-DD) from its version, else undefined.
  * @param {string} version
  * @returns {string | undefined}
  */

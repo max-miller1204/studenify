@@ -111,12 +111,10 @@ function isIgnoredLine(line) {
 		normalized === "whats changed" ||
 		normalized.startsWith("compare: ") ||
 		normalized.includes("/compare/") ||
-		// The feed's HTML footer loses its compare URL to stripMarkup, leaving only the range.
 		/^full changelog: \S+\.\.\.\S+$/.test(normalized)
 	);
 }
 
-/** A generated summary: "**vX** · stats", an intro paragraph or "- " items, "### Plus N more ...". */
 function extractReleaseNoteSummary(summary) {
 	let stats;
 	let footer;
@@ -152,7 +150,6 @@ function extractReleaseNoteSummary(summary) {
 	return {
 		items: shown,
 		totalItems: items.length + intro.length,
-		// A generated body lists real items only: a full list ending like its footer ends in a real item.
 		...(shown.length === MAX_RELEASE_NOTE_ITEMS_PER_GROUP && endsWithSummaryCopy(shown, { intro: introText, footer }) ? { summaryCopy: false } : {}),
 		...(intro.length > 0 ? { intro: intro.join(" ") } : {}),
 		...(stats ? { stats } : {}),
@@ -160,10 +157,8 @@ function extractReleaseNoteSummary(summary) {
 	};
 }
 
-/** One release body -> its items. Generated notes fold the full list under <details>; cut there. */
 function extractReleaseNoteItems(note) {
 	if (typeof note !== "string" || note === "") return { items: [], totalItems: 0 };
-	// Generated summaries fold GitHub's full list under this exact <details> block.
 	const summaryEnd = note.search(/<details>\s*<summary>\s*Full changelog\s*<\/summary>/i);
 	if (summaryEnd >= 0) return extractReleaseNoteSummary(note.slice(0, summaryEnd));
 	const items = [];
@@ -182,34 +177,23 @@ function extractReleaseNoteItems(note) {
 		items.push(truncateItem(item));
 		if (items.length > MAX_RELEASE_NOTE_ITEMS_PER_GROUP) items.shift();
 	}
-	// GitHub lists a release's changes oldest first: its newest 8, newest first.
 	return { items: items.reverse(), totalItems };
 }
 
-/** The items of a release body (the pill's and the cache's view of one note). */
 function extractItems(note) {
 	return extractReleaseNoteItems(note).items;
 }
 
-// How a note is dated is shared with the server and the pages (electron/release-dates.cjs).
 const safeReleasedAt = readableReleasedAt;
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * Untagged notes come from the feed entry named by releaseName, which is the newest entry when the
- * offered release is not on the feed's first page. Keep them only when that entry is the offered one.
- */
 function releaseNotesOfOfferedVersion(info) {
 	if (typeof info.releaseNotes !== "string" || !info.releaseName) return info.releaseNotes;
 	const namesVersion = new RegExp(`(?:^|[^\\w.-])v?${escapeRegExp(info.version)}(?![\\w.-])`);
 	return namesVersion.test(info.releaseName) ? info.releaseNotes : undefined;
 }
 
-/**
- * Every group electron-updater gave us (newest first), uncapped: the cache
- * keeps them all; the pill caps with capGroups.
- */
 function releaseNoteGroups(info) {
 	if (!info || typeof info.version !== "string") return [];
 	const releaseNotes = releaseNotesOfOfferedVersion(info);
@@ -223,30 +207,21 @@ function releaseNoteGroups(info) {
 	for (const entry of raw) {
 		const version = entry.version.replace(/^v/, "");
 		if (seen.has(version)) continue;
-		// A feed note (electron/nightly-updater.cjs) is already structured: its fields as they are,
-		// never through Markdown, where item text like "<br>" or "- x" would change shape.
 		const note = Array.isArray(entry.items) ? feedNoteFields(entry) : extractReleaseNoteItems(entry.note);
 		// T3 drops a release with nothing to show; a footer alone is something.
 		if (note.totalItems === 0 && !note.stats && !note.footer) continue;
 		seen.add(version);
-		// A feed note carries its own publish time (the server reads the same one). noteReleasedAt is the
-		// rule the server and the pages use: the note's time, the pointer's for the offered version, the build day.
 		const releasedAt = noteReleasedAt(entry.releasedAt, version, { version: info.version, releasedAt: info.releaseDate });
 		groups.push({ version, ...note, ...(releasedAt ? { releasedAt } : {}) });
 	}
 	return groups;
 }
 
-/**
- * The decision for a full list that ends like the copy: true when the whole list is that list (the
- * copy is last), false when `whole` is longer (the cut took the copy off). Nothing for any other list.
- */
 function wholeListCopy(whole, shown, summary) {
 	const cut = shown.slice(0, MAX_RELEASE_NOTE_ITEMS_PER_GROUP);
 	return cut.length === MAX_RELEASE_NOTE_ITEMS_PER_GROUP && endsWithSummaryCopy(cut, summary) ? { summaryCopy: whole.length === MAX_RELEASE_NOTE_ITEMS_PER_GROUP } : {};
 }
 
-/** A feed note's own fields (latest.json notes, selfhost/src/release.ts FeedNote). */
 function feedNoteFields(entry) {
 	const summary = {};
 	for (const [key, limit] of Object.entries(SUMMARY_LIMITS)) {
@@ -262,11 +237,6 @@ function feedNoteFields(entry) {
  * the top of its generated release body, T3's format: the "**vX** · stats"
  * header, the intro (bold, as T3 writes a count with no highlights), the
  * "- " items, then "### <footer>". Empty when there is nothing to say.
- */
-/**
- * Note text made safe for the body: GitHub shows these entities as the characters, and the parser
- * above decodes them only after its tag, line-break and link rules ran (stripMarkup), so an item
- * reading "Keep <br> in exports." or "[x](y)" comes back exactly as written.
  */
 const escapeBodyText = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\[/g, "&#91;").replace(/\]/g, "&#93;");
 
@@ -285,7 +255,6 @@ function summaryBody(note) {
 /** The marker after a summary: clients cut a body at <details> (T3's assembleReleaseNotes). */
 const FULL_CHANGELOG_MARKER = "<details>\n<summary>Full changelog</summary>\n</details>";
 
-// Same shape and order as selfhost/src/release.ts compareVersions; unknown shapes sort last.
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d{8})\.(\d+))?$/;
 function compareVersions(a, b) {
 	const pa = VERSION_RE.exec(a);
@@ -314,7 +283,6 @@ const sameReleaseTrack = (a, b) => {
 	return track !== null && track === releaseTrack(b);
 };
 
-/** What main keeps for the local window: the first 6 shown groups, bounded, and how many more. */
 function capGroups(groups) {
 	const shown = (Array.isArray(groups) ? groups : []).map(boundedGroup).filter(Boolean);
 	return {
@@ -323,7 +291,6 @@ function capGroups(groups) {
 	};
 }
 
-/** Merge groups into <dataDir>/release-notes.json (same version: incoming wins), newest 30 kept. Best effort. */
 function mergeNotesCache(dataDir, groups) {
 	if (!Array.isArray(groups) || groups.length === 0) return;
 	const file = path.join(dataDir, "release-notes.json");
@@ -332,7 +299,6 @@ function mergeNotesCache(dataDir, groups) {
 		const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
 		if (parsed && Array.isArray(parsed.groups)) existing = parsed.groups.filter((g) => g && typeof g.version === "string" && Array.isArray(g.items));
 	} catch {
-		/* no cache yet */
 	}
 	const byVersion = new Map(existing.map(boundedGroup).filter(Boolean).map((group) => [group.version, group]));
 	for (const group of groups.map(boundedGroup).filter(Boolean)) byVersion.set(group.version, group);
@@ -343,11 +309,6 @@ function mergeNotesCache(dataDir, groups) {
 	fs.renameSync(temp, file);
 }
 
-/**
- * One group as every reader may keep it (main's state for the local window,
- * the notes cache, the remote page): a valid version, the rendered fields
- * only, each bounded. Null when the group can't be shown.
- */
 function boundedGroup(group) {
 	if (!group || typeof group.version !== "string" || group.version.length > MAX_NOTE_VERSION_LENGTH || !VERSION_RE.test(group.version) || !Array.isArray(group.items)) return null;
 	const summary = {};
@@ -355,25 +316,15 @@ function boundedGroup(group) {
 		const value = boundedText(group[key], limit);
 		if (value) summary[key] = value;
 	}
-	// The old-client copy stays in the items; it's compared (and left out of the count) at full length.
 	const all = group.items.filter((item) => typeof item === "string").map(cleanText).filter(Boolean);
 	const items = all.slice(0, MAX_RELEASE_NOTE_ITEMS_PER_GROUP).map(truncateItem);
 	const counted = withoutSummaryEcho(all, summary).length + (summary.intro ? 1 : 0);
 	const totalItems = Number.isInteger(group.totalItems) && group.totalItems >= items.length ? Math.min(group.totalItems, MAX_TOTAL_ITEMS) : counted;
 	const releasedAt = safeReleasedAt(group.releasedAt);
-	// The copy is last only while the list is whole: the cut above takes it off the end. A recorded
-	// decision is kept as it is (this runs again over main's cut output, the cache and the bridge); a
-	// group with none, stored before the field, stays without one.
 	const summaryCopy = typeof group.summaryCopy === "boolean" ? group.summaryCopy && all.length <= MAX_RELEASE_NOTE_ITEMS_PER_GROUP : undefined;
 	return { version: group.version, ...(releasedAt ? { releasedAt } : {}), items, totalItems, ...summary, ...(summaryCopy === undefined ? {} : { summaryCopy }) };
 }
 
-/**
- * The notes as the remote page gets them through window.lh.desktopUpdate's
- * status(), polled every 5 s: only the fields it renders (version, releasedAt,
- * items, totalItems, intro, stats, footer), each validated and bounded, at
- * most 6 groups of 8 items.
- */
 function bridgeNotes(releaseNotes, omittedReleaseCount) {
 	const shown = (Array.isArray(releaseNotes) ? releaseNotes : []).map(boundedGroup).filter(Boolean).slice(0, MAX_RELEASE_NOTE_GROUPS);
 	const omitted = Number.isInteger(omittedReleaseCount) && omittedReleaseCount > 0 ? Math.min(omittedReleaseCount, MAX_OMITTED_RELEASE_COUNT) : 0;

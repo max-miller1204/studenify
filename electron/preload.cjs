@@ -37,12 +37,9 @@
  */
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
-// The bundled ghost dashboard (a local file page) gets no bridge at all.
 if (globalThis.location?.protocol !== "file:") {
 	contextBridge.exposeInMainWorld("lh", {
 		platform: process.platform,
-		// Resolve only a renderer-supplied, OS-backed File. No filesystem API,
-		// uploads, copies, or DOM File IPC to main; sandbox/isolation stay on.
 		getPathForFile: (file) => webUtils.getPathForFile(file),
 		chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
 		...(process.argv?.includes("--lh-web-subscriptions") ? {
@@ -92,14 +89,11 @@ if (globalThis.location?.protocol !== "file:") {
 			ipcRenderer.on("lh:update-status", listener);
 			return () => ipcRenderer.removeListener("lh:update-status", listener);
 		},
-		// "sidebar": the sidebar control started it, so a failure comes back as its notice.
 		installUpdate: (source) => (source === "sidebar" ? ipcRenderer.invoke("lh:update-install", "sidebar") : ipcRenderer.invoke("lh:update-install")),
 		downloadUpdate: () => ipcRenderer.invoke("lh:update:download"),
 		getUpdateState: () => ipcRenderer.invoke("lh:update:get"),
 		checkForUpdates: () => ipcRenderer.invoke("lh:update:check"),
-		// A once-per-launch update notice ("install-failed:<n>", "not-applied:<version>"): true the first time.
 		claimUpdateNotice: (key) => ipcRenderer.invoke("lh:update:claim-notice", typeof key === "string" ? key : ""),
-		// The claimed notice's toast is showing: no page shows it again this launch.
 		ackUpdateNotice: (key) => ipcRenderer.invoke("lh:update:ack-notice", typeof key === "string" ? key : ""),
 	});
 }

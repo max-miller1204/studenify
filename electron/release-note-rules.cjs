@@ -1,11 +1,4 @@
 "use strict";
-/**
- * Release-note bounds and summary-copy rules shared by Electron
- * (electron/release-notes.cjs), the server (src/server/update-records.ts), and
- * the web app (src/core/release-notes.ts, components/settings/update-settings.tsx).
- * Plain CommonJS with no imports so Electron's asar and Next's client/server
- * bundles load the same file.
- */
 
 const MAX_RELEASE_NOTE_GROUPS = 6;
 const MAX_RELEASE_NOTE_ITEMS = 8;
@@ -58,11 +51,6 @@ function stripTrailingSummaryEcho(items, summary = {}) {
 }
 
 /**
- * Old clients read only `items`, so the release script also writes the intro or footer once more
- * as the last item. Every stored or sent copy keeps it for old readers; new clients drop that one
- * trailing item. When `summaryCopy` is recorded it is authoritative; otherwise a full list whose
- * whole count (minus intro) equals its length keeps every item.
- *
  * @param {readonly string[]} items
  * @param {{ intro?: string; footer?: string; totalItems?: number; summaryCopy?: boolean }} [summary]
  * @returns {string[]}
