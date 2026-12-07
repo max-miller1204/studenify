@@ -38,9 +38,7 @@
  *   SOFTWARE.
  */
 
-/** The file under userData that says which install was started from which version. */
 const INSTALL_RECORD_FILE = "desktop-update-install.json";
-/** Updater messages go to the local window only; this long at most. */
 const MAX_MESSAGE_LENGTH = 300;
 
 /** LearnHarness's `version`: the downloaded version, else the offered one (T3's getDesktopUpdateDownloadedVersion). */
@@ -161,7 +159,6 @@ function reduceOnUpdaterError(state, message, checkedAt) {
 	return withVersion({ ...state, status: "error", message: boundedMessage(message), checkedAt, downloadPercent: null, errorContext: state.errorContext, canRetry: getCanRetryFromState(state) });
 }
 
-/** The version an install from `record` meant to reach, when this launch is still the old one. */
 function resolveNotAppliedInstallVersion(record, appVersion) {
 	if (!record || typeof record.fromVersion !== "string" || typeof record.targetVersion !== "string") return null;
 	return record.fromVersion === appVersion && record.targetVersion !== appVersion ? record.targetVersion : null;

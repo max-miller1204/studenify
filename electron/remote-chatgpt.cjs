@@ -9,17 +9,9 @@ const CALLBACK_HOST = "127.0.0.1";
 const CALLBACK_PATH = "/auth/callback";
 const LOGIN_PATH = "/api/subscriptions";
 const ENDED = "ChatGPT sign-in ended. Try again.";
-// The server's own refusal while another sign-in is pending (electron/chatgpt.cjs).
 const SERVER_PENDING = publicError({ code: "pending" });
 const STALE = "A sign-in started before this server was removed is still finishing on the server. Try again in a few minutes.";
 
-// `accountId`: sign in again to that saved account (the server's own `login` id).
-// `onLogin()`: runs as the `login` request goes out (the server's attempt may start then).
-// `revoked`: aborts once `token` must never be sent again (its server is being removed).
-// The attempt then ends at once and sends nothing more, not even its own cancel. It calls
-// `deferCancel(send)` instead whenever the server may still hold the attempt pending:
-// `send` is the cancel to send only if the removal fails and the bearer is kept after all,
-// or null when there is none to send.
 async function remoteChatGPTSignIn(origin, token, {
 	openExternal, signal, revoked, deferCancel, onLogin, request, createListener = () => http.createServer(),
 	timeoutMs = 180000, accountId,
@@ -53,8 +45,6 @@ async function remoteChatGPTSignIn(origin, token, {
 	let consumed = false;
 	let loginSent = false;
 	let pending = false;
-	// The server's id for this attempt: the cancel below ends only it, never a newer sign-in.
-	// An older server sends none, and its cancel ends whatever is pending, as before.
 	let attemptId;
 	try {
 		try { await bind; } catch { throw new ServerProblem("sign-in", "Couldn’t reserve the local ChatGPT callback port."); }
@@ -62,14 +52,11 @@ async function remoteChatGPTSignIn(origin, token, {
 		const { port } = listener.address();
 		const callbackHost = `${CALLBACK_HOST}:${port}`;
 		const callbackUrl = `http://${callbackHost}${CALLBACK_PATH}`;
-		// Collect the login reply even if the user aborts during this request.
-		// Only an acknowledged browser action establishes an attempt to cancel.
 		revoked?.throwIfAborted();
 		loginSent = true;
 		onLogin?.();
 		const reply = await control("login", { ...(accountId && { id: accountId }), desktopRedirectPort: port }, AbortSignal.timeout(15000));
 		if (!isBrowserAction(reply?.browserAction)) {
-			// The server's own public reason (a sign-in already pending, disconnected), bounded.
 			const reason = typeof reply?.value?.error === "string" && reply.value.error.trim() ? reply.value.error.trim().slice(0, 300) : null;
 			throw new ServerProblem("sign-in", reason ?? "The server couldn’t start ChatGPT sign-in. Check Providers on the server.");
 		}
@@ -78,7 +65,7 @@ async function remoteChatGPTSignIn(origin, token, {
 		lifetime.throwIfAborted();
 		const action = await send(reply.browserAction, { method: "POST", headers, redirect: "manual" });
 		let target;
-		try { target = new URL(action.headers.get("location")); } catch { /* Fail below. */ }
+		try { target = new URL(action.headers.get("location")); } catch { }
 		const state = target?.searchParams.getAll("state");
 		if (action.status !== 303 || !target || target.username || target.password || target.hash ||
 			`${target.origin}${target.pathname}` !== AUTHORIZE ||
@@ -124,43 +111,21 @@ async function remoteChatGPTSignIn(origin, token, {
 		listener.closeAllConnections();
 		const fields = attemptId ? { attemptId } : undefined;
 		const sendCancel = () => post("cancel", fields, AbortSignal.timeout(5000));
-		// A revoked credential is never sent, not even to cancel. The server's attempt then
-		// either finishes a `complete` already sent, or waits for a callback this closed
-		// listener never relays and ends at the server's own sign-in timeout.
 		if (revoked?.aborted && pending) deferCancel?.(sendCancel);
-		// The login went out but its reply was cut off: the server may have started an attempt
-		// this desktop never learned the id of. No cancel at all, not even later: without an
-		// id an older server would end whatever is pending, possibly another device's sign-in.
-		// That attempt ends at the server's own timeout.
 		else if (revoked?.aborted && loginSent) deferCancel?.(null);
 		else if (pending) {
 			try { await control("cancel", fields, AbortSignal.timeout(5000)); }
 			catch {
-				// The removal cut this cancel off, perhaps before the server saw it. Only one that
-				// names its attempt is safe to send again; a blind one could end a newer sign-in.
 				if (revoked?.aborted) deferCancel?.(attemptId ? sendCancel : null);
 			}
 		}
 	}
 }
 
-/**
- * The open remote window's sign-in (electron/remote-chatgpt-ipc.cjs). One at a time: a new
- * start ends the previous one, after that one's cancel reached its server. The page sees
- * only { ok: true } or a fixed message, never a URL, port or credential.
- * `selection()`: { origin, token } of the open remote window, or null while there is none
- * or its server is being removed or updated.
- */
 function createRemoteChatGPTSignIn({ selection, openExternal, run = remoteChatGPTSignIn, now = Date.now, ...options }) {
 	let current = null;
-	// Every attempt that hasn't settled, the current one and any older one still ending:
-	// { origin, operation, revoked, finished, deferred }.
 	const attempts = new Set();
-	// Origins with an attempt a removal ended without its cancel: until when the server may
-	// still hold it pending (its `login` time plus the server's timeout), and so refuse a new
-	// sign-in for it.
 	const stale = new Map();
-	// Settles after the latest attempt, including any cancel it sends.
 	let last = Promise.resolve();
 	async function signIn(accountId) {
 		const selected = selection();
@@ -178,7 +143,6 @@ function createRemoteChatGPTSignIn({ selection, openExternal, run = remoteChatGP
 		try {
 			await previous;
 			operation.signal.throwIfAborted();
-			// Queued behind a slow cancel: the window may have switched, or its server be held, by now.
 			const still = selection();
 			if (!still || still.origin !== selected.origin || still.token !== selected.token) return { error: ENDED };
 			const onLogin = () => { attempt.loginAt = now(); };
@@ -192,8 +156,6 @@ function createRemoteChatGPTSignIn({ selection, openExternal, run = remoteChatGP
 			return { ok: true };
 		} catch (error) {
 			if (operation.signal.aborted) return { error: ENDED };
-			// Paired again right after a removal: the server still holds the attempt that removal
-			// ended without a cancel, and says only that a sign-in is pending.
 			if (error instanceof ServerProblem && error.message === SERVER_PENDING && (stale.get(selected.origin) ?? 0) > now()) return { error: STALE };
 			return { error: error instanceof ServerProblem ? error.message : "ChatGPT sign-in failed. Try again." };
 		} finally {
@@ -205,13 +167,7 @@ function createRemoteChatGPTSignIn({ selection, openExternal, run = remoteChatGP
 	function abort() { current?.abort(); current = null; }
 	return {
 		signIn,
-		/** The window closed or switched, or an update covers its server: its sign-in ends. */
 		abort,
-		/** `origin` is being removed: every attempt for it ends now, also one still ending after
-		 *  a switch, and none sends another request with its bearer, not even its cancel.
-		 *  `kept()`: the removal failed and the bearer is verifiably still saved, so the cancels it
-		 *  skipped go out after all, with that kept bearer. Resolves once they have. The origin
-		 *  stops counting as stale only when every attempt it skipped has been cancelled. */
 		forget(origin) {
 			const forgotten = [...attempts].filter((attempt) => attempt.origin === origin);
 			for (const attempt of forgotten) {
@@ -228,9 +184,6 @@ function createRemoteChatGPTSignIn({ selection, openExternal, run = remoteChatGP
 				},
 			};
 		},
-		/** Settings' Cancel: ends this window's sign-in, also while its login is in flight, and
-		 *  resolves once that attempt's own cancel reached its server. `ended`: there was one,
-		 *  so the page sends no cancel of its own (that would end whatever is pending). */
 		async cancel() {
 			const ended = current !== null;
 			abort();
