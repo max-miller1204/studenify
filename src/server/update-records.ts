@@ -1,16 +1,3 @@
-/**
- * The per-server update records in the data folder
- * (docs/specs/t3-style-updates.md, section 6). "Per server": every browser
- * on this server reads the same files, so seeing What's new (or dismissing a
- * rollback notice) on one device clears it on all of them.
- *
- *   release-notes.json  { groups: ReleaseNoteGroup[] }, newest 30 versions.
- *                       Written by the self-hosted updater on each check and
- *                       by the desktop shell (electron/main.cjs) before it
- *                       installs; the Electron copy of this format lives in
- *                       electron/release-notes.cjs.
- *   updates.json        { lastSeenVersion?, dismissedNotice? }
- */
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";

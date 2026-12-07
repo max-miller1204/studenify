@@ -212,9 +212,6 @@ export const ROLE_SLOT: Readonly<Record<ModelRole, ModelSlotName>> = {
 };
 
 export interface GeneralSettings {
-	/** The removed "Check for updates automatically" toggle. Ignored: updates have no toggle
-	 *  (docs/specs/t3-style-updates.md, revision PR 5). Kept in the schema so a stored value
-	 *  reads back unchanged and an older client's write still succeeds. */
 	autoUpdate?: boolean;
 }
 
