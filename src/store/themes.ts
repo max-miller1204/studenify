@@ -1,10 +1,3 @@
-/**
- * The custom-theme STORE (theme wave, 2026-11-04): `<id>.json` files under
- * config.THEMES_DIR behind the core ThemeStore port. Files are re-validated
- * on read (a hand-edited or truncated file is skipped, never thrown), and
- * ids follow the slug grammar so a crafted id cannot leave the directory.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { THEMES_DIR } from "../../config.ts";
@@ -26,15 +19,13 @@ function read(id: string): Theme | null {
 	}
 }
 
-/** The disk ThemeStore: one `<id>.json` per imported theme under THEMES_DIR;
- *  unreadable or invalid files are skipped, never thrown. */
 export const themeStore: ThemeStore = {
 	listThemes(): Theme[] {
 		let names: string[];
 		try {
 			names = fs.readdirSync(THEMES_DIR);
 		} catch {
-			return []; // no dir yet = no custom themes
+			return [];
 		}
 		return names
 			.filter((n) => n.endsWith(".json"))

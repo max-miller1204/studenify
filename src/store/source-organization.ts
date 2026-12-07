@@ -24,7 +24,7 @@ export const sourceOrganizationStore: SourceOrganizationStore = {
 		fs.mkdirSync(path.dirname(SOURCE_ORGANIZATION_FILE), { recursive: true });
 		ensureGraphFormat();
 		writeFileAtomicSync(SOURCE_ORGANIZATION_FILE, JSON.stringify(valid, null, "\t") + "\n");
-		removeLeftoverTemps(SOURCE_ORGANIZATION_FILE); // crash leftovers could still place deleted sources
+		removeLeftoverTemps(SOURCE_ORGANIZATION_FILE);
 		emit("sources-changed", {});
 	},
 };

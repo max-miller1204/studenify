@@ -1,6 +1,3 @@
-/** The origin a request addressed, for the same-origin checks some routes add
- * on top of login (proxy.ts and src/server/auth.ts). Not user authentication.
- * Never trust forwarded origins or add CORS grants here. */
 export function subscriptionRequestOrigin(request: Request): string | undefined {
 	try {
 		const url = new URL(request.url);

@@ -23,7 +23,6 @@ export interface UpdateRecord {
 	dismissedNotice?: string;
 }
 
-/** GET /api/whats-new. */
 export interface WhatsNew {
 	version: string;
 	releaseNotes: ReleaseNoteGroup[];
@@ -40,14 +39,12 @@ function readJson(file: string): unknown {
 	try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return undefined; }
 }
 
-/** A summary field trimmed, its whitespace collapsed, then held to the feed's bound (dropped past it). */
 function summaryText(key: keyof typeof FEED_NOTE_LIMITS, value: unknown): Partial<Record<keyof typeof FEED_NOTE_LIMITS, string>> {
 	if (typeof value !== "string") return {};
 	const text = value.trim().replace(/\s+/g, " ");
 	return text && text.length <= FEED_NOTE_LIMITS[key] ? { [key]: text } : {};
 }
 
-/** `whole`: the entries are fresh feed notes with their whole item lists, so each decides its own `summaryCopy`; otherwise a stored one is kept as it is. */
 function parseGroups(value: unknown, offered?: OfferedRelease, whole = false): ReleaseNoteGroup[] {
 	if (!Array.isArray(value)) return [];
 	const groups: ReleaseNoteGroup[] = [];
@@ -57,14 +54,9 @@ function parseGroups(value: unknown, offered?: OfferedRelease, whole = false): R
 		seen.add(entry.version);
 		// T3's summary extras, when the feed (or an older cache) has them.
 		const summary = { ...summaryText("intro", entry.intro), ...summaryText("stats", entry.stats), ...summaryText("footer", entry.footer) };
-		// The old-client copy of the intro or footer stays (pages from before the fields show it);
-		// the renderer drops it (src/core/release-notes.ts withoutSummaryEcho). The same limits as the
-		// desktop's (electron/release-notes.cjs boundedGroup): 8 items of 220 characters, counted whole first.
 		const all = entry.items.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim().replace(/\s+/g, " "));
 		const counted = totalReleaseItems({ version: entry.version, items: all, ...summary });
 		const items = all.slice(0, MAX_RELEASE_NOTE_ITEMS).map(truncateReleaseNoteItem);
-		// A full list ending like the copy is the one shape whose cut hides the answer, so it is decided
-		// here while the whole list is known (src/core/release-notes.ts withoutSummaryEcho); a stored group's record is kept.
 		const summaryCopy = whole
 			? items.length === MAX_RELEASE_NOTE_ITEMS && endsWithSummaryCopy(all.slice(0, MAX_RELEASE_NOTE_ITEMS), summary) ? all.length === MAX_RELEASE_NOTE_ITEMS : undefined
 			: typeof entry.summaryCopy === "boolean" ? entry.summaryCopy && all.length <= MAX_RELEASE_NOTE_ITEMS : undefined;
@@ -81,12 +73,10 @@ function parseGroups(value: unknown, offered?: OfferedRelease, whole = false): R
 	return groups.sort((a, b) => compareVersions(b.version, a.version));
 }
 
-/** `offered` is the feed's own pointer (its version and publishedAt): it dates the offered note when the note's own time is unreadable. */
 export function feedNotesToGroups(notes: readonly FeedNote[], offered?: OfferedRelease): ReleaseNoteGroup[] {
 	return parseGroups(notes.map((note) => ({ version: note.version, releasedAt: note.publishedAt, items: note.items, intro: note.intro, stats: note.stats, footer: note.footer })), offered, true);
 }
 
-/** Newest first, versions after `after` (exclusive, when given) up to `upTo` (inclusive), capped for the UI. */
 export function groupsBetween(groups: readonly ReleaseNoteGroup[], after: string | undefined, upTo: string): { releaseNotes: ReleaseNoteGroup[]; omittedReleaseCount: number } {
 	const inRange = groups.filter((group) =>
 		compareVersions(group.version, upTo) <= 0 && (after === undefined || !isExactVersion(after) || compareVersions(group.version, after) > 0));
@@ -98,7 +88,6 @@ export function readNotesCache(dir: string = PATHS.data): ReleaseNoteGroup[] {
 	return parseGroups(isRecord(raw) ? raw.groups : undefined);
 }
 
-/** Merge newer knowledge over the cache (same version: the incoming entry wins), newest 30 kept. */
 export function mergeNotesCache(incoming: readonly ReleaseNoteGroup[], dir: string = PATHS.data): void {
 	if (incoming.length === 0) return;
 	const byVersion = new Map(readNotesCache(dir).map((group) => [group.version, group]));
@@ -124,11 +113,6 @@ export function writeUpdateRecord(patch: UpdateRecord, dir: string = PATHS.data)
 	return next;
 }
 
-/**
- * What the popup shows for the running version, or null. A server with no
- * last-seen version (a fresh install, or the first build with this feature)
- * records the running one and shows nothing.
- */
 export function whatsNew(running: string, dir: string = PATHS.data): WhatsNew | null {
 	if (!isExactVersion(running)) return null;
 	const { lastSeenVersion } = readUpdateRecord(dir);

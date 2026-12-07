@@ -11,8 +11,6 @@ import { CREDENTIAL_HEADERS, sessionCookieName } from "./auth.ts";
 export function serverInfo(env: Record<string, string | undefined> = process.env): ServerInfo {
 	return {
 		name: hostname() || "LearnHarness",
-		// next.config.ts bakes LH_VERSION in only where the code says
-		// process.env.LH_VERSION literally, so that is the fallback.
 		version: env.LH_VERSION ?? process.env.LH_VERSION ?? "",
 		protocolVersion: CLIENT_PROTOCOL_VERSION,
 		auth: {
@@ -26,7 +24,6 @@ export function serverInfo(env: Record<string, string | undefined> = process.env
 	};
 }
 
-/** The protocol version a request names (header first, then the stream query), if any. */
 export function requestedProtocol(request: { headers: Headers; url: string }): string | undefined {
 	const header = request.headers.get(PROTOCOL_HEADER);
 	if (header !== null) return header.trim();

@@ -1,12 +1,3 @@
-/**
- * ChatStore — the fs JSON adapter (one file per chat in data/chats/).
- *
- * Implements core/ports.ts ChatStore; the record shapes live in
- * core/contracts.ts (ChatRecord/ChatSummary). Idioms: sync fs, tiny
- * records, id-guarded filenames, JSON with tab indentation. Wired in the
- * composition root (src/server/stores.ts); nothing else constructs it.
- */
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
@@ -25,15 +16,6 @@ function chatFile(id: string): string {
 	return path.join(/* turbopackIgnore: true */ PATHS.chats, `${id}.json`);
 }
 
-/** THE SILENCE LAW (push S6, 2026-10-02): chats-changed announces ONLY
- *  list-SHAPE mutations — createChat, renameChat, deleteChat (below,
- *  each emits post-write). The content writers (saveMessages,
- *  appendTurnUsage, appendExtractionUsage, saveSettings, saveTree) are
- *  DELIBERATELY SILENT: saveMessages fires per turn-persist and would
- *  spam the bus, and every list-visible change it causes (title, order,
- *  phase, busy, pendingQuestion) is already announced by turn-started /
- *  turn-settled, which the sidebar refetches on. Silence here is law,
- *  not oversight. */
 function createChat(title: string, kind?: "practice"): ChatRecord {
 	const record = newChatRecord(`chat_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`, title, kind);
 	fs.mkdirSync(PATHS.chats, { recursive: true });
@@ -42,8 +24,6 @@ function createChat(title: string, kind?: "practice"): ChatRecord {
 	return record;
 }
 
-/** Build a record in memory so opening sends can finish admission before the
- *  first write makes the chat visible. */
 export function newChatRecord(id: string, title: string, kind?: "practice"): ChatRecord {
 	const now = new Date().toISOString();
 	return {
@@ -53,7 +33,6 @@ export function newChatRecord(id: string, title: string, kind?: "practice"): Cha
 		updatedAt: now,
 		messages: [],
 		version: CURRENT_CHAT_VERSION,
-		// Absence reads as teach, including in pre-practice records.
 		...(kind === "practice" ? { kind } : {}),
 	};
 }
@@ -64,10 +43,6 @@ export function saveOpeningChat(record: ChatRecord): void {
 	writeChat(record, false);
 }
 
-/** THE WRITE CHOKE POINT (schema-versioning wave, owner 2026-10-10): every
- *  record persist goes through here and carries the CURRENT version stamp —
- *  lazy migration means existing files only get stamped on their next write.
- *  A future-version guard lives on the read side (getChat). */
 function writeChat(record: ChatRecord, allowInPlaceFallback = true): void {
 	writeFileAtomicSync(chatFile(record.id), JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t"), { allowInPlaceFallback });
 }
@@ -79,9 +54,6 @@ function getChat(id: string): ChatRecord | null {
 	} catch {
 		return null;
 	}
-	// Honest refusal (owner ruling 2026-10-10): a record stamped NEWER than
-	// this build (the downgrade scenario) reads as absent, never misparsed —
-	// the next read-modify-write must not rewrite what it doesn't understand.
 	const v = (parsed as { version?: unknown }).version;
 	if (typeof v === "number" && v > CURRENT_CHAT_VERSION) {
 		console.error(`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`);
@@ -99,31 +71,13 @@ function listChats(): ChatSummary[] {
 			.map((f) => getChat(f.slice(0, -5)))
 			.filter((r): r is ChatRecord => r !== null)
 			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary }) => {
-				// Per-record isolation (Wave B): a record whose messages fail the
-				// projection (e.g. pre-Wave-B UIMessage-format scratch — the
-				// zero-back-compat wipe makes these "corrupt") must not blank the
-				// whole sidebar — same isolation getChat's per-file catch gives.
 				try {
 					return {
-						// turns and extractions stay out of the list payload (list =
-						// summaries; usage aggregates ride the full record, the picker
-						// never needs them).
 						...summary,
-						// Normalized kind: absent record field reads as teach.
 						kind: summary.kind ?? "teach",
 						messageCount: messages.length,
-						// Record-derived status for the session picker: phase from the
-						// transcript's explicit events (probe_done concluded / verdict
-						// accepted), pending question
-						// from the native dangling-call scan. Wave D: both folds read
-						// the NATIVE record (core/phases.ts phaseAt3Lh +
-						// native-messages.ts danglingQuestionOf). Liveness (busy) is
-						// NOT record-derived — the API route merges it (ChatListItem).
 						phase: phaseAt3Lh(messages),
 						pendingQuestion: danglingQuestionOf(messages) !== null,
-						// Practice: a posed problem with no conclude (the sidebar's
-						// "Problem waiting"); false on teaching sessions, which
-						// have no problem tool.
 						pendingProblem: activeProblemOf(messages) !== null,
 					};
 				} catch (err) {
@@ -138,20 +92,14 @@ function listChats(): ChatSummary[] {
 	}
 }
 
-/** Persist the full native message list (the record IS the agent state —
- *  Wave B: replay is state.messages = record.messages). SILENT by the
- *  events law — see the SILENCE LAW comment at createChat. */
 function saveMessages(id: string, messages: LhMessage[], options?: { atomic: boolean }): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
-	// Side-delivery watermarks are part of the appended native entries,
-	// so input + updates commit together without mutating thread history.
 	record.messages = messages;
 	record.updatedAt = new Date().toISOString();
 	writeChat(record, !options?.atomic);
 }
 
-/** A synchronous read/merge/write keeps concurrent worker and turn writes from losing snapshots. */
 function saveImageSnapshot(id: string, snapshotId: string, image: ImageSnapshot): void {
 	if (!/^[a-f0-9]{64}$/.test(snapshotId) || createHash("sha256").update(Buffer.from(image.data, "base64")).digest("hex") !== snapshotId) {
 		throw new Error("Invalid image snapshot identity");
@@ -165,10 +113,6 @@ function saveImageSnapshot(id: string, snapshotId: string, image: ImageSnapshot)
 	writeChat(record);
 }
 
-/** Append one usage entry to the record's turn log — idempotent per
- * turn id: each REQUEST carries its own id, so a replay of the same turn's
- * persist appends once, while continuation turns (which share a response
- *  message id) each keep their usage. */
 function appendTurnUsage(id: string, entry: TurnUsage): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
@@ -178,9 +122,6 @@ function appendTurnUsage(id: string, entry: TurnUsage): void {
 	writeChat(record);
 }
 
-/** Append one extraction-run usage entry to the record's extractions
- * log — idempotent per startedAt: a retry that reaches the append twice
- * (abort replays) does not double-count spend. */
 function appendExtractionUsage(id: string, entry: ExtractionRunUsage): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
@@ -190,22 +131,13 @@ function appendExtractionUsage(id: string, entry: ExtractionRunUsage): void {
 	writeChat(record);
 }
 
-/** Persist the per-chat model/thinking settings — replace-whole (the
- * picker sends the complete object; absent = config defaults). */
 function saveSettings(id: string, settings: ChatSettings): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
-	// Like saveTree: a settings tweak is not conversation activity, so it
-	// deliberately does NOT bump updatedAt (sidebar order must not churn).
 	record.settings = settings;
 	writeChat(record);
 }
 
-/** Rename a session (the header's click-to-edit title, 2026-09-17). Like
- * saveSettings, a rename is NOT conversation activity: updatedAt stays put
- * so sidebar order never churns. Same fallback as createChat — the empty
- * string becomes "Untitled session" (the API gate rejects it first; this
- * is the honest floor for any other caller). */
 function renameChat(id: string, title: string): ChatRecord {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
@@ -215,36 +147,24 @@ function renameChat(id: string, title: string): ChatRecord {
 	return record;
 }
 
-/** Delete the session record file entirely (session-deletion wave 6,
- *  owner 2026-09-22). False when the id is unknown — the route turns that
- *  into a 404. The record's graph traces and jobs are the route's
- *  choreography (core/graph-deletion.ts), not the store's. */
 function deleteChat(id: string): boolean {
 	try {
 		fs.unlinkSync(chatFile(id));
 		removeLeftoverTemps(chatFile(id));
-		emit("chats-changed", {}); // only a real removal — the present-entry law
+		emit("chats-changed", {});
 		return true;
 	} catch {
-		return false; // never existed, already deleted, or unreadable — same answer
+		return false;
 	}
 }
 
-/** Persist the session plan tree (plan tools call this in execute). */
 function saveTree(id: string, tree: PlanTree): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
 	record.tree = tree;
-	// Deliberately does NOT bump updatedAt: tree mutations piggyback on the
-	// turn's saveMessages, and sidebar ordering shouldn't churn on tree edits.
 	writeChat(record);
 }
 
-/** Side-question threads (2026-11-02): one synchronous read-modify-write,
- *  so a concurrent turn's saveMessages (which re-reads the record) never
- *  loses a thread and a thread write never loses messages. Null when the
- *  chat is gone (a side answer finishing after session deletion). Silent
- *  and not conversation activity, like saveSettings. */
 function updateSideChats(id: string, update: (threads: SideChatThread[]) => SideChatThread[]): SideChatThread[] | null {
 	const record = getChat(id);
 	if (!record) return null;

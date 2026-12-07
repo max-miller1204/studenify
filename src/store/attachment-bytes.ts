@@ -10,8 +10,6 @@ export class AttachmentSizeMismatch extends Error {
 	}
 }
 
-/** Count before writing each chunk, so an oversized body never uses more
- * space than its reservation even when Content-Length is absent. */
 export async function writeAttachmentBytes(
 	body: ReadableStream<Uint8Array> | null,
 	file: string,
@@ -38,7 +36,6 @@ export async function writeAttachmentBytes(
 	finally { await handle.close(); }
 }
 
-/** Called only when the exact same upload ID already has bytes. */
 export async function attachmentDigest(file: string): Promise<string> {
 	const hash = createHash("sha256");
 	for await (const chunk of createReadStream(file)) hash.update(chunk);
