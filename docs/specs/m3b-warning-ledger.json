@@ -3676,19 +3676,19 @@
 		{
 			"id": "config.ts:66",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1268 (#70)",
+			"ref": "tests/graph.test.ts:1268",
 			"reason": "Storing edges would create a second truth beside chains; no test asserts edges are absent on disk. Guard test added in #70."
 		},
 		{
 			"id": "config.ts:87",
 			"outcome": "test",
-			"ref": "tests/source-organization-route.test.ts:109 (#70)",
+			"ref": "tests/source-organization-route.test.ts:109",
 			"reason": "Presentation names must not feed extraction identity; unguarded. Guard test added in #70."
 		},
 		{
 			"id": "config.ts:107",
 			"outcome": "test",
-			"ref": "tests/settings-store.test.ts:128 (#70)",
+			"ref": "tests/settings-store.test.ts:128",
 			"reason": "Secrets must never be persisted in settings.json; no test asserts the sanitizer drops them. Guard test added in #70."
 		},
 		{
@@ -6964,7 +6964,7 @@
 		{
 			"id": "src/core/contracts/chat.ts:209",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:514 (#70)",
+			"ref": "tests/compaction.test.ts:514",
 			"reason": "Plan-block UI markers reaching the model wire; only the summarizer path is tested, and the comment cites a removed API. Guard test added in #70."
 		},
 		{
@@ -6982,7 +6982,7 @@
 		{
 			"id": "src/core/contracts/chat.ts:273",
 			"outcome": "test",
-			"ref": "tests/compaction.test.ts:529 (#70)",
+			"ref": "tests/compaction.test.ts:529",
 			"reason": "Rewording the header could drop a required element and make the model re-ask or distrust the seam; no content assertion exists. Guard test added in #70."
 		},
 		{
@@ -7018,7 +7018,7 @@
 		{
 			"id": "src/core/contracts/graph.ts:116",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1308 (#70)",
+			"ref": "tests/graph.test.ts:1308",
 			"reason": "A link-append overwriting the node name would relabel the graph; the raw-lines test uses identical names, so it can't catch it. Guard test added in #70."
 		},
 		{
@@ -7060,7 +7060,7 @@
 		{
 			"id": "src/core/contracts/graph.ts:303",
 			"outcome": "test",
-			"ref": "tests/graph.test.ts:1335 (#70)",
+			"ref": "tests/graph.test.ts:1335",
 			"reason": "Chain table and practice pipeline reading derived fan-out instead of stored chains; no test pins snapshot.chains. Guard test added in #70."
 		},
 		{
@@ -8290,19 +8290,19 @@
 		{
 			"id": "src/core/settings.ts:241",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:259 (#70)",
+			"ref": "tests/settings.test.ts:259",
 			"reason": "Half-specified model coordinates must not survive sanitizing; no test feeds a provider-only or id-only model. Guard test added in #70."
 		},
 		{
 			"id": "src/core/settings.ts:257",
 			"outcome": "test",
-			"ref": "tests/custom-provider-boundaries.test.ts:378 (#70)",
+			"ref": "tests/custom-provider-boundaries.test.ts:378",
 			"reason": "Custom endpoint API key leaking into the non-secret settings record is a real hazard not directly asserted. Guard test added in #70."
 		},
 		{
 			"id": "src/core/settings.ts:300",
 			"outcome": "test",
-			"ref": "tests/custom-provider-boundaries.test.ts:390 (#70)",
+			"ref": "tests/custom-provider-boundaries.test.ts:390",
 			"reason": "Binding id derived from the credential (hash) would leak key information; nothing asserts it is random. Guard test added in #70."
 		},
 		{
@@ -8326,13 +8326,13 @@
 		{
 			"id": "src/core/settings.ts:719",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:276 (#70)",
+			"ref": "tests/settings.test.ts:276",
 			"reason": "Invalid pins must drop rather than reject the whole record; no test covers override sanitizing. Guard test added in #70."
 		},
 		{
 			"id": "src/core/settings.ts:751",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:299 (#70)",
+			"ref": "tests/settings.test.ts:299",
 			"reason": "Section sanitizer rules are unguarded; a regression could persist malformed custom models. Guard test added in #70."
 		},
 		{
@@ -8350,13 +8350,13 @@
 		{
 			"id": "src/core/settings.ts:895",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:329 (#70)",
+			"ref": "tests/settings.test.ts:329",
 			"reason": "Dead graph keys must be dropped; chunk-budget clamp is tested but stale-key stripping is not. Guard test added in #70."
 		},
 		{
 			"id": "src/core/settings.ts:920",
 			"outcome": "test",
-			"ref": "tests/settings.test.ts:334 (#70)",
+			"ref": "tests/settings.test.ts:334",
 			"reason": "Read-side clamp to COMPACTION_THRESHOLD_FLOOR is unguarded; only the PUT parser's rejection is tested. Guard test added in #70."
 		},
 		{
