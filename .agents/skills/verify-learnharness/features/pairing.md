@@ -19,6 +19,16 @@ Open any page signed out, or a link from `npm run pair`, `lh pair`, or Settings 
 
 After pairing, the sidebar footer's Settings button shows and the page is the home graph. A refused code leaves the pairing screen with `pair-error` visible and no session.
 
+## Requests
+
+The pairing screen sends these and no others (`components/pair-screen.tsx`, `lib/browser-pair-handoff.ts`):
+
+- On load of `/pair`, `GET /api/auth/session`, answering 200.
+- On Pair with a typed code, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a wrong, expired or used one (the only expected 401 here), 409 when the browser is already signed in.
+- With a `/pair#token=<code>` link, a `GET /api/auth/session` first, then the same POST.
+
+Any other request from the screen, or any other failure, is a defect.
+
 ## Charters
 
 ```

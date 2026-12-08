@@ -229,14 +229,35 @@ A flow passes only when all five hold. Each is read, never made true.
    layer runs with `--trace on` (the trace's text masks secrets). By
    hand, `act.mjs console` reads console messages and page errors only, and
    the app log shows server-side errors: a failed client-side request that
-   logs neither is not visible, so the handover names it unchecked. A
-   response or error the flow expects is evidence, not a defect: a wrong
-   pairing code's 401 and refusal ([features/pairing.md](features/pairing.md)),
-   a client protocol's 426 or 409. Expected noise is named in
-   `e2e.config.ts` and [shims.md](shims.md) (the fake model's fallback reply,
-   the dictation 503, "Updates unavailable"). An error that also happens on
-   `main` (the base commit) is a Defect, filed as below, and does not fail
-   the change's flow.
+   logs neither is not visible, so the handover names it unchecked.
+
+   A failed request (any 4xx or 5xx, or none) is a defect unless it is on the
+   list below, matched on its method, its exact path, its status and the step
+   that sends it. Nothing else is expected: not a 401 or 404 on another path,
+   not the same status on the listed path at another step, and never a request
+   to a route that does not exist (find the route in `app/` or `src/server/`
+   when a path is new to you). A 401 on `/pair` is not expected because the
+   screen is signed out. Before you start a flow, write down the requests its
+   steps should send; a request that appears in the console or log and is on
+   neither that list nor the one below is a defect, even when it looks like
+   noise.
+
+   - `POST /api/auth/browser-session` answering 401, sent by the pairing
+     screen's Pair button when it holds a wrong, expired or used code, and only
+     then. The refusal text on the screen goes with it
+     ([features/pairing.md](features/pairing.md)). The same request answering
+     409 is sent only when a link or code is redeemed in a browser that is
+     already signed in, and the same request answering 200 is the valid code.
+   - `GET /api/stt/token` answering 503, sent by the composer's dictation
+     button (`components/dictation.tsx`) with no Deepgram key.
+   - A client protocol request answering 426 or 409 as
+     [features/client-protocol.md](features/client-protocol.md) names it for
+     that request.
+   - Not a request: the fake model's fallback reply and "Updates unavailable"
+     ([shims.md](shims.md), `e2e.config.ts`).
+
+   An error that also happens on `main` (the base commit) is a Defect, filed as
+   below, and does not fail the change's flow.
 5. **No side effects.** Nothing changed that the flow should not touch: other
    sessions and their records, settings the flow does not own, files outside
    the instance folder, the checkout's tracked files (`git status --short`),
@@ -255,9 +276,21 @@ An unexpected defect or side effect found on the way, even outside the
 change, becomes a plain issue in `max-miller1204/studenify` titled
 `Defect: <what is wrong>`, with no label: a numbered repro from a fresh
 instance, expected, actual, and the evidence (screenshot links, the console
-or log lines). The Slack thread is told, with the issue's link. A verifier
-writes it in its verdict's Defects section; whoever posts the verdict files
-the issue. It fails the change's flow only when it is in the change.
+or log lines). The Slack thread is told, with the issue's link.
+
+- Whoever verifies files every one, and names it in the thread: the verifier
+  writes it in its verdict's Defects section, and whoever posts the verdict
+  files the issue. When you find one yourself while verifying, from the
+  running app or from reading the diff, you file it too. A verify-only ask is
+  no exception: the user did not ask for an issue, and the issue is still
+  filed. The only exception is a defect the user says they already know and do
+  not want filed; say so in the thread.
+- A defect in the change fails the change's flow: the verdict for that flow is
+  FAIL, never PASS with the defect listed beside it. A request the diff adds
+  that the spec does not name is in the change. A defect outside the change,
+  or one that also happens on `main`, is filed and does not fail the flow.
+- An empty Defects section says that every request, console line and log line
+  was matched against layer 4's list.
 
 ## Evidence
 
