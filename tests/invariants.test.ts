@@ -75,6 +75,30 @@ function launcherTestGlobs(): string[] {
 	});
 }
 
+function ciTestGlobs(): string[] {
+	const ci = yaml.load(read(".github/workflows/ci.yml"));
+	const jobs = isRecord(ci) && isRecord(ci.jobs) ? Object.values(ci.jobs) : [];
+	return jobs.flatMap((job) => isRecord(job) && Array.isArray(job.steps) ? job.steps : []).flatMap((step) => {
+		if (!isRecord(step) || step.name !== "Test" || typeof step.run !== "string") return [];
+		return step.run.trim().split(/\s+/).filter((token) => token.includes("*") && !token.startsWith("-"));
+	});
+}
+
+const TEST_CALLS = new Set(["it", "test", "describe", "suite"]);
+const SKIPPING = new Set(["skip", "todo"]);
+
+function isSkippedTest(node: ts.Node): boolean {
+	if (!ts.isCallExpression(node)) return false;
+	const callee = node.expression;
+	if (ts.isPropertyAccessExpression(callee)) {
+		return ts.isIdentifier(callee.expression) && TEST_CALLS.has(callee.expression.text) && SKIPPING.has(callee.name.text);
+	}
+	return ts.isIdentifier(callee) && TEST_CALLS.has(callee.text) && node.arguments.some((argument) =>
+		ts.isObjectLiteralExpression(argument) && argument.properties.some((property) =>
+			ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && SKIPPING.has(property.name.text)
+			&& property.initializer.kind !== ts.SyntaxKind.FalseKeyword));
+}
+
 const isNumber = (node: ts.Expression) =>
 	ts.isNumericLiteral(node) || (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand));
 
@@ -90,6 +114,7 @@ function isSeededPropertySource(text: string): boolean {
 		ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === "fast-check");
 	const calls: ts.CallExpression[] = [];
 	const visit = (node: ts.Node): void => {
+		if (isSkippedTest(node)) return;
 		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression)
 			&& node.expression.expression.text === "fc" && node.expression.name.text === "assert") calls.push(node);
 		ts.forEachChild(node, visit);
@@ -129,6 +154,10 @@ describe(`the invariants in ${DOC}`, () => {
 		assert.deepEqual(outside, []);
 	});
 
+	it("rely on npm test globs that CI's Test step runs as they are", () => {
+		assert.deepEqual(ciTestGlobs(), npmTestGlobs());
+	});
+
 	it("list under launcher tests only files CI's Launcher tests job runs", () => {
 		const globs = launcherTestGlobs().map(globPattern);
 		assert.notDeepEqual(globs, [], ".github/workflows/ci.yml's Launcher tests job names no test globs");
@@ -151,7 +180,7 @@ describe(`the invariants in ${DOC}`, () => {
 });
 
 describe("the seed check", () => {
-	it("counts only a numeric seed in fc.assert's options, never one in a generator or a string", () => {
+	it("counts only a numeric seed in fc.assert's options, never one in a generator, a string or a skipped test", () => {
 		const header = 'import fc from "fast-check";\n';
 		const cases: [string, boolean][] = [
 			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 4601, numRuns: 10 });\n`, true],
@@ -161,6 +190,12 @@ describe("the seed check", () => {
 			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: Date.now() });\n`, false],
 			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\nfc.assert(fc.property(fc.nat(), () => true));\n`, false],
 			["fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\n", false],
+			[`${header}it.skip("x", () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, false],
+			[`${header}describe.skip("x", () => { it("y", () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 })); });\n`, false],
+			[`${header}test.todo("x", () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, false],
+			[`${header}it("x", { skip: "later" }, () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, false],
+			[`${header}describe("x", { todo: true }, () => { it("y", () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 })); });\n`, false],
+			[`${header}it("x", { skip: false }, () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, true],
 		];
 		assert.deepEqual(cases.map(([source]) => isSeededPropertySource(source)), cases.map(([, seeded]) => seeded));
 	});

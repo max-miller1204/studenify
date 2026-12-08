@@ -158,10 +158,16 @@ class ForgedRequest implements fc.AsyncCommand<Model, Real> {
 
 const pick = fc.nat({ max: 15 });
 const inventedCode = fc.string({ unit: fc.constantFrom(...PAIRING_CODE_ALPHABET), minLength: PAIRING_CODE_LENGTH, maxLength: PAIRING_CODE_LENGTH });
+const TTL_EDGES = [...new Set([PAIRING_TTL_MS, CLI_SESSION_TTL_MS].flatMap((ttl) => [ttl - 1, ttl, ttl + 1]))];
 const step = fc.oneof(
-	fc.constantFrom(1, 30_000, LAST_SEEN_INTERVAL_MS, PAIRING_TTL_MS - 1, PAIRING_TTL_MS, CLI_SESSION_TTL_MS + 1, DAY_MS, 31 * DAY_MS),
-	fc.integer({ min: 0, max: 2 * PAIRING_TTL_MS }),
+	{ arbitrary: fc.constantFrom(...TTL_EDGES), weight: 3 },
+	{ arbitrary: fc.constantFrom(1, 30_000, LAST_SEEN_INTERVAL_MS, DAY_MS, 31 * DAY_MS), weight: 1 },
+	{ arbitrary: fc.integer({ min: 0, max: 2 * PAIRING_TTL_MS }), weight: 1 },
 );
+const cliEdges: Iterable<fc.AsyncCommand<Model, Real>>[] = [false, true].flatMap((bearer) => [CLI_SESSION_TTL_MS - 1, CLI_SESSION_TTL_MS, CLI_SESSION_TTL_MS + 1].map((ms) =>
+	[new IssueCliSession(), new Advance(ms), new ClientRequest(0, bearer)]));
+const pairingEdges: Iterable<fc.AsyncCommand<Model, Real>>[] = [PAIRING_TTL_MS - 1, PAIRING_TTL_MS, PAIRING_TTL_MS + 1].map((ms) =>
+	[new CreateCode(), new Advance(ms), new ClaimIssued(0)]);
 const strangerToken = fc.oneof(fc.stringMatching(/^[A-Za-z0-9_-]{1,40}\.[A-Za-z0-9_-]{1,60}$/), fc.stringMatching(/^[A-Za-z0-9_.-]{1,80}$/));
 
 const commands = [
@@ -190,7 +196,7 @@ describe("remote access needs pairing and a valid session (INV-REMOTE-1)", () =>
 				real.setTime(START);
 				await fc.asyncModelRun(() => ({ model: { now: START, codes: [], clients: [] }, real }), sequence);
 			}),
-			{ seed: 4607, numRuns: 150 },
+			{ seed: 4607, numRuns: 150, examples: [...cliEdges, ...pairingEdges].map((sequence) => [sequence]) },
 		);
 	});
 });
