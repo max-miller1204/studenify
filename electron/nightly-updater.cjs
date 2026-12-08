@@ -13,7 +13,6 @@ class NightlyProvider extends GenericProvider {
 		const releaseRoot = new URL(`https://github.com/${repository}/releases/download/`);
 		super({ provider: "generic", url: releaseRoot.href }, updater, {
 			...runtimeOptions,
-			// GitHub redirects release downloads to object storage, as with GitHubProvider.
 			isUseMultipleRangeRequest: false,
 		});
 		this.releaseRoot = releaseRoot;
@@ -28,8 +27,6 @@ class NightlyProvider extends GenericProvider {
 	}
 
 	async getLatestVersion() {
-		// An app-only retry of Update everything's pinned version reads that exact
-		// release, never the moving pointer (electron/update-actions.cjs downloadExact).
 		const pinned = NightlyProvider.pinned;
 		const pointer = pinned
 			? { version: pinned, tag: `v${pinned}`, notes: [] }
@@ -50,12 +47,9 @@ class NightlyProvider extends GenericProvider {
 			.filter((entry) => typeof entry?.version === "string" && NIGHTLY_VERSION.test(entry.version) &&
 				compareVersions(entry.version, current) > 0 && compareVersions(entry.version, version) <= 0 &&
 				Array.isArray(entry.items))
-			// The feed's own fields, structured: electron/release-notes.cjs reads them as they are,
-			// never through Markdown (an item reading "<br>" or "- x" keeps its shape).
 			.map((entry) => ({
 				version: entry.version,
 				items: entry.items.filter((item) => typeof item === "string"),
-				// Its own publish time, as the server shows it (not only the offered version's).
 				...(typeof entry.publishedAt === "string" && entry.publishedAt ? { releasedAt: entry.publishedAt } : {}),
 				...Object.fromEntries(["stats", "intro", "footer"].filter((key) => typeof entry[key] === "string").map((key) => [key, entry[key]])),
 			})) : [];
@@ -63,8 +57,6 @@ class NightlyProvider extends GenericProvider {
 	}
 
 	resolveFiles(info) {
-		// The updater keeps the offered info during later checks. Derive its
-		// download directory from that version even if the pointer has moved.
 		return this.providerFor(info.version).resolveFiles(info);
 	}
 
@@ -80,13 +72,8 @@ class NightlyProvider extends GenericProvider {
 	}
 }
 
-/** While set, every check offers exactly this nightly (see getLatestVersion). */
 NightlyProvider.pinned = null;
 
-/** Pin every check to exactly `version`, or null for the newest again (the app-only
- *  retry of Update everything). The real feed reads `v<version>/` beside
- *  `nightly/latest.json`. The LH_UPDATE_FEED test feed (a plain folder with the newest
- *  manifest) reads `<feed>/v<version>/` the same way, so a real updater run can prove it. */
 function pinFeed(updater, version, { override } = {}) {
 	if (version !== null && (typeof version !== "string" || !NIGHTLY_VERSION.test(version))) throw new Error("Invalid nightly version");
 	if (override) {

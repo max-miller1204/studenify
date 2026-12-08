@@ -1,16 +1,10 @@
 "use strict";
 
-/** The desktop window's login (docs/specs/login-pairing.md): main trades the
- * per-launch secret for a bearer session at /oauth/token, then injects
- * `Authorization: Bearer <token>` on requests to the app's own origin from
- * trusted app windows, pages and API alike. Never expose the token to preload. */
 const { isSkeletonPage } = require("./skeleton.cjs");
 
 const HEADER = "authorization";
 const DESKTOP_BOOTSTRAP_TOKEN_TYPE = "urn:learnharness:params:oauth:token-type:desktop-bootstrap";
 
-/** Called for EVERY outgoing request, so redirects cannot carry the token
- * to another origin. Other origins' own Authorization headers are left alone. */
 function desktopAPIHeaders(details, origin, token, windows) {
 	const headers = { ...details.requestHeaders };
 	let target;
@@ -27,18 +21,14 @@ function desktopAPIHeaders(details, origin, token, windows) {
 		const contents = win.webContents;
 		if (details.webContents && details.webContents !== contents) return headers;
 		if (!details.frame || details.frame !== contents.mainFrame) return headers;
-		// The window's own first navigation has no committed URL yet, or
-		// the bundled ghost dashboard (a local page with no network).
 		const committed = contents.mainFrame.url;
 		if (committed && committed !== "about:blank" && !isSkeletonPage(committed) && new URL(committed).origin !== origin) return headers;
 		if (details.initiatorOrigin !== undefined && details.initiatorOrigin !== origin) return headers;
 		headers[HEADER] = `Bearer ${token}`;
-	} catch { /* Missing/destroyed/navigated frames fail closed. */ }
+	} catch { }
 	return headers;
 }
 
-/** Trade the per-launch secret for a desktop session (one row in Settings →
- * Devices; each launch replaces the previous one). */
 async function exchangeDesktopSession(origin, secret, { fetchImpl = fetch, attempts = 5, os = process.platform } = {}) {
 	const body = new URLSearchParams({
 		grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",

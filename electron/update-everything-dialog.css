@@ -1,5 +1,3 @@
-/* Main's own Update everything dialog over the server window (update-everything-dialog.cjs):
-   the app's Default theme colors, as in server-list.css. system-ui: the CSP blocks font files. */
 :root {
 	color-scheme: dark;
 	--card: #1c1c1c;

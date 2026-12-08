@@ -2,8 +2,6 @@
 
 const { desktopAPIHeaders } = require("./desktop-api.cjs");
 
-// The packaged shell has no TS runtime dependency. The focused protocol test
-// checks these values against the server contract.
 const CLIENT_PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = "x-learnharness-protocol";
 const SERVER_INFO_PATH = "/.well-known/learnharness/server";
@@ -29,8 +27,6 @@ function parseOrigin(value) {
 	try { return new URL(text).origin; } catch { return null; }
 }
 
-/** The setup box takes an address without a scheme as HTTPS. parseOrigin
- *  still refuses anything that isn't an HTTPS origin. */
 function withScheme(value) {
 	if (typeof value !== "string") return value;
 	const text = value.trim();
@@ -49,7 +45,7 @@ function parsePairLink(value) {
 		const tokens = new URLSearchParams(url.hash.slice(1)).getAll("token");
 		const code = normalizeCode(tokens[0]);
 		if (origin && !url.username && !url.password && url.pathname === "/pair" && !url.search && tokens.length === 1 && code) return { origin, code };
-	} catch { /* The manual fields are still available. */ }
+	} catch { }
 	return null;
 }
 
@@ -60,8 +56,6 @@ function atOrigin(value, origin) {
 	} catch { return false; }
 }
 
-// `protocol: false` leaves out the protocol header, so Update everything can
-// follow a server across a restart onto a version with another protocol.
 function requestServer(origin, pathname, { request = fetch, signal, redirect = "error", token, headers, timeoutMs = 15000, protocol = true, ...options } = {}) {
 	const url = new URL(pathname, origin);
 	if (parseOrigin(origin) !== origin || !atOrigin(url, origin)) throw new Error("Expected a request to the selected server.");
@@ -87,8 +81,6 @@ function pause(ms, signal) {
 	});
 }
 
-// Only real connectivity failures wait. Redirects (refused by
-// redirect: "error") and TLS or certificate errors fail at once.
 const CONNECTIVITY_CODES = new Set([
 	"ECONNREFUSED", "ECONNRESET", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN",
 	"EHOSTUNREACH", "ENETUNREACH", "EHOSTDOWN", "ENETDOWN", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET",
@@ -102,15 +94,12 @@ function isConnectivityError(error) {
 	return codes.some((code) => CONNECTIVITY_CODES.has(code));
 }
 
-// `retry` waits out a starting server. The one-use pairing exchange never sets it.
 async function serverJSON(origin, pathname, { retry = false, ...options } = {}) {
-	// A hard limit: no attempt starts or runs past the deadline.
 	const deadline = Date.now() + retryTiming.windowMs;
 	const rest = () => deadline - Date.now();
 	try {
 		for (let attempt = 0; ; attempt++) {
 			if (retry && attempt > 0 && rest() <= 0) throw unreachable();
-			// An aborted caller sends nothing more, not even a retry.
 			options.signal?.throwIfAborted();
 			let response;
 			try {
@@ -179,9 +168,6 @@ function validToken(value) {
 }
 
 function remoteHeaders(details, origin, token, win) {
-	// A browser-initiated navigation can precede creation of a requesting
-	// frame. Only Chromium's mainFrame request in this WebContents may use
-	// the known main frame in that case. Subresources must name their frame.
 	let request = details;
 	if (details.resourceType === "subFrame") request = { ...details, frame: null };
 	if (details.resourceType === "mainFrame" && !details.frame && !win.isDestroyed()) {
@@ -211,12 +197,10 @@ function responseHeader(details, lowerName) {
 }
 
 function rewritesToPairPage(details) {
-	// Protocol-compatible builds predating the desktop shell can still
-	// rewrite a revoked navigation to the web pairing page.
 	for (const name of ["x-middleware-rewrite", "x-nextjs-rewritten-path"]) {
 		const target = responseHeader(details, name);
 		if (!target) continue;
-		try { if (isPairPage(new URL(target, details.url))) return true; } catch { /* Invalid rewrite. */ }
+		try { if (isPairPage(new URL(target, details.url))) return true; } catch { }
 	}
 	return false;
 }

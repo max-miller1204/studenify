@@ -31,7 +31,6 @@ function validateState(providerId, state) {
 	if (hasId) validateCredential(providerId, state.credential);
 	return state;
 }
-/** Atomic, owner-only JSON write with file and parent-directory fsync. */
 async function writeAtomicJson(file, state, io = fs) {
 	const temporary = `${file}.${randomUUID()}.tmp`;
 	let handle;
@@ -49,7 +48,6 @@ async function writeAtomicJson(file, state, io = fs) {
 	finally { await handle?.close().catch(() => {}); await io.unlink(temporary).catch(() => {}); }
 }
 
-/** Main-process-only, one independent owner-only file per provider. No recovery writes on corruption. */
 function fileStore(file, providerId, io = fs) {
 	return {
 		async read() {
