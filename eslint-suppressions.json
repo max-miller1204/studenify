@@ -1,0 +1,1516 @@
+{
+  "app/api/chats/[id]/artifact-ui/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/chats/[id]/dismiss/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/chats/[id]/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/chats/[id]/steer/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/chats/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/settings/prompts/[...segment]/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/stt/token/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "app/api/updates/install-version/route.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/activity-dock.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/artifacts/use-image-snapshot.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/attachment-draft.tsx": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/chain-table.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/chat.tsx": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "components/delete-node-dialog.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/delete-session-dialog.tsx": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/dictation-preference.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/dictation.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/extraction-coverage.tsx": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/graph-view.tsx": {
+    "studenify/no-json-cast": {
+      "count": 5
+    }
+  },
+  "components/minimal-home.tsx": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "components/model-catalog.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/model-picker.tsx": {
+    "studenify/no-json-cast": {
+      "count": 6
+    }
+  },
+  "components/new-session.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/notes-import.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/plugin-knowledge-picker.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/session-core.ts": {
+    "studenify/no-json-cast": {
+      "count": 5
+    }
+  },
+  "components/settings/agent-section.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/settings/appearance.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/settings/claude-code-status.tsx": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "components/settings/devices-section.tsx": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "components/settings/keys-section.tsx": {
+    "studenify/no-json-cast": {
+      "count": 5
+    }
+  },
+  "components/settings/settings-dialog.tsx": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/settings/subscription-client.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/settings/theme-cards.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/setup-dialog.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "components/sidebar.tsx": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/source-directory.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/start-session.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "components/use-side-thread.ts": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "lib/browser-pair-handoff.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "next.config.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "plugins/coding-questions/tests/diagnostics.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "plugins/coding-questions/tests/native.mjs": {
+    "studenify/exact-assertions": {
+      "count": 13
+    }
+  },
+  "plugins/drawing-pad/tests/browser.mjs": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "plugins/flashcards/tests/native.mjs": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "plugins/rich-code-blocks/tests/backend.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "plugins/rich-code-blocks/tests/browser.mjs": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "plugins/rich-code-blocks/tests/build.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "plugins/rich-code-blocks/tests/contract.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "plugins/rich-code-blocks/tests/tex-diagnostics.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "plugins/rich-code-blocks/tests/tex-runner.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "plugins/ui-showcase/tests/activation.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "plugins/ui-showcase/tests/gallery.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "plugins/ui-showcase/tests/isolated.mjs": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "plugins/ui-showcase/tests/native.mjs": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "selfhost/lh.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "selfhost/scripts/test-keys.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "selfhost/src/auth-store.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "selfhost/src/server.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "selfhost/src/tailscale.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "selfhost/tests/auth-store.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "selfhost/tests/feed-publishing.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "selfhost/tests/feed-signature.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "selfhost/tests/modules.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 7
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "selfhost/tests/preview.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "selfhost/tests/supervisor.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "selfhost/tests/update-command.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "src/agent/claude-code/search.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "src/agent/documents/index.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/agent/subagents/headless.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/core/content-reader.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/core/keyboard.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/server/auth-routes.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/server/search.ts": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "src/store/attachments.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/store/graph-format.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "src/store/jobs.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/agent-image-paths.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/answered-card-layout.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/attachment-draft-restore.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 8
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/auth-keys.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/auth-routes.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 15
+    }
+  },
+  "tests/back-to-deleted-session.test.tsx": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/background-capture.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/background-turn-limits.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/button-custom-colors.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 14
+    }
+  },
+  "tests/cache-retention.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/chat-birth-stamp.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 5
+    }
+  },
+  "tests/chat-composer-draft.test.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/chat-flow.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 13
+    },
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "tests/chat-hydration-owners.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 3
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/chat-server-render.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 18
+    }
+  },
+  "tests/chatgpt-auth.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 8
+    }
+  },
+  "tests/chatgpt-background.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/chatgpt-connection-ui.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 25
+    }
+  },
+  "tests/chatgpt-dev-ipc.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/chatgpt-request-cycle.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/chatgpt-stream.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/claude-code-harness.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 8
+    }
+  },
+  "tests/claude-code-status-ui.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/claude-code-stream.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 9
+    },
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "tests/claude-code-tool-bridge.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/claude-grok-search.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/client-protocol.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    },
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/comment-rule.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/commit-input.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "tests/compaction-reasoning.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/compaction-service.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 11
+    }
+  },
+  "tests/compaction.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 22
+    }
+  },
+  "tests/composer-attach.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/composer-drafts.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/cross-site-cookie.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/custom-endpoint.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/custom-provider-boundaries.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/custom-provider-lifecycle.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/custom-provider-route.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/data-dir-seam.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/demos.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 15
+    }
+  },
+  "tests/desktop-api.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "tests/desktop-dev-startup.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/desktop-payload.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/desktop-platform.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/desktop-server-list.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/dictation-picker.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/dictation-preference.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/dismissal-park.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/dock-height.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/document-text.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/e2e/client-protocol.e2e.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/e2e/sidebar-footer.e2e.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/e2e/support/dock.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/e2e/support/fake-model.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/e2e/support/instance.ts": {
+    "studenify/no-json-cast": {
+      "count": 4
+    }
+  },
+  "tests/e2e/teaching-session.e2e.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/escaped-code-recovery.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/extract-more-types.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/extraction.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 16
+    }
+  },
+  "tests/fake-model.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/file-access.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/folder-deletion-route.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "tests/font-menu.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 19
+    }
+  },
+  "tests/fs-tools.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 11
+    }
+  },
+  "tests/golden-fixtures.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 11
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/graph-canvas.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/graph-context.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 6
+    },
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/graph-tools.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/graph-view-filters.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/graph.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 8
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/host-markdown-math.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/host-markdown.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 13
+    }
+  },
+  "tests/job-delivery-recovery.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/jobs-route.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/jobs.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 35
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/katex-security.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/keyboard-layout-rebind.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/learner-image-snapshots.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/learner-images.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 7
+    }
+  },
+  "tests/light-surfaces.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/login-gate.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/mac-signing-toolchain.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/markdown-export.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/md-nobreak.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "tests/model-catalog.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/model-menu-unavailable.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/nightly-release-body.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/nightly-workflow.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/no-fetch-metadata.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/notes-import.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/page-surface-integration.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/pair-confirm.test.tsx": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/passive-tooltip.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/pdf-figure-annotation.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/pdf-markdown.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "tests/pdf-native-render.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plan-window.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/plugin-agents.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-api-reference.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 9
+    }
+  },
+  "tests/plugin-authoring-bundle.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "tests/plugin-background-ui.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-badge.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/plugin-button-colors.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-chrome.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/plugin-contributions.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/plugin-document-integration.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-frontend.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/plugin-grading-flow.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-host.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-inference.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/plugin-integration.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 4
+    }
+  },
+  "tests/plugin-question-native.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/plugin-question-projection.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 11
+    }
+  },
+  "tests/plugin-question-transcript.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/plugin-renderers.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 27
+    }
+  },
+  "tests/plugin-settings.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 13
+    }
+  },
+  "tests/plugin-submission-native.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/plugin-teaching-integration.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/plugin-ui.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/plugin-view-shell.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 9
+    }
+  },
+  "tests/plugin-workers.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/practice-agents.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 9
+    }
+  },
+  "tests/practice-flow.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/practice-propositions.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/practice-record.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/prompt-overrides.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 7
+    },
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "tests/provider-events.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/provider-neutral-agents.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/provider-runtime-payload.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/provider-tracing.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/question-layout-dock.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/question-preview.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 17
+    }
+  },
+  "tests/question-tools.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 11
+    }
+  },
+  "tests/read-tool.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/reading-thinking-field.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/remote-attachments.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/remote-folder-attachments.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/remote-model-catalog.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/render-abort-turn-dialog.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/render-cards.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 51
+    }
+  },
+  "tests/render-chain-table.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 63
+    }
+  },
+  "tests/render-compaction-divider.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/render-composer.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 9
+    }
+  },
+  "tests/render-extraction-coverage.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 12
+    }
+  },
+  "tests/render-graph-chrome.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 14
+    }
+  },
+  "tests/render-markdown.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 28
+    }
+  },
+  "tests/render-md-blocks.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 33
+    }
+  },
+  "tests/render-minimal-home.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 10
+    }
+  },
+  "tests/render-new-session.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 8
+    }
+  },
+  "tests/render-phase-divider.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 7
+    }
+  },
+  "tests/render-plan-block.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "tests/render-practice-surface.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 8
+    }
+  },
+  "tests/render-settings.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/render-settings.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 88
+    }
+  },
+  "tests/render-sidebar.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 10
+    }
+  },
+  "tests/render-streaming-math.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 12
+    }
+  },
+  "tests/render-update-settings.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 18
+    }
+  },
+  "tests/repair-math-display.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 8
+    }
+  },
+  "tests/research-settings.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/retry-failed-turn.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/search-expansion-integration.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/search.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/selection-toolbar.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/send-to-user.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 10
+    }
+  },
+  "tests/server-keys.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/server-title-guard.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/session-clusters.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/session-context.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 9
+    }
+  },
+  "tests/session-core.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    },
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/session-find.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/session-identity.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/session-markdown.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 8
+    }
+  },
+  "tests/session-width-settings.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/settings-pure.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 5
+    }
+  },
+  "tests/setup-dialog-interaction.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/shiki-lock-layout.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/side-chat-cli-budget.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/side-chat-delivery.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/side-chat.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 9
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/side-thread.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/source-access.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/source-deletion-route.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    },
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/source-organization-route.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/submission-evaluation-indicator.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/subscription-background.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/subscription-connection-ui.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/subscription-stream.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/subscription-usage.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/svg-image.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/themes-api.test.tsx": {
+    "studenify/no-json-cast": {
+      "count": 8
+    }
+  },
+  "tests/title-from-prompt.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/toast.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/tool-content-presentation.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 4
+    },
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/tool-steps.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/tool-toggles-bridge.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/tooltip-mechanism.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/transcript-rows.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/turn-recovery.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/update-download-route.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/update-everything.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    }
+  },
+  "tests/update-notes.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 2
+    }
+  },
+  "tests/usage-price-per-call.test.ts": {
+    "studenify/no-json-cast": {
+      "count": 2
+    }
+  },
+  "tests/verify-release.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 4
+    },
+    "studenify/no-json-cast": {
+      "count": 3
+    }
+  },
+  "tests/web-search.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    }
+  },
+  "tests/web-subscription-client.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 6
+    }
+  },
+  "tests/web-subscription-payload.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 1
+    }
+  },
+  "tests/web-subscriptions.test.ts": {
+    "studenify/exact-assertions": {
+      "count": 3
+    },
+    "studenify/no-json-cast": {
+      "count": 1
+    }
+  },
+  "tests/zero-keys.test.tsx": {
+    "studenify/exact-assertions": {
+      "count": 10
+    }
+  }
+}

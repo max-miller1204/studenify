@@ -2,6 +2,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsParser from "@typescript-eslint/parser";
 import importPlugin from "eslint-plugin-import";
+import studenifyPlugin from "./eslint-rules/index.mjs";
+
+const BROWSER_IMPORT_MESSAGE =
+	"Browser code and the plugin SDK sources can't import server, agent or store modules, or react-dom/client. Move the shared part into src/core or go through an API route: these files ship to the browser and the SDK, so a server import leaks Node code or data into them.";
 
 export default defineConfig([
 	globalIgnores([".next/**", "node_modules/**", "data/**", "next-env.d.ts", "scripts/**", "electron/**", "dist/**"]),
@@ -11,15 +15,18 @@ export default defineConfig([
 			parser: tsParser,
 			parserOptions: { ecmaVersion: "latest", sourceType: "module" },
 		},
-		plugins: { "@next/next": nextPlugin, import: importPlugin },
+		plugins: { "@next/next": nextPlugin, import: importPlugin, studenify: studenifyPlugin },
 		settings: {
 			"import/resolver": { typescript: { alwaysTryTypes: true } },
 		},
 		rules: {
 			...nextPlugin.configs.recommended.rules,
+			"studenify/exact-assertions": "error",
+			"studenify/no-json-cast": "error",
 			"import/no-restricted-paths": [
 				"error",
 				{
+					basePath: import.meta.dirname,
 					zones: [
 						{
 							target: "./components",
@@ -47,9 +54,21 @@ export default defineConfig([
 							message:
 								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
 						},
+						{
+							target: ["./lib", "./src/client-protocol"],
+							from: ["./src/server", "./src/agent", "./src/store"],
+							message: BROWSER_IMPORT_MESSAGE,
+						},
 					],
 				},
 			],
+		},
+	},
+	{
+		files: ["{components,lib,app,src}/**/*.{js,mjs,ts,tsx}"],
+		rules: {
+			"no-restricted-imports": ["error", { paths: [{ name: "react-dom/client", message: BROWSER_IMPORT_MESSAGE }] }],
+			"no-restricted-syntax": ["error", { selector: "ImportExpression[source.value='react-dom/client']", message: BROWSER_IMPORT_MESSAGE }],
 		},
 	},
 ]);

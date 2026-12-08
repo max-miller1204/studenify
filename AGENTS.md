@@ -16,6 +16,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `npm run lint` enforces that rule with `scripts/check-comments.mjs`, with no suppressions; lefthook runs it on staged files at commit, and the Claude Code hook in `.claude/settings.json` blocks a Write or Edit that adds a comment. Set lefthook up once with `mise trust && mise install`.
 - Upstream ports are written with no comments beyond those forms.
 
+## Lint
+
+- `eslint.config.mjs` and its local plugin `eslint-rules/` enforce the browser import law (no server, agent or store modules, or `react-dom/client`, in browser code), exact assertions in tests and no type cast on parsed JSON. `eslint-suppressions.json` holds only old violations; new code follows the rules. After fixing a suppressed one, run `npx eslint . --prune-suppressions`: `npm run lint` fails while a suppression outlives its violation.
+
 ## Verification
 
 - Prove a change in the running app with the `verify-learnharness` skill (`.agents/skills/verify-learnharness/`), built on e2e (`e2e.config.ts`, `tests/e2e/`), before saying it is done or merging. When a route or label a test relies on changes, update the test and its feature file in the same commit.
