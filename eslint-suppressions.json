@@ -236,7 +236,7 @@
   },
   "plugins/flashcards/tests/backend.test.cjs": {
     "studenify/exact-assertions": {
-      "count": 4
+      "count": 2
     }
   },
   "plugins/flashcards/tests/dashboard.test.cjs": {
@@ -364,7 +364,7 @@
   },
   "selfhost/tests/modules.test.ts": {
     "studenify/exact-assertions": {
-      "count": 7
+      "count": 6
     },
     "studenify/no-json-cast": {
       "count": 1
@@ -568,9 +568,6 @@
     }
   },
   "tests/chatgpt-request-cycle.test.ts": {
-    "studenify/exact-assertions": {
-      "count": 1
-    },
     "studenify/no-json-cast": {
       "count": 1
     }
@@ -738,16 +735,6 @@
       "count": 1
     }
   },
-  "tests/dismissal-park.test.ts": {
-    "studenify/exact-assertions": {
-      "count": 1
-    }
-  },
-  "tests/dock-height.test.tsx": {
-    "studenify/exact-assertions": {
-      "count": 2
-    }
-  },
   "tests/document-text.test.ts": {
     "studenify/exact-assertions": {
       "count": 6
@@ -798,7 +785,7 @@
   },
   "tests/extraction.test.ts": {
     "studenify/exact-assertions": {
-      "count": 20
+      "count": 19
     }
   },
   "tests/fake-model.test.ts": {
@@ -833,7 +820,7 @@
   },
   "tests/golden-fixtures.test.ts": {
     "studenify/exact-assertions": {
-      "count": 8
+      "count": 1
     },
     "studenify/no-json-cast": {
       "count": 1
@@ -857,11 +844,6 @@
       "count": 2
     }
   },
-  "tests/graph-view-filters.test.ts": {
-    "studenify/exact-assertions": {
-      "count": 1
-    }
-  },
   "tests/graph.test.ts": {
     "studenify/exact-assertions": {
       "count": 10
@@ -877,7 +859,7 @@
   },
   "tests/host-markdown.test.tsx": {
     "studenify/exact-assertions": {
-      "count": 13
+      "count": 11
     }
   },
   "tests/job-delivery-recovery.test.ts": {
@@ -1013,12 +995,12 @@
   },
   "tests/plugin-api-reference.test.ts": {
     "studenify/exact-assertions": {
-      "count": 9
+      "count": 8
     }
   },
   "tests/plugin-authoring-bundle.test.ts": {
     "studenify/exact-assertions": {
-      "count": 6
+      "count": 3
     }
   },
   "tests/plugin-background-ui.test.tsx": {
@@ -1225,7 +1207,7 @@
   },
   "tests/remote-model-catalog.test.ts": {
     "studenify/exact-assertions": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/render-abort-turn-dialog.test.tsx": {
@@ -1471,11 +1453,6 @@
       "count": 1
     }
   },
-  "tests/source-selection.test.ts": {
-    "studenify/exact-assertions": {
-      "count": 1
-    }
-  },
   "tests/submission-evaluation-indicator.test.tsx": {
     "studenify/exact-assertions": {
       "count": 1
@@ -1559,11 +1536,6 @@
       "count": 1
     }
   },
-  "tests/update-everything-dialog.test.ts": {
-    "studenify/exact-assertions": {
-      "count": 1
-    }
-  },
   "tests/update-everything.test.ts": {
     "studenify/exact-assertions": {
       "count": 5
@@ -1604,7 +1576,7 @@
   },
   "tests/web-subscriptions.test.ts": {
     "studenify/exact-assertions": {
-      "count": 3
+      "count": 1
     },
     "studenify/no-json-cast": {
       "count": 1
