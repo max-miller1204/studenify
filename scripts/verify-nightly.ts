@@ -1,4 +1,3 @@
-/** Verify the combined nightly's staged assets and platform manifests against CI output. */
 import { createHash } from "node:crypto";
 import { createReadStream, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -13,7 +12,6 @@ if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("SHA must be a full 40-characte
 const tag = `v${version}`;
 const read = (dir: string, name: string) => readFileSync(resolve(dir, name), "utf8");
 const desktop = expectedAssets(version, true);
-// The signing job's output must verify with the keys installs trust (selfhost/src/trusted-keys.ts).
 const feed = verifyFeedBytes(readFileSync(resolve(serverDir, desktop.selfhostFeed.feed)), read(serverDir, desktop.selfhostFeed.signature));
 if (feed.tag !== tag || feed.version !== version || feed.sha !== sha) {
 	throw new Error("Nightly pointer does not identify this build");
@@ -47,8 +45,6 @@ const inventory = verifyAssets(release, { ...desktop, files: [...desktop.files, 
 if (!inventory.ok) throw new Error(inventory.errors.join("\n"));
 const metadata = Object.fromEntries(feedExpectations(desktop).map(({ file }) => [file, read(desktopDir, file)]));
 
-// GitHub reports the SHA-256 of each uploaded asset. Compare it with the
-// CI artifact, including the manifests verified above and the download maps.
 for (const [dir, names] of [[desktopDir, desktop.files], [serverDir, server]] as const) {
 	if (JSON.stringify(readdirSync(dir).sort()) !== JSON.stringify([...names].sort())) {
 		throw new Error(`Unexpected asset inventory in ${dir}`);

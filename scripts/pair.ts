@@ -1,8 +1,3 @@
-/**
- * `npm run pair`: a one-time pairing link for a dev or `next start` server
- * (docs/specs/login-pairing.md). Writes into ./data, or LH_DATA_DIR, and
- * prints the link for PORT (default 3000). Self-hosted installs use `lh pair`.
- */
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPairingLink, formatCode, pairingUrl } from "../selfhost/src/auth-store.ts";
