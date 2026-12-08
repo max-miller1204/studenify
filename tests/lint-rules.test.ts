@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { describe, it } from "node:test";
 import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
-import studenify from "../eslint-rules/index.mjs";
+import studenify, { BROWSER_IMPORT_MESSAGE, EXACT_ASSERTIONS_MESSAGE, NO_JSON_CAST_MESSAGE } from "../eslint-rules/index.mjs";
 
 const REPO = path.resolve(import.meta.dirname, "..");
 const BROWSER_IMPORT =
@@ -21,9 +21,20 @@ RuleTester.itOnly = it.only;
 const tester = new RuleTester({ languageOptions: { parser: tsParser, ecmaVersion: "latest", sourceType: "module" } });
 const exactAssertionsRule = studenify.rules["exact-assertions"]!;
 const noJsonCastRule = studenify.rules["no-json-cast"]!;
+const noReactDomClientRule = studenify.rules["no-react-dom-client"]!;
 const strict = 'import assert from "node:assert/strict";\n';
+const loose = 'import assert from "node:assert";\n';
 const exact = [{ message: EXACT_ASSERTIONS }];
 const cast = [{ message: NO_JSON_CAST }];
+const browser = [{ message: BROWSER_IMPORT }];
+
+describe("the plugin's messages", () => {
+	it("are the owner's text", () => {
+		assert.equal(BROWSER_IMPORT_MESSAGE, BROWSER_IMPORT);
+		assert.equal(EXACT_ASSERTIONS_MESSAGE, EXACT_ASSERTIONS);
+		assert.equal(NO_JSON_CAST_MESSAGE, NO_JSON_CAST);
+	});
+});
 
 tester.run("studenify/exact-assertions", exactAssertionsRule, {
 	valid: [
@@ -32,11 +43,26 @@ tester.run("studenify/exact-assertions", exactAssertionsRule, {
 		`${strict}assert.ok(!html.includes("secret"));`,
 		`${strict}assert.ok(list.length > 0);`,
 		`${strict}assert.ok(ready);`,
-		`${strict}assert.equal(list.includes("a"), true);`,
+		`${strict}assert.equal(list.includes("a"), false);`,
+		`${strict}assert.equal(false, list.includes("a"));`,
 		`${strict}assert.ok(list.every(item => item.done));`,
-		`${strict}assert.ok(a.includes(b) && c);`,
+		`${strict}assert.ok(!a.includes(b) && !c.includes(d));`,
+		`${strict}assert.ok(a.includes(b) ?? c);`,
+		`${strict}assert.ok(list.indexOf("a") === -1);`,
+		`${strict}assert.ok(list.indexOf("a") > 0);`,
+		`${strict}assert.ok(list.indexOf("a") < 0);`,
+		`${strict}assert.ok(list.includes("a") === false);`,
+		`${strict}assert.ok(list.includes("a") !== true);`,
+		`${strict}assert.ok(["admin", "owner"].includes(role));`,
+		`${strict}assert.ok(["admin", "owner"].indexOf(role) !== -1);`,
+		`${strict}assert.equal(["admin", "owner"].includes(role), true);`,
+		`${strict}function check(assert: { ok(value: unknown): void }) { assert.ok(list.includes("a")); }`,
+		`${strict}const run = (ok: (value: unknown) => void) => ok(list.includes("a"));`,
+		'test("x", t => { t.assert.ok(ready); t.assert.equal(list.includes("a"), false); });',
+		'test("x", t => { t.assert(list.includes("a")); });',
 		'function assert(condition: boolean) { if (!condition) throw new Error("no"); }\nassert(list.includes("a"));',
 		'import assert from "./my-assert.ts";\nassert.ok(list.includes("a"));',
+		'assert.ok(list.includes("a"));',
 	],
 	invalid: [
 		{ code: `${strict}assert.ok(html.includes("katex"));`, errors: exact },
@@ -54,6 +80,38 @@ tester.run("studenify/exact-assertions", exactAssertionsRule, {
 		{ code: 'import * as assert from "node:assert";\nassert.strict.ok(a.includes(b));', errors: exact },
 		{ code: 'const assert = require("node:assert/strict");\nassert.ok(a.includes(b));', errors: exact },
 		{ code: 'const { ok } = require("assert");\nok(a.includes(b));', errors: exact },
+		{ code: `${strict}assert.ok(a.includes(x) && b.includes(y));`, errors: exact },
+		{ code: `${strict}assert.ok(a.includes(x) || b.includes(y));`, errors: exact },
+		{ code: `${strict}assert.ok(a.includes(b) && c);`, errors: exact },
+		{ code: `${strict}assert.ok(ready && (count > 0 || list.includes("x")));`, errors: exact },
+		{ code: `${strict}assert.ok(!a.includes(x) && b.includes(y));`, errors: exact },
+		{ code: `${strict}assert.ok(s.indexOf(x) !== -1);`, errors: exact },
+		{ code: `${strict}assert.ok(s.indexOf(x) != -1);`, errors: exact },
+		{ code: `${strict}assert.ok(s.indexOf(x) >= 0);`, errors: exact },
+		{ code: `${strict}assert.ok(s.indexOf(x) > -1);`, errors: exact },
+		{ code: `${strict}assert.ok(-1 !== s.indexOf(x));`, errors: exact },
+		{ code: `${strict}assert.ok(0 <= s.lastIndexOf(x));`, errors: exact },
+		{ code: `${strict}assert.ok(x.includes(y) === true);`, errors: exact },
+		{ code: `${strict}assert.ok(x.includes(y) == true);`, errors: exact },
+		{ code: `${strict}assert.ok(true === x.includes(y));`, errors: exact },
+		{ code: `${strict}assert.ok(x.includes(y) !== false);`, errors: exact },
+		{ code: `${strict}assert.equal(x.includes(y), true);`, errors: exact },
+		{ code: `${strict}assert.equal(true, x.includes(y));`, errors: exact },
+		{ code: `${strict}assert.strictEqual(x.some(item => item.done), true);`, errors: exact },
+		{ code: `${strict}assert.deepEqual(true, x.has(y));`, errors: exact },
+		{ code: `${strict}assert.deepStrictEqual(x.startsWith(y), true);`, errors: exact },
+		{ code: 'import { equal } from "node:assert/strict";\nequal(x.includes(y), true);', errors: exact },
+		{ code: 'test("x", t => { t.assert.ok(html.includes("katex")); });', errors: exact },
+		{ code: 'test("x", async context => { context.assert.equal(true, html.includes("katex")); });', errors: exact },
+		{ code: 'suite.ctx.assert.ok(html.includes("katex"));', errors: exact },
+		{ code: `${loose}assert.strict(a.includes(b));`, errors: exact },
+		{ code: `${loose}assert.strict.ok(a.includes(b));`, errors: exact },
+		{ code: `assert.ok(a.includes(b));\n${strict}`, errors: exact },
+		{ code: `${strict}function check(list: string[]) { assert.ok(list.includes("a")); }`, errors: exact },
+		{ code: `${strict}assert.ok([...items].some(item => item.done));`, errors: exact },
+		{ code: 'const assert = require("node:assert").strict;\nassert.ok(a.includes(b));', errors: exact },
+		{ code: 'const { strict: assert } = require("assert");\nassert(a.includes(b));', errors: exact },
+		{ code: 'const assert = require(`node:assert`);\nassert.ok(a.includes(b));', errors: exact },
 	],
 });
 
@@ -68,6 +126,15 @@ tester.run("studenify/no-json-cast", noJsonCastRule, {
 		"const value = (await load()) as Theme;",
 		"const response = NextResponse.json(payload) as Response;",
 		"const parsed = parser.parse(text) as Tree;",
+		"const data = (await fetch(url).then(r => r.json())) as unknown;",
+		"const data = (await fetch(url).then(r => r.text())) as string;",
+		"const data = (await r.text().then(JSON.parse)) as unknown;",
+		"const results = (await load()).results as Result[];",
+		"const tree = custom.JSON.parse(text) as Tree;",
+		"const body: unknown = JSON.parse(text);",
+		"const text: string = await res.text();",
+		"const theme: Theme = readTheme(await res.json());",
+		"const count: number = 3;",
 	],
 	invalid: [
 		{ code: "const body = (await res.json()) as { title: string };", errors: cast },
@@ -80,6 +147,47 @@ tester.run("studenify/no-json-cast", noJsonCastRule, {
 		{ code: "const body = (await (await post(x)).json()) as { theme: Theme };", errors: cast },
 		{ code: "const data = JSON.parse(text) as unknown as Data;", errors: cast },
 		{ code: "const data = JSON.parse(text) as any;", errors: cast },
+		{ code: "const body = (await fetch(u).then((r) => r.json())) as KeysResponse;", errors: cast },
+		{ code: "const body = (await fetch(u).then(async r => await r.json())) as Body;", errors: cast },
+		{ code: "const body = (await fetch(u).then(function (r) { return r.json(); })) as Body;", errors: cast },
+		{ code: "const data = r.text().then(JSON.parse) as Promise<Data>;", errors: cast },
+		{ code: "const data = (await r.text().then(JSON.parse)) as Data;", errors: cast },
+		{ code: "const results = (await res.json()).results as Result[];", errors: cast },
+		{ code: 'const rows = (await res.json())["rows"] as Row[];', errors: cast },
+		{ code: "const first = JSON.parse(text)[0] as Row;", errors: cast },
+		{ code: "const issued = JSON.parse(raw).sessions as Session[];", errors: cast },
+		{ code: "const data = globalThis.JSON.parse(text) as Data;", errors: cast },
+		{ code: "const body: PromptView = await res.json();", errors: cast },
+		{ code: "const pids: number[] = JSON.parse(text);", errors: cast },
+		{ code: "const [first, second]: number[] = JSON.parse(text);", errors: cast },
+		{ code: "const body: Body = await fetch(u).then(r => r.json());", errors: cast },
+		{ code: "const keys: Key[] = (await res.json()).keys;", errors: cast },
+	],
+});
+
+tester.run("studenify/no-react-dom-client", noReactDomClientRule, {
+	valid: [
+		'import { createPortal } from "react-dom";',
+		'import { renderToString } from "react-dom/server";',
+		'const load = () => import("react-dom");',
+		"const load = (name: string) => import(name);",
+		"const load = (name: string) => import(`react-dom/${name}`);",
+		'const client = require("react-dom");',
+		'export { createPortal } from "react-dom";',
+		"export const name = 'react-dom/client';",
+		'const client = custom.require("react-dom/client");',
+	],
+	invalid: [
+		{ code: 'import { createRoot } from "react-dom/client";', errors: browser },
+		{ code: 'import type { Root } from "react-dom/client";', errors: browser },
+		{ code: 'import "react-dom/client";', errors: browser },
+		{ code: 'export { createRoot } from "react-dom/client";', errors: browser },
+		{ code: 'export * from "react-dom/client";', errors: browser },
+		{ code: 'export * as client from "react-dom/client";', errors: browser },
+		{ code: 'const load = () => import("react-dom/client");', errors: browser },
+		{ code: "const load = () => import(`react-dom/client`);", errors: browser },
+		{ code: 'const client = require("react-dom/client");', errors: browser },
+		{ code: "const client = require(`react-dom/client`);", errors: browser },
 	],
 });
 
@@ -90,7 +198,7 @@ describe("the repo's ESLint config", () => {
 		return result!.messages.map(message => ({ ruleId: message.ruleId, message: message.message }));
 	};
 	const pathLaw = (imported: string) => [{ ruleId: "import/no-restricted-paths", message: `Unexpected path "${imported}" imported in restricted zone. ${BROWSER_IMPORT}` }];
-	const reactDomClient = [{ ruleId: "no-restricted-imports", message: `'react-dom/client' import is restricted from being used. ${BROWSER_IMPORT}` }];
+	const reactDomClient = [{ ruleId: "studenify/no-react-dom-client", message: BROWSER_IMPORT }];
 
 	it("bars lib/ from the server, agent and store layers", async () => {
 		assert.deepEqual(await lint("lib/x.ts", 'import { readSettingsRecord } from "@/src/server";\nexport const read = readSettingsRecord;\n'), pathLaw("@/src/server"));
@@ -109,16 +217,37 @@ describe("the repo's ESLint config", () => {
 		assert.deepEqual(await lint("src/client-protocol/x.ts", 'export type { ChatInput } from "../core/input-events.ts";\n'), []);
 	});
 
-	it("bans react-dom/client in host source and leaves tests and react-dom alone", async () => {
+	it("bans react-dom/client in browser and SDK source in every import form", async () => {
 		const createRoot = 'import { createRoot } from "react-dom/client";\nexport { createRoot };\n';
-		assert.deepEqual(await lint("components/x.tsx", createRoot), reactDomClient);
-		assert.deepEqual(await lint("lib/x.ts", createRoot), reactDomClient);
-		assert.deepEqual(await lint("app/x/page.tsx", createRoot), reactDomClient);
-		assert.deepEqual(await lint("src/server/x.ts", createRoot), reactDomClient);
-		assert.deepEqual(await lint("src/core/x.ts", createRoot), reactDomClient);
-		assert.deepEqual(await lint("components/x.tsx", 'export const load = () => import("react-dom/client");\n'), [{ ruleId: "no-restricted-syntax", message: BROWSER_IMPORT }]);
+		for (const file of ["components/x.tsx", "lib/x.ts", "app/x/page.tsx", "src/core/x.ts", "src/client-protocol/x.ts"]) {
+			assert.deepEqual(await lint(file, createRoot), reactDomClient, file);
+		}
+		assert.deepEqual(await lint("components/x.tsx", "export const load = () => import(`react-dom/client`);\n"), reactDomClient);
+		assert.deepEqual(await lint("components/x.tsx", 'export const load = () => import("react-dom/client");\n'), reactDomClient);
+		assert.deepEqual(await lint("lib/x.ts", 'export const client = require("react-dom/client");\n'), reactDomClient);
+		assert.deepEqual(await lint("lib/x.ts", "export const client = require(`react-dom/client`);\n"), reactDomClient);
+		assert.deepEqual(await lint("app/x/page.tsx", 'export { createRoot } from "react-dom/client";\n'), reactDomClient);
+		assert.deepEqual(await lint("src/core/x.ts", 'export * from "react-dom/client";\n'), reactDomClient);
+	});
+
+	it("leaves react-dom/client to the server, agent and store layers and to tests", async () => {
+		const createRoot = 'import { createRoot } from "react-dom/client";\nexport { createRoot };\n';
+		for (const file of ["src/server/x.ts", "src/agent/x.ts", "src/store/x.ts", "tests/x.test.tsx"]) {
+			assert.deepEqual(await lint(file, createRoot), [], file);
+		}
 		assert.deepEqual(await lint("components/x.tsx", 'import { createPortal } from "react-dom";\nexport { createPortal };\n'), []);
-		assert.deepEqual(await lint("tests/x.test.tsx", createRoot), []);
+	});
+
+	it("lints .cjs tests with exact-assertions alone", async () => {
+		const code = 'const assert = require("node:assert/strict");\nconst { test } = require("node:test");\ntest("x", t => {\n\tassert.ok(html.includes("katex"));\n\tt.assert.ok(html.includes("katex"));\n});\n';
+		const expected = [{ ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }, { ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }];
+		for (const file of ["tests/x.test.cjs", "plugins/flashcards/tests/x.test.cjs", "plugins/flashcards/tests/fixture.cjs", "lib/x.test.cjs", ".github/scripts/x.test.cjs"]) {
+			assert.deepEqual(await lint(file, code), expected, file);
+			const config: { rules: Record<string, unknown>; languageOptions: { sourceType: string } } = await eslint.calculateConfigForFile(path.join(REPO, file));
+			assert.deepEqual(Object.keys(config.rules), ["studenify/exact-assertions"], file);
+			assert.equal(config.languageOptions.sourceType, "commonjs", file);
+		}
+		assert.deepEqual(await lint("lib/x.cjs", code), []);
 	});
 
 	it("wires the exact-assertions and no-json-cast rules", async () => {
@@ -128,11 +257,10 @@ describe("the repo's ESLint config", () => {
 });
 
 describe("eslint-suppressions.json", () => {
-	it("holds only the three rules' old violations", () => {
+	it("holds only exact-assertions and no-json-cast violations", () => {
 		const suppressions: unknown = JSON.parse(fs.readFileSync(path.join(REPO, "eslint-suppressions.json"), "utf8"));
 		assert.ok(suppressions && typeof suppressions === "object");
 		const rules = new Set(Object.values(suppressions).flatMap(byRule => Object.keys(byRule)));
-		const allowed = new Set(["import/no-restricted-paths", "no-restricted-imports", "no-restricted-syntax", "studenify/exact-assertions", "studenify/no-json-cast"]);
-		assert.deepEqual([...rules].filter(rule => !allowed.has(rule)), []);
+		assert.deepEqual([...rules].sort(), ["studenify/exact-assertions", "studenify/no-json-cast"]);
 	});
 });

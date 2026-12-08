@@ -1,3 +1,6 @@
+export const BROWSER_IMPORT_MESSAGE =
+	"Browser code and the plugin SDK sources can't import server, agent or store modules, or react-dom/client. Move the shared part into src/core or go through an API route: these files ship to the browser and the SDK, so a server import leaks Node code or data into them.";
+
 export const EXACT_ASSERTIONS_MESSAGE =
 	"Assert the exact value (assert.equal, deepEqual or match) instead of assert.ok(x.includes(...)). A substring check still passes on wrong output, so it guards no behavior.";
 
@@ -6,6 +9,15 @@ export const NO_JSON_CAST_MESSAGE =
 
 const ASSERT_MODULES = new Set(["assert", "node:assert", "assert/strict", "node:assert/strict"]);
 const MEMBERSHIP_METHODS = new Set(["includes", "some", "has", "startsWith", "endsWith"]);
+const INDEX_METHODS = new Set(["indexOf", "lastIndexOf"]);
+const EQUALITY_METHODS = new Set(["equal", "strictEqual", "deepEqual", "deepStrictEqual"]);
+const MODULE_KEYS = new Set(["default", "strict"]);
+const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
+const INDEX_FOUND = new Map([["!==", -1], ["!=", -1], [">", -1], [">=", 0]]);
+const FLIPPED = new Map([["!==", "!=="], ["!=", "!="], ["<", ">"], ["<=", ">="]]);
+const ASSERT_MODULE = Symbol("assert module");
+const CONTEXT_ASSERT = Symbol("test context assert");
+const MAX_BINDING_DEPTH = 8;
 
 function propertyName(member) {
 	if (member.type !== "MemberExpression") return null;
@@ -20,18 +32,61 @@ function unwrapChain(node) {
 	return current;
 }
 
-function isMembershipCall(node) {
+function stringValue(node) {
+	if (node?.type === "Literal" && typeof node.value === "string") return node.value;
+	if (node?.type === "TemplateLiteral" && node.expressions.length === 0) return node.quasis[0].value.cooked;
+	return null;
+}
+
+function numberValue(node) {
+	if (node.type === "Literal" && typeof node.value === "number") return node.value;
+	if (node.type === "UnaryExpression" && node.operator === "-" && node.argument.type === "Literal" && typeof node.argument.value === "number") return -node.argument.value;
+	return null;
+}
+
+function isBoolean(node, value) {
+	return node.type === "Literal" && node.value === value;
+}
+
+function isMethodCall(node, methods) {
 	const call = unwrapChain(node);
 	if (call.type !== "CallExpression") return false;
-	return MEMBERSHIP_METHODS.has(propertyName(unwrapChain(call.callee)) ?? "");
+	const callee = unwrapChain(call.callee);
+	if (!methods.has(propertyName(callee) ?? "")) return false;
+	const receiver = unwrapChain(callee.object);
+	return receiver.type !== "ArrayExpression" || receiver.elements.some(element => element?.type === "SpreadElement");
+}
+
+function isMembershipCall(node) {
+	return isMethodCall(node, MEMBERSHIP_METHODS);
+}
+
+function isFoundIndex(node) {
+	if (isMethodCall(node.left, INDEX_METHODS)) return INDEX_FOUND.get(node.operator) === numberValue(node.right);
+	if (isMethodCall(node.right, INDEX_METHODS)) return INDEX_FOUND.get(FLIPPED.get(node.operator) ?? "") === numberValue(node.left);
+	return false;
+}
+
+function comparesMembershipTo(node, value) {
+	return (isMembershipCall(node.left) && isBoolean(node.right, value)) || (isMembershipCall(node.right) && isBoolean(node.left, value));
+}
+
+function isPositiveMembership(node) {
+	const current = unwrapChain(node);
+	if (current.type === "LogicalExpression") return current.operator !== "??" && (isPositiveMembership(current.left) || isPositiveMembership(current.right));
+	if (current.type !== "BinaryExpression") return isMembershipCall(current);
+	if (current.operator === "===" || current.operator === "==") return comparesMembershipTo(current, true);
+	if (current.operator === "!==" || current.operator === "!=") return comparesMembershipTo(current, false) || isFoundIndex(current);
+	return isFoundIndex(current);
 }
 
 function isAssertSource(node) {
-	return node?.type === "Literal" && typeof node.value === "string" && ASSERT_MODULES.has(node.value);
+	const value = stringValue(node);
+	return value !== null && ASSERT_MODULES.has(value);
 }
 
-function isAssertRequire(node) {
-	return node?.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === "require" && isAssertSource(node.arguments[0]);
+function isRequireOf(node, isSource) {
+	return node?.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === "require" && isSource(node.arguments[0]);
 }
 
 function importedName(specifier) {
@@ -43,6 +98,56 @@ function propertyKey(property) {
 	return property.key.type === "Identifier" ? property.key.name : String(property.key.value);
 }
 
+function bindingName(pattern) {
+	if (pattern.type === "Identifier") return pattern.name;
+	if (pattern.type === "AssignmentPattern" && pattern.left.type === "Identifier") return pattern.left.name;
+	return null;
+}
+
+function memberOf(target, key) {
+	if (target === ASSERT_MODULE) return MODULE_KEYS.has(key) ? ASSERT_MODULE : key;
+	if (target === CONTEXT_ASSERT) return key;
+	return null;
+}
+
+function findVariable(scope, name) {
+	for (let current = scope; current; current = current.upper) {
+		const variable = current.set.get(name);
+		if (variable) return variable;
+	}
+	return null;
+}
+
+function resolveBinding(sourceCode, identifier, depth) {
+	const variable = findVariable(sourceCode.getScope(identifier), identifier.name);
+	const definition = variable?.defs.length === 1 ? variable.defs[0] : null;
+	if (!definition) return null;
+	if (definition.type === "ImportBinding") {
+		if (!isAssertSource(definition.parent?.source)) return null;
+		return definition.node.type === "ImportSpecifier" ? memberOf(ASSERT_MODULE, importedName(definition.node)) : ASSERT_MODULE;
+	}
+	if (definition.type !== "Variable" || !definition.node.init) return null;
+	const init = resolveAssert(sourceCode, definition.node.init, depth + 1);
+	const id = definition.node.id;
+	if (init === null || id.type === "Identifier") return init;
+	if (id.type !== "ObjectPattern") return null;
+	const property = id.properties.find(entry => entry.type === "Property" && bindingName(entry.value) === identifier.name);
+	const key = property ? propertyKey(property) : null;
+	return key === null ? null : memberOf(init, key);
+}
+
+function resolveAssert(sourceCode, node, depth = 0) {
+	if (depth > MAX_BINDING_DEPTH) return null;
+	const current = unwrapChain(node);
+	if (current.type === "Identifier") return resolveBinding(sourceCode, current, depth);
+	if (isRequireOf(current, isAssertSource)) return ASSERT_MODULE;
+	const key = propertyName(current);
+	if (key === null) return null;
+	const target = resolveAssert(sourceCode, current.object, depth);
+	if (target !== null) return memberOf(target, key);
+	return key === "assert" ? CONTEXT_ASSERT : null;
+}
+
 /** @type {import("eslint").Rule.RuleModule} */
 const exactAssertions = {
 	meta: {
@@ -52,43 +157,36 @@ const exactAssertions = {
 		messages: { exact: EXACT_ASSERTIONS_MESSAGE },
 	},
 	create(context) {
-		const assertNames = new Set();
-		const okNames = new Set();
-		const bind = (key, local) => {
-			if (key === "ok") okNames.add(local);
-			if (key === "strict" || key === "default") assertNames.add(local);
-		};
-		const isAssertCallee = callee => {
-			if (callee.type === "Identifier") return assertNames.has(callee.name) || okNames.has(callee.name);
-			if (propertyName(callee) !== "ok") return false;
-			const object = callee.object;
-			if (object.type === "Identifier") return assertNames.has(object.name);
-			return propertyName(object) === "strict" && object.object.type === "Identifier" && assertNames.has(object.object.name);
-		};
 		return {
-			ImportDeclaration(node) {
-				if (!isAssertSource(node.source)) return;
-				for (const specifier of node.specifiers) {
-					if (specifier.type === "ImportSpecifier") bind(importedName(specifier), specifier.local.name);
-					else assertNames.add(specifier.local.name);
-				}
-			},
-			VariableDeclarator(node) {
-				if (!isAssertRequire(node.init)) return;
-				if (node.id.type === "Identifier") assertNames.add(node.id.name);
-				if (node.id.type !== "ObjectPattern") return;
-				for (const property of node.id.properties) {
-					if (property.type === "Property" && property.value.type === "Identifier") bind(propertyKey(property), property.value.name);
-				}
-			},
 			CallExpression(node) {
-				if (!isAssertCallee(node.callee)) return;
-				const [first] = node.arguments;
-				if (first && first.type !== "SpreadElement" && isMembershipCall(first)) context.report({ node, messageId: "exact" });
+				const target = resolveAssert(context.sourceCode, node.callee);
+				if (target === null) return;
+				const [first, second] = node.arguments;
+				if (!first || first.type === "SpreadElement") return;
+				if (target === ASSERT_MODULE || target === "ok") {
+					if (isPositiveMembership(first)) context.report({ node, messageId: "exact" });
+					return;
+				}
+				if (!EQUALITY_METHODS.has(target) || !second || second.type === "SpreadElement") return;
+				if ((isMembershipCall(first) && isBoolean(second, true)) || (isBoolean(first, true) && isMembershipCall(second))) context.report({ node, messageId: "exact" });
 			},
 		};
 	},
 };
+
+function isJsonParse(node) {
+	const callee = unwrapChain(node);
+	if (propertyName(callee) !== "parse") return false;
+	const object = unwrapChain(callee.object);
+	if (object.type === "Identifier") return object.name === "JSON";
+	return propertyName(object) === "JSON" && object.object.type === "Identifier" && GLOBAL_OBJECTS.has(object.object.name);
+}
+
+function returnsJsonRead(callback) {
+	if (callback.type !== "ArrowFunctionExpression" && callback.type !== "FunctionExpression") return false;
+	if (callback.body.type !== "BlockStatement") return isJsonRead(unwrapJsonSource(callback.body));
+	return callback.body.body.some(statement => statement.type === "ReturnStatement" && statement.argument !== null && isJsonRead(unwrapJsonSource(statement.argument)));
+}
 
 function unwrapJsonSource(node) {
 	let current = node;
@@ -97,6 +195,7 @@ function unwrapJsonSource(node) {
 		else if (current.type === "ChainExpression" || current.type === "TSNonNullExpression") current = current.expression;
 		else if ((current.type === "TSAsExpression" || current.type === "TSTypeAssertion") && current.typeAnnotation.type === "TSUnknownKeyword") current = current.expression;
 		else if (current.type === "CallExpression" && propertyName(unwrapChain(current.callee)) === "catch") current = unwrapChain(current.callee).object;
+		else if (current.type === "MemberExpression") current = current.object;
 		else return current;
 	}
 }
@@ -104,10 +203,13 @@ function unwrapJsonSource(node) {
 function isJsonRead(node) {
 	if (node.type !== "CallExpression") return false;
 	const callee = unwrapChain(node.callee);
-	if (callee.type !== "MemberExpression") return false;
 	const name = propertyName(callee);
 	if (name === "json") return node.arguments.length === 0;
-	return name === "parse" && callee.object.type === "Identifier" && callee.object.name === "JSON";
+	if (name === "then") {
+		const [callback] = node.arguments;
+		return callback !== undefined && (isJsonParse(callback) || returnsJsonRead(callback));
+	}
+	return isJsonParse(callee);
 }
 
 /** @type {import("eslint").Rule.RuleModule} */
@@ -123,11 +225,45 @@ const noJsonCast = {
 			if (node.typeAnnotation.type === "TSUnknownKeyword") return;
 			if (isJsonRead(unwrapJsonSource(node.expression))) context.report({ node, messageId: "cast" });
 		};
-		return { TSAsExpression: check, TSTypeAssertion: check };
+		return {
+			TSAsExpression: check,
+			TSTypeAssertion: check,
+			VariableDeclarator(node) {
+				const annotation = node.id.typeAnnotation?.typeAnnotation;
+				if (!annotation || annotation.type === "TSUnknownKeyword" || !node.init) return;
+				if (isJsonRead(unwrapJsonSource(node.init))) context.report({ node, messageId: "cast" });
+			},
+		};
+	},
+};
+
+const isReactDomClient = node => stringValue(node) === "react-dom/client";
+
+/** @type {import("eslint").Rule.RuleModule} */
+const noReactDomClient = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow react-dom/client in browser code and the plugin SDK sources" },
+		schema: [],
+		messages: { browser: BROWSER_IMPORT_MESSAGE },
+	},
+	create(context) {
+		const check = (node, source) => {
+			if (isReactDomClient(source)) context.report({ node, messageId: "browser" });
+		};
+		return {
+			ImportDeclaration: node => check(node, node.source),
+			ExportNamedDeclaration: node => check(node, node.source),
+			ExportAllDeclaration: node => check(node, node.source),
+			ImportExpression: node => check(node, node.source),
+			CallExpression(node) {
+				if (isRequireOf(node, isReactDomClient)) context.report({ node, messageId: "browser" });
+			},
+		};
 	},
 };
 
 export default {
 	meta: { name: "studenify" },
-	rules: { "exact-assertions": exactAssertions, "no-json-cast": noJsonCast },
+	rules: { "exact-assertions": exactAssertions, "no-json-cast": noJsonCast, "no-react-dom-client": noReactDomClient },
 };
