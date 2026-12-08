@@ -1,6 +1,6 @@
 # Invariants
 
-Properties every release keeps. Each states its rule, where the code enforces it, and the tests that guard it. `tests/invariants.test.ts` holds this file to that shape: every test file named here exists and matches the globs of the command its list names (`npm test` in `package.json`, or the Launcher tests job in `.github/workflows/ci.yml`), and the signed-update, remote-access and user-data invariants each name a fast-check property test whose every `fc.assert` call passes a numeric `seed` in its options. Changing an invariant is recorded in its Spec issue (a GitHub issue titled `Spec: <topic>`), and the change to this file goes in the same PR as the code.
+Properties every release keeps. Each states its rule, where the code enforces it, and the tests that guard it. `tests/invariants.test.ts` holds this file to that shape: every test file named here exists and matches the globs of the command its list names (`npm test` in `package.json`, whose globs CI's Test step runs as they are, or the Launcher tests job in `.github/workflows/ci.yml`), and the signed-update, remote-access and user-data invariants each name a fast-check property test whose every `fc.assert` call outside a skipped or todo test passes a numeric `seed` in its options. Changing an invariant is recorded in its Spec issue (a GitHub issue titled `Spec: <topic>`), and the change to this file goes in the same PR as the code.
 
 ## INV-UPDATE-1
 
@@ -51,14 +51,14 @@ By hand:
 
 ## INV-BOUNDARY-1
 
-**Browser code imports no server, agent or store module, or `react-dom/client`, and the settings dialog and the sidebar sit on no runtime import cycle.**
+**`components/`, `lib/`, `src/core/` and `src/client-protocol/` import no server, agent or store module; `app/` reaches `src` only through the `@/src/core` and `@/src/server` barrels; none of those five folders imports `react-dom/client`; and the settings dialog and the sidebar sit on no runtime import cycle.**
 
-Browser code ships to the browser and the plugin SDK, so a server import leaks Node code or data into them. Which folders count as browser code, and which `src` layers each folder and layer may import, is set by `BROWSER_SOURCES` and the `import/no-restricted-paths` zones in [`eslint.config.mjs`](../eslint.config.mjs); [architecture](architecture.md#code-boundaries) describes the layers. The settings dialog and the sidebar mount on every signed-in page, and a runtime import cycle through either can make the production server render a provider before its module has initialized.
+The first four folders ship to the browser and the plugin SDK, so a server import leaks Node code or data into them. `app/` holds the transport and the server components as well as pages, so it may import the server barrel. The browser sources (`BROWSER_SOURCES`), and which `src` layers each folder and layer may import, are set in [`eslint.config.mjs`](../eslint.config.mjs) by its `import/no-restricted-paths` zones; [architecture](architecture.md#code-boundaries) describes the layers. The settings dialog and the sidebar mount on every signed-in page, and a runtime import cycle through either can make the production server render a provider before its module has initialized.
 
 Enforced by:
 
 - The `import/no-restricted-paths` zones in `eslint.config.mjs`.
-- `studenify/no-react-dom-client` (`eslint-rules/index.mjs`) in every browser source.
+- `studenify/no-react-dom-client` (`eslint-rules/index.mjs`) in every browser source (`BROWSER_SOURCES`).
 - `npm run lint`, which CI's Lint job runs on every PR.
 
 Guarded by:
@@ -85,7 +85,10 @@ Guarded by:
 
 Tests (`npm test`):
 
-- `tests/remote-access-property.test.ts`: random sequences of pairing, unpairing, session expiry and requests never return learner data to an unpaired or expired client, checked against a model of who is paired (fast-check, seeded).
+- `tests/remote-access-property.test.ts`: in random sequences of pairing, unpairing, session expiry and requests, the login gate, `proxy`, never lets an unpaired or expired client's request to an API route (`/api/chats`) through, checked against a model of who is paired (fast-check, seeded, with the expiry boundaries as fixed examples). The routes the matcher leaves out are covered by their handlers' tests below.
+- `tests/plugin-document-browser-access.test.ts`: the plugin document route, which the matcher leaves out, refuses a signed-out or forged request in its handler, as `proxy` does.
+- `tests/plugin-document-proxy.test.ts`: the same route refuses a missing, wrong or forged bearer token before it reads the upload.
+- `tests/remote-attachments.test.ts`: the attachment upload route, which the matcher leaves out, refuses an upload from an unpaired device.
 - `tests/login-gate.test.ts`
 - `tests/auth-routes.test.ts`
 - `tests/cross-site-cookie.test.ts`
@@ -98,7 +101,7 @@ Launcher tests (`node --test selfhost/tests/*.test.ts`):
 
 **Saved user data survives updates: it is read tolerantly and changed only by a migration.**
 
-A newer build reads every shape an older build saved. A field of the wrong type or out of range is replaced by its default or the nearest allowed value (file access that can't be read becomes restricted, with no folders), and an old shape is upgraded on read (the render settings' switch to world units, the settings' dropped `chat` section). Unknown keys are dropped from the render settings and from inside a settings section; an unknown top-level settings section is kept as it is. That read is the migration, so running it again changes nothing, it leaves a valid current record as it is, and saving a valid current record then reading it gives back that record. A chat or graph record stamped by a newer build is refused, not overwritten. A save writes a temp file and renames it over the old one, so a failed save leaves the old file whole, except on Windows: when another program holds the file open past a short retry, a store that passes `allowInPlaceFallback` (the settings and render settings stores do) writes it in place instead. `data/jobs/` is scratch and carries no such obligation.
+A newer build reads every shape an older build saved. In the render settings, and inside a known settings section that is an object, a field of the wrong type or out of range is replaced by its default or the nearest allowed value (file access that can't be read becomes restricted, with no folders). A known settings section of the wrong type (`general: "x"`) is kept as it was, as is a `models` section with no valid entry; only `dictation` and `claudeCode` of the wrong type, and a `compaction` array, become empty. An old shape is upgraded on read (the render settings' switch to world units, the settings' dropped `chat` section). Unknown keys are dropped from the render settings and from inside a settings section; an unknown top-level settings section is kept as it is. That read is the migration, so running it again changes nothing, it leaves a valid current record as it is, and saving a valid current record then reading it gives back that record. A chat or graph record stamped by a newer build is refused, not overwritten. A save writes a temp file and renames it over the old one, so a failed save leaves the old file whole, except on Windows: when another program holds the file open past a short retry, a store that passes `allowInPlaceFallback` writes it in place instead. `data/jobs/` is scratch and carries no such obligation.
 
 Enforced by:
 
