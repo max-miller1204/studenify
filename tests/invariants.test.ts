@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import { createRequire } from "node:module";
 import * as path from "node:path";
 import { describe, it } from "node:test";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const yaml = require("js-yaml") as { load(source: string): unknown };
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DOC = "docs/invariants.md";
@@ -57,36 +62,40 @@ function npmTestGlobs(): string[] {
 	return typeof test === "string" ? test.split(/\s+/).filter((token) => token.includes("*")) : [];
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+
 function launcherTestGlobs(): string[] {
-	const ci = read(".github/workflows/ci.yml");
-	const start = ci.search(/^\s+name: Launcher tests$/m);
-	if (start < 0) return [];
-	const rest = ci.slice(start);
-	const end = rest.slice(1).search(/^ {2}[A-Za-z][\w-]*:\s*$/m);
-	const job = end < 0 ? rest : rest.slice(0, end + 1);
-	const command = /^\s+(?:- )?run: node --test (.+)$/m.exec(job)?.[1] ?? "";
-	return command.split(/\s+/).filter((token) => token.includes("*"));
+	const ci = yaml.load(read(".github/workflows/ci.yml"));
+	const jobs = isRecord(ci) && isRecord(ci.jobs) ? Object.values(ci.jobs) : [];
+	const job = jobs.find((candidate) => isRecord(candidate) && candidate.name === "Launcher tests");
+	const steps = isRecord(job) && Array.isArray(job.steps) ? job.steps : [];
+	return steps.flatMap((step) => {
+		const command = isRecord(step) && typeof step.run === "string" ? /^node --test (.+)$/.exec(step.run.trim())?.[1] : undefined;
+		return command ? command.split(/\s+/).filter((token) => token.includes("*")) : [];
+	});
 }
 
-function fcAssertCalls(source: string): string[] {
-	const calls: string[] = [];
-	for (let start = source.indexOf("fc.assert("); start >= 0; start = source.indexOf("fc.assert(", start + 1)) {
-		let depth = 0;
-		for (let i = start + "fc.assert".length; i < source.length; i++) {
-			if (source[i] === "(") depth++;
-			else if (source[i] === ")" && --depth === 0) {
-				calls.push(source.slice(start, i + 1));
-				break;
-			}
-		}
-	}
-	return calls;
+const isNumber = (node: ts.Expression) =>
+	ts.isNumericLiteral(node) || (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand));
+
+function hasNumericSeed(call: ts.CallExpression): boolean {
+	const options = call.arguments[1];
+	return options !== undefined && ts.isObjectLiteralExpression(options) && options.properties.some((property) =>
+		ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && property.name.text === "seed" && isNumber(property.initializer));
 }
 
-function isSeededPropertyTest(file: string): boolean {
-	const source = read(file);
-	const calls = fcAssertCalls(source);
-	return /^import\s+[^;]*\bfrom\s+["']fast-check["'];?$/m.test(source) && calls.length > 0 && calls.every((call) => /\bseed:\s*-?\d+\b/.test(call));
+function isSeededPropertySource(text: string): boolean {
+	const source = ts.createSourceFile("property.test.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const importsFastCheck = source.statements.some((statement) =>
+		ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === "fast-check");
+	const calls: ts.CallExpression[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression)
+			&& node.expression.expression.text === "fc" && node.expression.name.text === "assert") calls.push(node);
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return importsFastCheck && calls.length > 0 && calls.every(hasNumericSeed);
 }
 
 const invariants = parseInvariants(read(DOC));
@@ -134,9 +143,25 @@ describe(`the invariants in ${DOC}`, () => {
 		const unproven = PROPERTY_TESTED.flatMap((id) => {
 			const invariant = invariants.find((candidate) => candidate.id === id);
 			if (!invariant) return [`${id}: missing from ${DOC}`];
-			const seeded = invariant.lists.npm.filter((file) => fs.existsSync(path.join(ROOT, file)) && isSeededPropertyTest(file));
+			const seeded = invariant.lists.npm.filter((file) => fs.existsSync(path.join(ROOT, file)) && isSeededPropertySource(read(file)));
 			return seeded.length > 0 ? [] : [`${id}: none of ${invariant.lists.npm.join(", ") || "its tests"} imports fast-check and calls fc.assert with a seed`];
 		});
 		assert.deepEqual(unproven, []);
+	});
+});
+
+describe("the seed check", () => {
+	it("counts only a numeric seed in fc.assert's options, never one in a generator or a string", () => {
+		const header = 'import fc from "fast-check";\n';
+		const cases: [string, boolean][] = [
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 4601, numRuns: 10 });\n`, true],
+			[`${header}await fc.assert(fc.asyncProperty(fc.record({ seed: fc.nat() }), async () => {}), { seed: -7 });\n`, true],
+			[`${header}fc.assert(fc.property(fc.record({ seed: fc.constant(1) }), () => true));\n`, false],
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { numRuns: 10, examples: [], path: "seed: 1" });\n`, false],
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: Date.now() });\n`, false],
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\nfc.assert(fc.property(fc.nat(), () => true));\n`, false],
+			["fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\n", false],
+		];
+		assert.deepEqual(cases.map(([source]) => isSeededPropertySource(source)), cases.map(([, seeded]) => seeded));
 	});
 });

@@ -13,6 +13,12 @@ const EXACT_ASSERTIONS =
 	"Assert the exact value (assert.equal, deepEqual or match) instead of assert.ok(x.includes(...)). A substring check still passes on wrong output, so it guards no behavior.";
 const NO_JSON_CAST =
 	"Don't cast await res.json() or JSON.parse(...) to a type. Read it as unknown and parse it with a reader or schema: the data comes from outside, and a cast hides malformed input.";
+const COMPONENTS_ZONE = "Browser shell imports ONLY the pure core barrel: `from \"@/src/core\"` (architecture: docs/architecture.md).";
+const APP_ZONE = "app/ (transport + server components) imports ONLY the barrels: `@/src/core` and `@/src/server` (architecture: docs/architecture.md).";
+const CORE_ZONE =
+	"Pure core never imports IO layers (agent/server/store): adapters implement core/ports.ts, and the composition root (src/server/stores.ts) passes them in (architecture: docs/architecture.md).";
+const AGENT_ZONE =
+	"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -209,7 +215,7 @@ describe("the repo's ESLint config", () => {
 		const [result] = await eslint.lintText(code, { filePath: path.join(REPO, filePath) });
 		return result!.messages.map(message => ({ ruleId: message.ruleId, message: message.message }));
 	};
-	const pathLaw = (imported: string) => [{ ruleId: "import/no-restricted-paths", message: `Unexpected path "${imported}" imported in restricted zone. ${BROWSER_IMPORT}` }];
+	const pathLaw = (imported: string, zone = BROWSER_IMPORT) => [{ ruleId: "import/no-restricted-paths", message: `Unexpected path "${imported}" imported in restricted zone. ${zone}` }];
 	const reactDomClient = [{ ruleId: "studenify/no-react-dom-client", message: BROWSER_IMPORT }];
 
 	it("bars lib/ from the server, agent and store layers", async () => {
@@ -230,19 +236,22 @@ describe("the repo's ESLint config", () => {
 	});
 
 	it("holds components/, app/, src/core and src/agent to their layers", async () => {
-		const rules = async (filePath: string, code: string) => (await lint(filePath, code)).map(message => message.ruleId);
-		const restricted = ["import/no-restricted-paths"];
-		assert.deepEqual(await rules("components/x.tsx", 'import { readSettingsRecord } from "@/src/server";\nexport const read = readSettingsRecord;\n'), restricted);
-		assert.deepEqual(await rules("components/x.tsx", 'import * as chats from "@/src/store/chats.ts";\nexport { chats };\n'), restricted);
-		assert.deepEqual(await rules("components/x.tsx", 'import { resolveSettings } from "@/src/core";\nexport { resolveSettings };\n'), []);
-		assert.deepEqual(await rules("app/x/page.tsx", 'import * as chats from "@/src/store/chats.ts";\nexport { chats };\n'), restricted);
-		assert.deepEqual(await rules("app/x/page.tsx", 'import * as search from "@/src/agent/chatgpt-search.ts";\nexport { search };\n'), restricted);
-		assert.deepEqual(await rules("app/x/page.tsx", 'import { readSettingsRecord } from "@/src/server";\nexport const read = readSettingsRecord;\n'), []);
-		assert.deepEqual(await rules("src/core/x.ts", 'import * as chats from "../store/chats.ts";\nexport { chats };\n'), restricted);
-		assert.deepEqual(await rules("src/core/x.ts", 'import * as auth from "../server/auth.ts";\nexport { auth };\n'), restricted);
-		assert.deepEqual(await rules("src/core/x.ts", 'import * as search from "../agent/chatgpt-search.ts";\nexport { search };\n'), restricted);
-		assert.deepEqual(await rules("src/agent/x.ts", 'import * as auth from "../server/auth.ts";\nexport { auth };\n'), restricted);
-		assert.deepEqual(await rules("src/agent/x.ts", 'import * as chats from "../store/chats.ts";\nexport { chats };\n'), restricted);
+		const cases: [file: string, imported: string, zone: string | undefined][] = [
+			["components/x.tsx", "@/src/server", COMPONENTS_ZONE],
+			["components/x.tsx", "@/src/store/chats.ts", COMPONENTS_ZONE],
+			["components/x.tsx", "@/src/core", undefined],
+			["app/x/page.tsx", "@/src/store/chats.ts", APP_ZONE],
+			["app/x/page.tsx", "@/src/agent/chatgpt-search.ts", APP_ZONE],
+			["app/x/page.tsx", "@/src/server", undefined],
+			["src/core/x.ts", "../store/chats.ts", CORE_ZONE],
+			["src/core/x.ts", "../server/auth.ts", CORE_ZONE],
+			["src/core/x.ts", "../agent/chatgpt-search.ts", CORE_ZONE],
+			["src/agent/x.ts", "../server/auth.ts", AGENT_ZONE],
+			["src/agent/x.ts", "../store/chats.ts", AGENT_ZONE],
+		];
+		for (const [file, imported, zone] of cases) {
+			assert.deepEqual(await lint(file, `import * as imported from "${imported}";\nexport { imported };\n`), zone ? pathLaw(imported, zone) : [], `${file} importing ${imported}`);
+		}
 	});
 
 	it("bans react-dom/client in browser and SDK source in every import form", async () => {

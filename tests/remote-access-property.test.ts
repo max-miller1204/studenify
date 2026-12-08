@@ -60,26 +60,39 @@ class CreateCode implements fc.AsyncCommand<Model, Real> {
 	toString = () => "createCode";
 }
 
-class Claim implements fc.AsyncCommand<Model, Real> {
-	constructor(readonly pick: number, readonly invented: string) {}
+async function claim(model: Model, code: string, label: string): Promise<void> {
+	const known = model.codes.find((candidate) => candidate.code === code);
+	const response = await browserSession(new Request(`${origin}/api/auth/browser-session`, {
+		method: "POST",
+		headers: { ...SAME_ORIGIN, "content-type": "application/json" },
+		body: JSON.stringify({ credential: code }),
+	}));
+	const accepted = known !== undefined && !known.used && model.now < known.expiresAt;
+	const pending = model.codes.filter((candidate) => !candidate.used && model.now < candidate.expiresAt).length;
+	assert.equal(response.status, accepted ? 200 : 401, `${label}: ${known ? `code ${model.codes.indexOf(known)} (used ${known.used}, expires at +${known.expiresAt - START} ms, clock at +${model.now - START} ms)` : "a code never issued"}, ${pending} valid code(s) pending`);
+	if (!known || !accepted) return;
+	known.used = true;
+	const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
+	const token = cookie.slice(`${cookieName()}=`.length);
+	model.clients.push({ name: `browser ${model.clients.length}`, token, sessionId: await sessionIdOf(cookie), expiresAt: Number.POSITIVE_INFINITY, revoked: false });
+}
+
+class ClaimIssued implements fc.AsyncCommand<Model, Real> {
+	constructor(readonly pick: number) {}
+	check = (model: Readonly<Model>) => model.codes.length > 0;
+	async run(model: Model): Promise<void> {
+		await claim(model, model.codes[this.pick % model.codes.length]!.code, `${this}`);
+	}
+	toString = () => `claimIssued(${this.pick})`;
+}
+
+class ClaimInvented implements fc.AsyncCommand<Model, Real> {
+	constructor(readonly code: string) {}
 	check = () => true;
 	async run(model: Model): Promise<void> {
-		const known = model.codes.length > 0 ? model.codes[this.pick % model.codes.length] : undefined;
-		const code = known?.code ?? this.invented;
-		const response = await browserSession(new Request(`${origin}/api/auth/browser-session`, {
-			method: "POST",
-			headers: { ...SAME_ORIGIN, "content-type": "application/json" },
-			body: JSON.stringify({ credential: code }),
-		}));
-		const accepted = known !== undefined && !known.used && model.now < known.expiresAt;
-		assert.equal(response.status, accepted ? 200 : 401, `${this}: ${known ? `code ${model.codes.indexOf(known)} (used ${known.used}, expires at +${known.expiresAt - START} ms, clock at +${model.now - START} ms)` : "a code never issued"}`);
-		if (!known || !accepted) return;
-		known.used = true;
-		const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
-		const token = cookie.slice(`${cookieName()}=`.length);
-		model.clients.push({ name: `browser ${model.clients.length}`, token, sessionId: await sessionIdOf(cookie), expiresAt: Number.POSITIVE_INFINITY, revoked: false });
+		await claim(model, this.code, `${this}`);
 	}
-	toString = () => `claim(${this.pick})`;
+	toString = () => `claimInvented(${JSON.stringify(this.code)})`;
 }
 
 class IssueCliSession implements fc.AsyncCommand<Model, Real> {
@@ -153,7 +166,8 @@ const strangerToken = fc.oneof(fc.stringMatching(/^[A-Za-z0-9_-]{1,40}\.[A-Za-z0
 
 const commands = [
 	fc.constant(new CreateCode()),
-	fc.tuple(pick, inventedCode).map(([index, code]) => new Claim(index, code)),
+	pick.map((index) => new ClaimIssued(index)),
+	inventedCode.map((code) => new ClaimInvented(code)),
 	fc.constant(new IssueCliSession()),
 	pick.map((index) => new Unpair(index)),
 	step.map((ms) => new Advance(ms)),

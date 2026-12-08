@@ -1,6 +1,6 @@
 # Invariants
 
-Properties every release keeps. Each states its rule, where the code enforces it, and the tests that guard it. `tests/invariants.test.ts` holds this file to that shape: every test named here exists and runs in CI, and the signed-update, remote-access and user-data invariants each name a seeded fast-check property test. Changing an invariant is recorded in its Spec issue (a GitHub issue titled `Spec: <topic>`), and the change to this file goes in the same PR as the code.
+Properties every release keeps. Each states its rule, where the code enforces it, and the tests that guard it. `tests/invariants.test.ts` holds this file to that shape: every test file named here exists and matches the globs of the command its list names (`npm test` in `package.json`, or the Launcher tests job in `.github/workflows/ci.yml`), and the signed-update, remote-access and user-data invariants each name a fast-check property test whose every `fc.assert` call passes a numeric `seed` in its options. Changing an invariant is recorded in its Spec issue (a GitHub issue titled `Spec: <topic>`), and the change to this file goes in the same PR as the code.
 
 ## INV-UPDATE-1
 
@@ -23,9 +23,9 @@ What signing leaves out:
 
 Enforced by:
 
-- `selfhost/src/feed-signature.ts` and `verifyFeedBytes` in `selfhost/src/release.ts`: the signature, the trusted keys (`selfhost/src/trusted-keys.ts`), the track and the feed's shape.
+- `selfhost/src/feed-signature.ts` and `verifyFeedBytes` in `selfhost/src/release.ts`: the signature, the trusted keys (`selfhost/src/trusted-keys.ts`), the track and the feed's shape, with `latest.json` capped at 1 MiB and its signature at 1 KiB.
 - `stageVersion` and `installStagedVersion` in `selfhost/src/release.ts`: a version folder is put in place only from an archive that matches the signed hash, and its receipt (`runtime/feed-receipts/<v>.json`, outside anything an archive unpacks into, bound to that folder by a nonce written into it after unpacking) is written only then. `readProvenance` reads a missing, unreadable or mismatched receipt as unverified.
-- `activationProblem` in `selfhost/src/release.ts`, checked by the launcher's supervisor (`selfhost/src/supervisor.ts`) before every switch, including a pending trial at service start, and by `lh use` and `lh rollback` (`selfhost/lh.ts`). Only `--allow-unverified`, typed by the person at the machine, gets past it.
+- `activationProblem` in `selfhost/src/release.ts`, checked by the launcher's supervisor (`selfhost/src/supervisor.ts`) before every switch, including a pending trial at service start, which is abandoned when its target is unverified (the snapshot is restored and the active version starts), and by `lh use` and `lh rollback` (`selfhost/lh.ts`). Only `--allow-unverified`, typed by the person at the machine, gets past it.
 - `selfhost/install.sh`, stamped with the trusted keys by `selfhost/scripts/stamp-install.ts`.
 - The nightly's `sign` job in `.github/workflows/nightly.yml`, and `selfhost/scripts/feed-check.ts`, which never promotes an unsigned feed.
 
@@ -53,11 +53,11 @@ By hand:
 
 **Browser code imports no server, agent or store module, or `react-dom/client`, and the settings dialog and the sidebar sit on no runtime import cycle.**
 
-Browser code is `components/`, `lib/`, `app/`, `src/core` and `src/client-protocol`: it ships to the browser and the plugin SDK, so a server import leaks Node code or data into them. The layers inside `src` follow the same law: `src/core` is pure and imports no agent, server or store module, and `src/agent` imports no server or store module (see [architecture](architecture.md)). The settings dialog and the sidebar mount on every signed-in page, and a runtime import cycle through either can make the production server render a provider before its module has initialized.
+Browser code ships to the browser and the plugin SDK, so a server import leaks Node code or data into them. Which folders count as browser code, and which `src` layers each folder and layer may import, is set by `BROWSER_SOURCES` and the `import/no-restricted-paths` zones in [`eslint.config.mjs`](../eslint.config.mjs); [architecture](architecture.md#code-boundaries) describes the layers. The settings dialog and the sidebar mount on every signed-in page, and a runtime import cycle through either can make the production server render a provider before its module has initialized.
 
 Enforced by:
 
-- The `import/no-restricted-paths` zones in `eslint.config.mjs`: `components/` reaches `src` only through the core barrel (and `src/core/plan-layout.ts`), `app/` only through the core and server barrels, `lib/` and `src/client-protocol` never reach the server, agent or store layers, `src/core` never reaches the agent, server or store layers, and `src/agent` never reaches the server or store layers.
+- The `import/no-restricted-paths` zones in `eslint.config.mjs`.
 - `studenify/no-react-dom-client` (`eslint-rules/index.mjs`) in every browser source.
 - `npm run lint`, which CI's Lint job runs on every PR.
 
@@ -65,19 +65,19 @@ Guarded by:
 
 Tests (`npm test`):
 
-- `tests/lint-rules.test.ts`: the repo's ESLint config holds each browser folder and each `src` layer to its zone, and bans `react-dom/client` in every import form.
+- `tests/lint-rules.test.ts`: the repo's ESLint config refuses an import across each zone with that zone's message, and bans `react-dom/client` in every import form.
 - `tests/import-cycles.test.ts`
 
 ## INV-REMOTE-1
 
 **Remote access needs pairing and a valid session.**
 
-Every page and API route goes through the login gate except the pairing screen, the token exchanges, health and the server info route. The gate passes a request only with the cookie or bearer token of a session that is signed by this server, not revoked and not expired. A browser or phone gets one only by claiming a pairing code, which works once and expires (`PAIRING_TTL_MS`). The desktop app that runs its own server gets one with that server's bootstrap secret, and `lh` gets a short, hidden CLI session (`CLI_SESSION_TTL_MS`) on the machine itself. Paired sessions last until they are unpaired.
+Every page and API route needs a valid session, except the pairing and status routes in `PUBLIC_PATHS` (`proxy.ts`). The login gate, `proxy`, checks every path its matcher covers; a route the matcher leaves out, other than static files, checks the session in its own handler. A request passes only with the cookie or bearer token of a session that is signed by this server, not revoked and not expired. A browser or phone gets one only by claiming a pairing code, which works once and expires (`PAIRING_TTL_MS`). The desktop app that runs its own server gets one with that server's bootstrap secret, and `lh` gets a short, hidden CLI session (`CLI_SESSION_TTL_MS`) on the machine itself. Paired sessions last until they are unpaired.
 
 Enforced by:
 
-- `proxy` and `PUBLIC_PATHS` in `proxy.ts`, and its matcher, which covers every page and API route.
-- `authenticate` and `readCredential` in `src/server/auth.ts`: the cookie (only under the cookie Origin rule) or the bearer token.
+- `proxy`, `PUBLIC_PATHS` and the matcher in `proxy.ts`.
+- `authenticate` and `readCredential` in `src/server/auth.ts`: the cookie (only under the cookie Origin rule) or the bearer token. The routes the matcher leaves out call `authenticate` in their handlers, through `attachmentOwner` (`src/server/attachment-submissions.ts`) or `authRefusal` (`src/server/auth.ts`).
 - `selfhost/src/auth-store.ts`: pairing codes stored hashed and spent once, sessions signed with the server's own key, revocation and expiry.
 - `src/server/auth-routes.ts`: browser pairing, the token exchange, and unpairing devices.
 
@@ -98,7 +98,7 @@ Launcher tests (`node --test selfhost/tests/*.test.ts`):
 
 **Saved user data survives updates: it is read tolerantly and changed only by a migration.**
 
-A newer build reads every shape an older build saved: unknown keys ride along, wrong-typed or out-of-range fields fall back to their defaults, and an old shape is upgraded on read (the render settings' switch to world units, the settings' dropped `chat` section). That read is the migration, so running it again changes nothing, and saving then reading a record gives back what was saved. A chat or graph record stamped by a newer build is refused, not overwritten, and a failed save leaves the old file whole. `data/jobs/` is scratch and carries no such obligation.
+A newer build reads every shape an older build saved. A field of the wrong type or out of range is replaced by its default or the nearest allowed value (file access that can't be read becomes restricted, with no folders), and an old shape is upgraded on read (the render settings' switch to world units, the settings' dropped `chat` section). Unknown keys are dropped from the render settings and from inside a settings section; an unknown top-level settings section is kept as it is. That read is the migration, so running it again changes nothing, it leaves a valid current record as it is, and saving a valid current record then reading it gives back that record. A chat or graph record stamped by a newer build is refused, not overwritten. A save writes a temp file and renames it over the old one, so a failed save leaves the old file whole, except on Windows: when another program holds the file open past a short retry, a store that passes `allowInPlaceFallback` (the settings and render settings stores do) writes it in place instead. `data/jobs/` is scratch and carries no such obligation.
 
 Enforced by:
 
@@ -111,7 +111,7 @@ Guarded by:
 
 Tests (`npm test`):
 
-- `tests/user-data-property.test.ts`: running a migration twice is the same as running it once, and saving then reading a store gives back what was saved (fast-check, seeded).
+- `tests/user-data-property.test.ts`: running a migration twice is the same as running it once, the migration leaves a valid current record unchanged, and saving then reading a store gives back what was saved (fast-check, seeded).
 - `tests/settings.test.ts`
 - `tests/settings-store.test.ts`
 - `tests/render-settings.test.ts`
