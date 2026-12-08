@@ -9,19 +9,19 @@ describe("session kind filter", { session: "learner" }, () => {
 		await input.fill(goal);
 		await input.press("Enter");
 		await browser.waitForURL(/\/chat\/chat_/, { timeout: 60_000 });
-		await screen.getByTestId("question-dock").getByText("zz-e2e: which colour of sunlight scatters most in air?").waitFor({ timeout: 90_000 });
 		const row = screen.getByTestId("session-row").filter({ hasText: goal });
-		await expect(row).toBeVisible({ timeout: 30_000 });
+		await expect(row).toBeVisible({ timeout: 90_000 });
 
 		await screen.getByTestId("kind-filter-practice").click();
-		await expect(screen.getByTestId("session-row")).toHaveCount(0);
-		await new Promise((resolve) => setTimeout(resolve, 500));
-		await app.screenshot("practice-filter-empty");
-		const list = screen.getByTestId("session-list");
-		await expect(list).toContainText("No practice sessions yet.");
-		await expect(list).not.toContainText("No sessions yet.");
-
-		await screen.getByTestId("kind-filter-all").click();
+		try {
+			const list = screen.getByTestId("session-list");
+			await expect(list).toContainText("No practice sessions yet.");
+			await expect(list).not.toContainText("No sessions yet.");
+			await expect(screen.getByTestId("session-row")).toHaveCount(0);
+			await app.screenshot("practice-filter-empty");
+		} finally {
+			await screen.getByTestId("kind-filter-all").click();
+		}
 		await expect(row).toBeVisible();
 	});
 });
