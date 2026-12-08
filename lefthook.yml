@@ -1,0 +1,5 @@
+pre-commit:
+  commands:
+    comments:
+      glob: "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,css}"
+      run: node scripts/check-comments.mjs --staged {staged_files}
