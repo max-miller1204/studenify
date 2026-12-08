@@ -95,7 +95,7 @@ secure fields only): anything that captures the screen while it holds the
 code captures the code.
 Never run `npm run pair` bare (it prints the code and a `/pair#token=`
 link) and never type a code as a string. A pairing link (`?token=` or
-`#token=` on any URL, and a `#chat=` handoff) carries a live code: a link flow
+`#token=` on any URL, and a `#chat=` handoff on `/pair`) carries a live code: a link flow
 is NOT DRIVEN by hand, and is driven only by a test or a runner that keeps the
 code out of every artifact (the URL redacted). The pairing screen, its locators and the signed-in landmark are in
 [features/pairing.md](features/pairing.md). Settings → Devices' "Create
@@ -280,7 +280,7 @@ A flow passes only when all five hold. Each is read, never made true.
      screen when it holds a wrong, expired or used code and only then, at one
      of three steps: the Pair button with a typed code; the automatic post on
      load of a link (`?token=` or `#token=` on any URL, and a `#chat=`
-     handoff; signed out, so the session check found no session); the confirm
+     handoff on `/pair`; signed out, so the session check found no session); the confirm
      dialog's accept button, which posts with `replace: true`. The refusal text
      on the screen goes with it ([features/pairing.md](features/pairing.md)).
      The same request answering 200 is a valid code. A 409 on it is expected

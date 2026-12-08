@@ -3,7 +3,7 @@
 - Starts as: paired, with data
 - Surface: `/chat/<id>`
 - Reader: browser
-- Code folders: `components/session-find.tsx`, `components/session-find-dom.ts`, `src/core/session-find.ts`
+- Code folders: `components/session-find.tsx`, `components/session-find-dom.ts`, `src/core/session-find.ts`, `components/keyboard-shortcuts.tsx`, `src/core/keyboard.ts`
 - Steps:
   1. Open a session at `/chat/<id>`.
   2. Press Ctrl+F.

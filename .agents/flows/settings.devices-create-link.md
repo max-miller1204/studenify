@@ -3,7 +3,7 @@
 - Starts as: paired, empty
 - Surface: Settings → Devices
 - Reader: browser
-- Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `components/settings/devices-section.tsx`, `app/api/auth/`, `src/server/auth-routes.ts`, `selfhost/src/auth-store.ts`, `selfhost/src/qr.ts`
+- Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `components/settings/devices-section.tsx`, `app/api/auth/`, `src/server/auth-routes.ts`, `selfhost/src/auth-store.ts`, `selfhost/src/qr.ts`, `components/sidebar.tsx`, `components/keyboard-shortcuts.tsx`, `src/core/keyboard.ts`
 - Steps:
   1. Open Settings (the sidebar footer's Settings button, `settings-entry`, or Ctrl+,) and press Devices in its nav (`settings-nav-devices`).
   2. Press Create pairing link, give a label and press Create link.

@@ -3,7 +3,7 @@
 - Starts as: paired, empty
 - Surface: Settings → Graph, then `/`
 - Reader: browser
-- Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `app/page.tsx`, `components/minimal-home.tsx`
+- Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `app/page.tsx`, `components/minimal-home.tsx`, `components/sidebar.tsx`, `components/keyboard-shortcuts.tsx`, `src/core/keyboard.ts`
 - Steps:
   1. Open Settings (the sidebar footer's Settings button, `settings-entry`, or Ctrl+,) and press Graph in its nav (`settings-nav-graph`).
   2. Turn Graph rendering off, close Settings and go Home (`/`).

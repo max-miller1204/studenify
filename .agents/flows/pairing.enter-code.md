@@ -3,7 +3,7 @@
 - Starts as: not paired, empty; a fresh pairing code minted into a file in Setup
 - Surface: `/pair`
 - Reader: browser
-- Code folders: `proxy.ts`, `app/pair/`, `app/api/auth/`, `components/pair-screen.tsx`, `lib/browser-pair-handoff.ts`, `src/server/auth-routes.ts`, `src/server/auth.ts`, `src/store/auth.ts`, `selfhost/src/auth-store.ts`
+- Code folders: `proxy.ts`, `app/pair/`, `app/api/auth/`, `components/pair-screen.tsx`, `lib/browser-pair-handoff.ts`, `src/server/auth-routes.ts`, `src/server/auth.ts`, `src/store/auth.ts`, `selfhost/src/auth-store.ts`, `components/sidebar.tsx`, `components/keyboard-shortcuts.tsx`, `src/core/keyboard.ts`
 - Steps:
   1. Open `/pair`.
   2. Fill the "Pairing code" field (`label=Pairing code`) from the code file, never typing the code as a string; take no unmasked screenshot until the signed-in landmark shows.

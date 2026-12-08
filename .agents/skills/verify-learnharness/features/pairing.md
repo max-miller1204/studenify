@@ -3,7 +3,7 @@
 ## Sub-features
 
 - A signed-out page request is rewritten to the pairing screen (`proxy.ts`). Public paths (`/pair`, `/api/health`, `/api/auth/session`, `/api/auth/browser-session`, `/oauth/token`, the server-info path) answer without a login; every other API route answers 401 signed out.
-- A pairing link (`?token=` or `#token=` on any URL, and a `#chat=` handoff, which carries the code as `#token=<code>&chat=<id>`) signs the browser in without typing.
+- A pairing link (`?token=` or `#token=` on any URL, and a `#chat=` handoff, a `/pair` link that carries the code as `/pair#token=<code>&chat=<id>`) signs the browser in without typing.
 - A code typed on the pairing screen signs the browser in; a wrong one shows an error.
 - A plain link opened on `/pair` in a browser that is already signed in asks before it replaces the session.
 
@@ -25,7 +25,7 @@ The pairing screen sends these and no others (`components/pair-screen.tsx`, `lib
 
 - One `GET /api/auth/session` per load of `/pair`, a link's included (a token link on `/pair` returns early from the load effect: still one GET in total), answering 200, and none after. A link on another URL sends that one GET too when signed out; signed in, a page other than `/pair` mounts no pairing screen, so a token there sends nothing. A by-hand run cannot see it through `act.mjs console` or the app log: unless a test or request capture observed the screen's traffic, the handover names successful requests unchecked.
 - On Pair with a typed code, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a wrong, expired or used one.
-- With a link (`?token=` or `#token=` on any URL, and a `#chat=` handoff), signed out: that one `GET /api/auth/session` answering 200 with `authenticated: false`, then, on load and with no click, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a bad one, with the same refusal text on the screen.
+- With a link (`?token=` or `#token=` on any URL, and a `#chat=` handoff on `/pair`), signed out: that one `GET /api/auth/session` answering 200 with `authenticated: false`, then, on load and with no click, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a bad one, with the same refusal text on the screen.
 - A plain link (`?token=` or `#token=`) opened on `/pair` in a signed-in browser: one `GET /api/auth/session`, then the confirm dialog and no POST. Cancel never posts. Accept posts `{ credential, replace: true }`: 200 for a valid code, 401 for a bad one. The dialog also shows when the session check itself fails, which is a defect on that request.
 - A `#chat=` handoff link opened in a signed-in browser: one `GET /api/auth/session`, then the target chat opens with no dialog and no POST. Signed out, a 409 on its POST (another tab signed in after the check) also opens the target chat, with no dialog.
 

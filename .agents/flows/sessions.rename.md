@@ -3,7 +3,7 @@
 - Starts as: paired, with data
 - Surface: the sidebar
 - Reader: browser
-- Code folders: `components/sidebar.tsx`, `components/sidebar-folders.tsx`, `src/core/session-folders.ts`, `src/server/source-organization.ts`, `src/store/source-organization.ts`, `app/api/graph/sources/`, `app/api/chats/`
+- Code folders: `components/sidebar.tsx`, `components/sidebar-folders.tsx`, `src/core/session-folders.ts`, `src/server/source-organization.ts`, `src/store/source-organization.ts`, `app/api/graph/sources/`, `app/api/chats/`, `components/sidebar-keyboard.ts`
 - Steps:
   1. Open a session row's menu (right-click, or focus the row and press Shift+F10).
   2. Press Rename (`ctx-rename`).

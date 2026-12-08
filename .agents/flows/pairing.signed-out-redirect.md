@@ -3,7 +3,7 @@
 - Starts as: not paired, empty
 - Surface: any page (`/`, `/chat/new`), rewritten to the pairing screen
 - Reader: browser
-- Code folders: `proxy.ts`, `app/pair/`, `components/pair-screen.tsx`
+- Code folders: `proxy.ts`, `app/pair/`, `components/pair-screen.tsx`, `src/server/auth.ts`
 - Steps:
   1. Open `/` with no session.
   2. Open `/chat/new` with no session.
