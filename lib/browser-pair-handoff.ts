@@ -42,3 +42,10 @@ export async function redeemBrowserCode(request: typeof fetch, credential: strin
 		body: JSON.stringify(replace ? { credential, replace: true } : { credential }),
 	});
 }
+
+export async function sessionExpiry(request: typeof fetch): Promise<string | null> {
+	const response = await request(PROTOCOL_ROUTES.session, { cache: "no-store", credentials: "same-origin" });
+	if (!response.ok) return null;
+	const session = (await response.json()) as { expiresAt?: string };
+	return session.expiresAt ?? null;
+}
