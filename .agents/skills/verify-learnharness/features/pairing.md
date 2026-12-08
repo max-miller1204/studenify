@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- A signed-out page request is rewritten to the pairing screen (`proxy.ts`); a signed-out request to an API route gets 401 (`/pair`, `/api/health`, `/api/auth/session`, `/api/auth/browser-session`, `/oauth/token` and the server-info path are public). The pairing screen itself sends no such request.
+- A signed-out page request is rewritten to the pairing screen (`proxy.ts`). Public paths (`/pair`, `/api/health`, `/api/auth/session`, `/api/auth/browser-session`, `/oauth/token`, the server-info path) answer without a login; every other API route answers 401 signed out.
 - A pairing link (`/pair#token=<code>`) signs the browser in without typing.
 - A code typed on the pairing screen signs the browser in; a wrong one shows an error.
 - A link opened in a browser that is already signed in asks before it replaces the session.
@@ -23,7 +23,7 @@ After pairing, the sidebar footer's Settings button shows and the page is the ho
 
 The pairing screen sends these and no others (`components/pair-screen.tsx`, `lib/browser-pair-handoff.ts`). A signed-out load of any page other than `/pair` shows the screen and sends nothing of its own.
 
-- On load of `/pair`, `GET /api/auth/session`, answering 200.
+- On load of `/pair`, exactly one `GET /api/auth/session`, answering 200, and none after. A by-hand run cannot see it through `act.mjs console` or the app log: unless a test or request capture observed the screen's traffic, the handover names successful requests unchecked.
 - On Pair with a typed code, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a wrong, expired or used one.
 - With a `/pair#token=<code>` link (any URL carrying the token), signed out: `GET /api/auth/session` answering 200 with `authenticated: false`, then, on load and with no click, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a bad one, with the same refusal text on the screen. A `#chat=<id>` handoff link does the same two requests.
 - A plain link opened in a signed-in browser: one `GET /api/auth/session`, then the confirm dialog and no POST. Cancel never posts. Accept posts `{ credential, replace: true }`: 200 for a valid code, 401 for a bad one. The dialog also shows when the session check itself fails, which is a defect on that request.

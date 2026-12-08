@@ -20,7 +20,7 @@ The status, headers and body of each answer against the spec: exact server-info 
 
 ## Requests
 
-These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. They use Node `fetch`, so the browser console and trace do not show them: capture the requests and statuses (curl, or the test's own log) with codes and tokens redacted, or name them unchecked in the handover.
+These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. They use Node `fetch`, so the browser console and trace do not show them. Running `tests/e2e/client-protocol.e2e.ts` is the check: its expects pin each status. A by-hand curl drive is judged against the spec (`docs/specs/client-protocol.md`), not this table.
 
 | Method and path | Status | Step |
 |---|---|---|

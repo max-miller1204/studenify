@@ -263,21 +263,28 @@ A flow passes only when all five hold. Each is read, never made true.
      button: on the mount of any composer that uses it (the home page, the
      new-session page, a chat, a plugin composer), when a dictation starts
      (the cached mint was cleared by the failed one), and again after a
-     dictation ends.
+     dictation ends. Only at those steps: never on `/pair` or any signed-out
+     page, where no dictation hook is mounted.
    - The client protocol's expected 401, 404, 409, 426 and 4xx on a reused
      code, each listed by method, path, status and step in the Requests
      section of [features/client-protocol.md](features/client-protocol.md).
      They apply only to a flow that drives that API; no blanket exemption.
      Those drives use Node `fetch`, so neither the browser console nor a trace
-     shows them: require a redacted request and status capture of them (curl,
-     or the test's own log), or name those requests unchecked in the handover.
+     shows them. Running `tests/e2e/client-protocol.e2e.ts` is the check: its
+     expects pin each status. A by-hand curl drive is judged against the spec
+     ([docs/specs/client-protocol.md](../../../docs/specs/client-protocol.md)),
+     not this table.
 
    The fake model's fallback reply and "Updates unavailable" are not requests
    ([shims.md](shims.md), `e2e.config.ts`).
 
-   The pairing screen sends `GET /api/auth/session` only on `/pair` and in the
-   link path (any other signed-out page sends no request of its own); it must
-   answer 200, so any other status is a defect. The link rows above
+   The pairing screen sends exactly one `GET /api/auth/session` per load of
+   `/pair`, none after, and none on any other signed-out page (a link adds its
+   own, per [features/pairing.md](features/pairing.md)); it must answer 200, so
+   any other status is a defect. A by-hand run cannot see a successful request
+   through `act.mjs console` or the app log: unless a test or a request capture
+   observed the pairing screen's traffic, the handover names successful
+   requests unchecked. The link rows above
    can be driven only by an e2e test or a charter that opens a link: this
    skill forbids opening `/pair#token=<code>` by hand (Sign in), and no test
    does today. A link carries a live code, so a link flow is NOT DRIVEN
@@ -327,10 +334,11 @@ or log lines). The Slack thread is told, with the issue's link.
   change, and so does a request the diff adds that the spec does not name; when
   no base instance was run, the handover says the baseline was not run. Only a
   defect shown on `main` is filed without failing the flow.
-- An empty Defects section says that every request, console line and log line
-  the run observed was matched against layer 4's lists. What the run could not
-  observe (a by-hand run sees no failed request that logs neither) is named as
-  unchecked in the handover.
+- An empty Defects section says that every console line and log line the run
+  observed, and every request a test or capture observed, was matched against
+  layer 4's lists. What the run could not observe (a by-hand run sees no failed
+  request that logs neither, and no successful request) is named as unchecked in
+  the handover.
 
 ## Evidence
 
@@ -516,8 +524,9 @@ spreads `e2e.config.ts` and gives its agents this context: "The local app has no
 scripted fake that only follows tests/e2e/support/scenarios/teach.json: a
 goal containing zz-e2e gets two file reads, one question and an
 acknowledgement; anything else gets 'zz-e2e fallback reply.' Not bugs: that
-fallback reply, the 503 from /api/stt/token (no dictation key), and
-'Updates unavailable' in the sidebar footer." Charters come from the feature
+fallback reply, and 'Updates unavailable' in the sidebar footer. A 503 from
+/api/stt/token (no dictation key) is expected only at the dictation-hook steps of
+layer 4, never on /pair or any signed-out page." Charters come from the feature
 map (`features/`); every charter there starts signed in, so pass
 `--session learner` and raise `--max-steps` and `--timeout` (defaults 8 steps,
 10 minutes). Output goes to `.e2e/bugbash/<slug>` (gitignored). A finding is a
