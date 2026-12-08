@@ -6,7 +6,7 @@ describe("pairing a browser", () => {
 	test("a signed-out page shows the pairing screen", async ({ app, screen }) => {
 		await app.open("/chat/new");
 
-		await expect(screen.getByRole("heading", "Pair this device")).toBeVisible({ timeout: 60_000 });
+		await expect(screen.getByRole("heading", "Pair this browser")).toBeVisible({ timeout: 60_000 });
 		await expect(screen.getByTestId("settings-entry")).not.toBeVisible();
 	});
 

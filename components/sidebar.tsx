@@ -268,8 +268,8 @@ export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
 export function sessionListEmptyMessage(query: string, kindFilter: SessionKindFilter): string {
-	if (query.trim()) return "No sessions match.";
-	if (kindFilter === "teach") return "No teaching sessions yet.";
+	if (query.trim()) return "No sessions match your search.";
+	if (kindFilter === "teach") return "You have no teaching sessions yet.";
 	if (kindFilter === "practice") return "No practice sessions yet.";
 	return "No sessions yet.";
 }

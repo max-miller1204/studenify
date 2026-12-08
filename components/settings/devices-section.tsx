@@ -160,7 +160,7 @@ export function DevicesSection() {
 	return (
 		<div data-testid="devices" className="flex flex-col gap-3">
 			<div className="flex flex-wrap gap-2">
-				<Button size="sm" data-testid="pair-open" onClick={() => setPairing(true)} disabled={pairing}>Create pairing link</Button>
+				<Button size="sm" data-testid="pair-open" onClick={() => setPairing(true)} disabled={pairing}>Make a pairing link</Button>
 				<Button size="sm" variant="secondary" data-testid="revoke-others" disabled={others === 0} onClick={() => void post("/api/auth/clients/revoke-others")}>Revoke all others</Button>
 			</div>
 			{pairing && <PairingLinkPanel onClose={() => { setPairing(false); void load(); }} />}

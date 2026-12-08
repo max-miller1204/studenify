@@ -3,7 +3,7 @@
 ## Sub-features
 
 - Models: the Strong, Cheap and Vision slots and the providers that fill them (custom endpoint, Claude Code, ChatGPT, Copilot, xAI).
-- Devices: the paired sessions, revoke, Create pairing link.
+- Devices: the paired sessions, revoke, Make a pairing link.
 - Appearance and the rest of the settings panes.
 
 ## How to get to it (user POV)

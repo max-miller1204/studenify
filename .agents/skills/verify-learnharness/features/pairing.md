@@ -9,11 +9,11 @@
 
 ## How to get to it (user POV)
 
-Open any page signed out, or a link from `npm run pair`, `lh pair`, or Settings → Devices → Create pairing link.
+Open any page signed out, or a link from `npm run pair`, `lh pair`, or Settings → Devices → Make a pairing link.
 
 ## Driving it with e2e
 
-`tests/e2e/pairing.e2e.ts` (signed out) and `tests/e2e/auth.setup.e2e.ts` (the `learner` session every signed-in test uses). Both fill the `pairing-code` secret (`e2e.config.ts`, `tests/e2e/support/instance.ts`), which mints a one-time code with `createPairingLink` (`selfhost/src/auth-store.ts`, the function `npm run pair` calls) in the instance's data folder, so the code stays out of `report.json` and traces. Locators: the heading "Pair this device", the textbox "Pairing code", the button "Pair", `pair-error`, and `settings-entry` as the signed-in landmark. No test opens `/pair#token=<code>`: a link puts the code in the URL, which reports record.
+`tests/e2e/pairing.e2e.ts` (signed out) and `tests/e2e/auth.setup.e2e.ts` (the `learner` session every signed-in test uses). Both fill the `pairing-code` secret (`e2e.config.ts`, `tests/e2e/support/instance.ts`), which mints a one-time code with `createPairingLink` (`selfhost/src/auth-store.ts`, the function `npm run pair` calls) in the instance's data folder, so the code stays out of `report.json` and traces. Locators: the heading "Pair this browser", the textbox "Pairing code", the button "Pair", `pair-error`, and `settings-entry` as the signed-in landmark. No test opens `/pair#token=<code>`: a link puts the code in the URL, which reports record.
 
 ## Proof
 

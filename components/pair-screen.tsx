@@ -135,10 +135,10 @@ export function PairScreen() {
 					if (credential) void submit(credential);
 				}}
 			>
-				<h1 className="text-lg font-medium">Pair this device</h1>
+				<h1 className="text-lg font-medium">Pair this browser</h1>
 				<p className="text-sm text-muted-foreground">
 					Open a pairing link, or enter its code. On the server machine, run <code className="font-mono text-foreground">lh pair</code>.
-					On a device that&apos;s already signed in, use Settings → Devices → Create pairing link.
+					On a device that&apos;s already signed in, use Settings → Devices → Make a pairing link.
 				</p>
 				<Input
 					data-testid="pair-code"

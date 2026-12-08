@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- The home page (`/`) shows the knowledge graph, "Start a session to begin learning." when empty, Chains, and "Extract files…".
+- The home page (`/`) shows the knowledge graph, "Start a session to start learning." when empty, Chains, and "Extract files…".
 - Extract files imports notes into the graph.
 
 ## How to get to it (user POV)

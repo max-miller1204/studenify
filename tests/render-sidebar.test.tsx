@@ -144,7 +144,7 @@ describe("SessionRow practice badge (practice sessions, 2026-10-04)", () => {
 
 describe("sessionListEmptyMessage", () => {
 	it("names the filtered kind when the list is empty and there is no search", () => {
-		assert.equal(sessionListEmptyMessage("", "teach"), "No teaching sessions yet.");
+		assert.equal(sessionListEmptyMessage("", "teach"), "You have no teaching sessions yet.");
 		assert.equal(sessionListEmptyMessage("", "practice"), "No practice sessions yet.");
 		assert.equal(sessionListEmptyMessage("", "all"), "No sessions yet.");
 		assert.equal(sessionListEmptyMessage("   ", "practice"), "No practice sessions yet.");
@@ -152,7 +152,7 @@ describe("sessionListEmptyMessage", () => {
 
 	it("a search with no hits says no match, whatever the filter", () => {
 		for (const kind of ["teach", "practice", "all"] as const) {
-			assert.equal(sessionListEmptyMessage("sky", kind), "No sessions match.");
+			assert.equal(sessionListEmptyMessage("sky", kind), "No sessions match your search.");
 		}
 	});
 });
