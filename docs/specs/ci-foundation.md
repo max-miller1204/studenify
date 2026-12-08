@@ -32,7 +32,7 @@ Triggers unchanged: `push` to `main`, `pull_request`, `workflow_dispatch`.
 
 Concurrency (T3, adopted): `group: ci-${{ github.event.pull_request.number || github.sha }}`, `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. A new push to a PR cancels the older run; runs on `main` are never cancelled.
 
-Jobs, all on `ubuntu-24.04` unless noted:
+Jobs, all on `ubuntu-26.04` unless noted:
 
 | Job id | Name | Needs | Runs when | Does |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ Jobs, all on `ubuntu-24.04` unless noted:
 | `typecheck` | Typecheck | `changes` | `typecheck != false` | install, `npm run typecheck` |
 | `test` | Test (1..5) | `changes` | `test != false` | matrix `shard: [1, 2, 3, 4, 5]`, `fail-fast: false`; install, Electron cache, `NODE_ENV=test npx tsx --test --test-shard=${shard}/5 tests/*.test.ts tests/*.test.tsx` |
 | `selfhost` | Launcher tests | `changes` | `selfhost != false` | checkout + setup-node only (the launcher uses Node built-ins), `node --test selfhost/tests/*.test.ts` |
-| `standalone` | Standalone (platform) | `changes` | `standalone != false` | Same matrix and steps as today (macos-15, windows-2025, ubuntu-24.04), plus the caches below |
+| `standalone` | Standalone (platform) | `changes` | `standalone != false` | Same matrix and steps as today (macos-15, windows-2025, ubuntu-26.04), plus the caches below |
 | `check` | Check | all of the above | `always()` | T3's aggregator (below) |
 
 `npm test` in `package.json` stays as it is for local use; the shard command in CI is the same command plus `--test-shard`. (Verified locally: `tsx --test --test-shard=1/200 ...` runs only its slice.)
@@ -74,7 +74,7 @@ The classifier gets a small `node:test` suite (`.github/scripts/ci-changes.test.
 
 **Dependencies.** A local composite action, `.github/actions/setup-deps`, used by every job that installs:
 - `actions/setup-node@v7` with Node 26 and no npm store cache (restoring the multi-GB `~/.npm` would cost every job time the `node_modules` cache already saves).
-- Restore a cache of `node_modules` plus `plugins/*/node_modules`, keyed exactly on `runner.os`, `runner.arch`, the Node version and the hash of the root and plugin `package.json` and `package-lock.json` files (the manifests too, so a `package.json` out of sync with its lockfile misses and `npm ci` refuses it, as it would cold). No restore-keys: a hit is byte-for-byte what `npm ci` would produce from that lockfile, a miss runs the full install.
+- Restore a cache of `node_modules` plus `plugins/*/node_modules`, keyed exactly on `runner.os`, the runner image (`ImageOS`, so an install from one Ubuntu release is never restored on another), `runner.arch`, the Node version and the hash of the root and plugin `package.json` and `package-lock.json` files (the manifests too, so a `package.json` out of sync with its lockfile misses and `npm ci` refuses it, as it would cold). No restore-keys: a hit is byte-for-byte what `npm ci` would produce from that lockfile, a miss runs the full install.
 - On a miss: `npm ci` and `npm run plugins:setup`, then save the cache immediately (before anything runs, so no build or test output gets into it). PRs save only when based on `main` (T3's rule for its store cache).
 - On a hit: only regenerate each plugin's `.sdk` types (the `sdk` script `plugins:setup` already runs), because they come from repo source, not from the lockfile. This needs a `--sdk-only` flag on `scripts/setup-plugins.mjs`. `--sdk-only` also recreates each plugin lockfile's `link: true` entries (`node_modules/learnharness-plugin-api -> .sdk`): npm makes them relative symlinks on POSIX but junctions with absolute targets on Windows, which a Windows cache restore loses (it broke `next build` on main at 5662560 with `Cannot find module 'learnharness-plugin-api'`). They are relinked the way npm would, and setup fails if a link doesn't resolve. The key prefix moved to `deps-v2` so no entry saved before this fix is reused.
 
