@@ -18,7 +18,7 @@ Arrange sessions through the composer (teaching-session.md) and drive the row wi
 
 ## Proof
 
-After a delete: no row, `GET /api/chats/<id>` answers 404, and no file in the data folder. After a turn on an older session, it moves to the top.
+After a delete: no row, and no file in the data folder. `GET /api/chats/<id>` for that exact session answers 404: that request, with that status, is expected after the delete and only for that id. After a turn on an older session, it moves to the top.
 
 ## Charters
 

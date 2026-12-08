@@ -26,9 +26,10 @@ The pairing screen sends these and no others (`components/pair-screen.tsx`, `lib
 - On load of `/pair`, `GET /api/auth/session`, answering 200.
 - On Pair with a typed code, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a wrong, expired or used one.
 - With a `/pair#token=<code>` link (any URL carrying the token), signed out: `GET /api/auth/session` answering 200 with `authenticated: false`, then, on load and with no click, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a bad one, with the same refusal text on the screen. A `#chat=<id>` handoff link does the same two requests.
-- A link opened in a signed-in browser: one `GET /api/auth/session`, then the confirm dialog and no POST. Cancel never posts. Accept posts `{ credential, replace: true }`: 200 for a valid code, 401 for a bad one. Also the dialog shows when the session check itself fails, which is a defect on that request.
+- A plain link opened in a signed-in browser: one `GET /api/auth/session`, then the confirm dialog and no POST. Cancel never posts. Accept posts `{ credential, replace: true }`: 200 for a valid code, 401 for a bad one. The dialog also shows when the session check itself fails, which is a defect on that request.
+- A `#chat=<id>` handoff link opened in a signed-in browser: one `GET /api/auth/session`, then the target chat opens with no dialog and no POST.
 
-The expected 401s are the POST's, at three steps: the Pair button, the link's automatic post on load, and the confirm dialog's accept. No 409 is expected: a plain link in a signed-in browser stops at the dialog and sends no POST, accept skips the 409 with `replace: true`, and a `#chat=` link in a signed-in browser never posts. The 409 is reachable only when the session becomes active between the check and the post (a pairing in another tab), or when the session check on `/pair` failed, which is its own defect. A typed code on `/pair` in a signed-in browser is redirected away by that check. The link rows can be driven only by a test or charter that opens a link: the skill forbids opening one by hand, and no test does today.
+The expected 401s are the POST's, at three steps: the Pair button, the link's automatic post on load, and the confirm dialog's accept. A 409 on the POST is expected only in a flow that deliberately signs the browser in from another tab between the session check and the POST (the race), with 200 or 409 as `docs/specs/login-pairing.md` says. It is a defect in an ordinary signed-in link step and with `replace: true`. A typed code on `/pair` in a signed-in browser is redirected away by the session check. The link rows can be driven only by a test or charter that opens a link and keeps the code out of artifacts (the URL redacted); otherwise they are NOT DRIVEN. The skill forbids opening one by hand, and no test does today.
 
 Any other request from the screen, or any other failure, is a defect.
 
@@ -36,7 +37,7 @@ Any other request from the screen, or any other failure, is a defect.
 
 ```
 pair-edge|web|fuzzer|Starting signed out at /pair, enter the pairing code empty, with spaces, lowercase, with the dashes missing, and 300 characters long; report any input that signs in when it should not, or an error that is missing or misleading
-pair-relink|web|default|Signed in (--session learner), open /pair and then a fresh pairing link; report a session replaced without asking or a confirm dialog whose Cancel still signs in
+pair-relink|web|default|Signed in (--session learner), open /pair and then a fresh pairing link, only where the runner keeps the link's code out of artifacts (else NOT DRIVEN); report a session replaced without asking or a confirm dialog whose Cancel still signs in
 ```
 
 ## Gotchas

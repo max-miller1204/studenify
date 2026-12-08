@@ -234,10 +234,15 @@ A flow passes only when all five hold. Each is read, never made true.
    A failed request (any 4xx or 5xx, or no response received) is a defect
    unless it is on the expected list below, matched on its method, its exact
    path, its status and the step that sends it. A 3xx is judged by the flow's
-   spec. Nothing else is expected: not a 401 or 404 on another path, not the
-   same status on a listed path at another step, and never a request to a
-   route that does not exist (find the route in `app/` or `src/server/` when a
-   path is new to you). Any 401 that is not on the list is a defect.
+   spec. The lists are the ones below (pairing, stt, client protocol) plus any
+   the feature file of the flow being driven names in its Proof or Requests,
+   each still matched on method, path, status and step (for example
+   [features/session-list.md](features/session-list.md): `GET /api/chats/<id>`
+   answers 404 after that exact session is deleted). Nothing else is
+   expected: not a 401 or 404 on another path, not the same status on a listed
+   path at another step, and never a request to a route that does not exist
+   (find the route in `app/` or `src/server/` when a path is new to you). Any
+   401 that is not on the list is a defect.
 
    - `POST /api/auth/browser-session` answering 401, sent by the pairing
      screen when it holds a wrong, expired or used code and only then, at one
@@ -246,19 +251,26 @@ A flow passes only when all five hold. Each is read, never made true.
      found no session); the confirm dialog's accept button, which posts with
      `replace: true`. The refusal text on the screen goes with it
      ([features/pairing.md](features/pairing.md)). The same request answering
-     200 is a valid code. A 409 on it is not on the list: a plain link opened
-     in a signed-in browser stops at the confirm dialog after one
-     `GET /api/auth/session` and posts nothing, Cancel never posts, and accept
+     200 is a valid code. A 409 on it is expected only in a flow that
+     deliberately signs the browser in from another tab between the session
+     check and the POST (the race), where the spec decides 200 or 409
+     ([docs/specs/login-pairing.md](../../../docs/specs/login-pairing.md)). In
+     any other step it is a defect: a plain link in a signed-in browser stops
+     at the confirm dialog and posts nothing, Cancel never posts, and accept
      sends `replace: true`, which skips the 409.
    - `GET /api/stt/token` answering 503 with no Deepgram key, sent by the
      dictation hook (`components/dictation.tsx`), not only by the dictation
      button: on the mount of any composer that uses it (the home page, the
-     new-session page, a chat, a plugin composer), and again after a dictation
-     ends.
+     new-session page, a chat, a plugin composer), when a dictation starts
+     (the cached mint was cleared by the failed one), and again after a
+     dictation ends.
    - The client protocol's expected 401, 404, 409, 426 and 4xx on a reused
      code, each listed by method, path, status and step in the Requests
      section of [features/client-protocol.md](features/client-protocol.md).
      They apply only to a flow that drives that API; no blanket exemption.
+     Those drives use Node `fetch`, so neither the browser console nor a trace
+     shows them: require a redacted request and status capture of them (curl,
+     or the test's own log), or name those requests unchecked in the handover.
 
    The fake model's fallback reply and "Updates unavailable" are not requests
    ([shims.md](shims.md), `e2e.config.ts`).
@@ -268,8 +280,8 @@ A flow passes only when all five hold. Each is read, never made true.
    answer 200, so any other status is a defect. The link rows above
    can be driven only by an e2e test or a charter that opens a link: this
    skill forbids opening `/pair#token=<code>` by hand (Sign in), and no test
-   does today. A flow that needs one without such a test is NOT DRIVEN for
-   that row.
+   does today. A link carries a live code, so a link flow is NOT DRIVEN
+   unless the runner keeps the code out of every artifact (the URL redacted).
 
    Before you start a flow, write down the requests its steps should send. A
    request in the console or log that is on neither your written list nor the
@@ -308,9 +320,13 @@ or log lines). The Slack thread is told, with the issue's link.
   FAIL, never PASS with the defect listed beside it. A defect counts as in the
   change unless the verifier shows otherwise: it repeats the same drive at the
   base commit (a `main` worktree) and captures the same defect there, with
-  that evidence in the verdict. Anything it cannot show on `main` counts as in
-  the change, and so does a request the diff adds that the spec does not name.
-  Only a defect shown on `main` is filed without failing the flow.
+  that evidence in the verdict. The base instance is provisioned in Setup (a
+  second port, a `main` worktree the builder built before the verifier
+  starts) when the run has any doubt: a by-hand verifier cannot set one up
+  after its first Act step. Anything it cannot show on `main` counts as in the
+  change, and so does a request the diff adds that the spec does not name; when
+  no base instance was run, the handover says the baseline was not run. Only a
+  defect shown on `main` is filed without failing the flow.
 - An empty Defects section says that every request, console line and log line
   the run observed was matched against layer 4's lists. What the run could not
   observe (a by-hand run sees no failed request that logs neither) is named as

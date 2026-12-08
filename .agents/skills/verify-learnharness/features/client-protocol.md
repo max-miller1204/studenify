@@ -20,11 +20,11 @@ The status, headers and body of each answer against the spec: exact server-info 
 
 ## Requests
 
-These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. `pair()` runs first in every flow.
+These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. They use Node `fetch`, so the browser console and trace do not show them: capture the requests and statuses (curl, or the test's own log) with codes and tokens redacted, or name them unchecked in the handover.
 
 | Method and path | Status | Step |
 |---|---|---|
-| `POST /oauth/token` | 400 (`invalid_grant`) | `pair()`: the second exchange of the same one-time code, in every flow |
+| `POST /oauth/token` | 400 (`invalid_grant`) | `pair()`: the second exchange of the same one-time code, in each flow that calls `pair()` (not the server-info flow) |
 | `GET /api/health`, `GET /api/auth/session`, `GET /api/chats`, `GET /pair`, `GET /chat/new`, `POST /oauth/token` | 426 | version matrix: header `X-LearnHarness-Protocol` of `2`, `0`, `1.0`, `abc` or empty, signed out and with the bearer |
 | `GET /api/chats` | 401 | no bearer, header absent or `1`; also `?protocol=2` (the query applies to the two streams only); also `Authorization: Bearer nope` with header `1` |
 | `GET /api/chats` | 426 | the bearer with header `2` |
