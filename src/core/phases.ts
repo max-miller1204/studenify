@@ -1,3 +1,6 @@
+import { posedPluginQuestionOfPart } from "./tool-parts.ts";
+import { readPluginQuestionMessageAnnotation } from "./plugin-questions.ts";
+
 /**
  * Teaching-session phases derived sequentially from transcript events,
  * not from plan-tree occupancy or an explicit plan-acceptance flag:
@@ -11,10 +14,6 @@
  * dividers use the same event boundaries; presenting a plan alone does not
  * advance the displayed phase to teach.
  */
-
-import { posedPluginQuestionOfPart } from "./tool-parts.ts";
-import { readPluginQuestionMessageAnnotation } from "./plugin-questions.ts";
-
 /** The three phases of a session, as the picker / header / dividers see them. */
 export type Phase3 = "probe" | "plan" | "teach";
 
