@@ -229,6 +229,22 @@ describe("the repo's ESLint config", () => {
 		assert.deepEqual(await lint("src/client-protocol/x.ts", 'export type { ChatInput } from "../core/input-events.ts";\n'), []);
 	});
 
+	it("holds components/, app/, src/core and src/agent to their layers", async () => {
+		const rules = async (filePath: string, code: string) => (await lint(filePath, code)).map(message => message.ruleId);
+		const restricted = ["import/no-restricted-paths"];
+		assert.deepEqual(await rules("components/x.tsx", 'import { readSettingsRecord } from "@/src/server";\nexport const read = readSettingsRecord;\n'), restricted);
+		assert.deepEqual(await rules("components/x.tsx", 'import * as chats from "@/src/store/chats.ts";\nexport { chats };\n'), restricted);
+		assert.deepEqual(await rules("components/x.tsx", 'import { resolveSettings } from "@/src/core";\nexport { resolveSettings };\n'), []);
+		assert.deepEqual(await rules("app/x/page.tsx", 'import * as chats from "@/src/store/chats.ts";\nexport { chats };\n'), restricted);
+		assert.deepEqual(await rules("app/x/page.tsx", 'import * as search from "@/src/agent/chatgpt-search.ts";\nexport { search };\n'), restricted);
+		assert.deepEqual(await rules("app/x/page.tsx", 'import { readSettingsRecord } from "@/src/server";\nexport const read = readSettingsRecord;\n'), []);
+		assert.deepEqual(await rules("src/core/x.ts", 'import * as chats from "../store/chats.ts";\nexport { chats };\n'), restricted);
+		assert.deepEqual(await rules("src/core/x.ts", 'import * as auth from "../server/auth.ts";\nexport { auth };\n'), restricted);
+		assert.deepEqual(await rules("src/core/x.ts", 'import * as search from "../agent/chatgpt-search.ts";\nexport { search };\n'), restricted);
+		assert.deepEqual(await rules("src/agent/x.ts", 'import * as auth from "../server/auth.ts";\nexport { auth };\n'), restricted);
+		assert.deepEqual(await rules("src/agent/x.ts", 'import * as chats from "../store/chats.ts";\nexport { chats };\n'), restricted);
+	});
+
 	it("bans react-dom/client in browser and SDK source in every import form", async () => {
 		const createRoot = 'import { createRoot } from "react-dom/client";\nexport { createRoot };\n';
 		for (const file of ["components/x.tsx", "lib/x.ts", "app/x/page.tsx", "src/core/x.ts", "src/client-protocol/x.ts"]) {
