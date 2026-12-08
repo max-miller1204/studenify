@@ -1,17 +1,4 @@
-/**
- * The background service and the ~/.local/bin/lh shim (modeled on T3 Code's
- * ~/.config/systemd/user/t3code.service, its launchd agent and ~/.local/bin/t3).
- *
- * Linux: a systemd user unit whose ExecStart names one version's launcher.
- * It's repointed only after a commit (T3's repointServiceUnit), so the
- * running launcher is never replaced mid-update.
- *
- * macOS: a launchd agent (docs/specs/macos-selfhost.md) whose
- * ProgramArguments name the shim instead. launchd keeps the plist it loaded
- * and restarts that command until the next bootstrap, so a version path
- * would bring back the old launcher; the shim is repointed at the same
- * moments the systemd unit is.
- */
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -95,7 +82,6 @@ export function writeUnit(home: string, version: string, name: string = serviceN
 	writeFileDurably(unitPath(name), renderUnit(home, version, name));
 }
 
-/** Best-effort repoint + daemon-reload (T3 treats this as reconciliation, not a gate). */
 export function repointService(home: string, version: string, name: string = serviceName(), platform: string = process.platform): string | undefined {
 	try {
 		if (platform === "darwin") {
@@ -180,11 +166,6 @@ export function plistPath(name: string = serviceName()): string {
 	return path.join(os.homedir(), "Library", "LaunchAgents", `${launchdLabel(name)}.plist`);
 }
 
-/**
- * The service's PATH (T3's environmentPath): launch agents don't get your
- * shell's PATH, so take the one `lh up` runs with, minus version folders
- * (they change at every update), then Homebrew and the system folders.
- */
 export function launchdPath(home: string, inherited: string = process.env.PATH ?? ""): string {
 	const versions = layout(home).versions + path.sep;
 	const printable = (dir: string) => Array.from(dir).every((c) => c.charCodeAt(0) >= 0x20);
@@ -194,7 +175,6 @@ export function launchdPath(home: string, inherited: string = process.env.PATH ?
 
 const xml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/** T3's plist keys; ExitTimeOut matches the systemd unit's TimeoutStopSec. */
 export function renderPlist(home: string, name: string = serviceName(), environmentPath: string = launchdPath(home)): string {
 	const dirs = layout(home);
 	const env: Array<[string, string]> = [
@@ -258,15 +238,7 @@ function launchdManager(name: string): ServiceManager {
 	const target = `${domain}/${label}`;
 	const file = plistPath(name);
 	const loaded = () => launchctl("print", target).ok;
-	// Unloaded jobs reject bootout; bootout --wait (T3) waits through ExitTimeOut.
 	const stop = (): ServiceResult => (loaded() ? launchctl("bootout", "--wait", target) : { ok: true, stdout: "", stderr: "" });
-	/**
-	 * Every start is a fresh bootstrap, so a rewritten plist always takes
-	 * effect: a loaded job (running, crash-looping or throttled) is booted out
-	 * first. A persisted `launchctl disable` (from `lh down`) refuses
-	 * bootstrap, so it is cleared first, as T3 does; like `systemctl start`,
-	 * starting by hand turns the service back on.
-	 */
 	const start = (): ServiceResult => {
 		const stopped = stop();
 		if (!stopped.ok) return stopped;

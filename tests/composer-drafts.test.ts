@@ -1,11 +1,3 @@
-/**
- * Issue #347: a composer draft is kept per session (lib/composer-drafts.ts,
- * after T3 Code's composerDraftStore.ts), so it survives navigating away and
- * back. Stored data is read tolerantly: anything missing, corrupt or of
- * another shape gives an empty draft, never an error. A sent message's draft
- * and a deleted session's draft are cleared, and another tab's drafts for
- * other sessions are never lost.
- */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 

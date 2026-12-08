@@ -1,16 +1,4 @@
-/**
- * TUTOR CITATIONS (2026-10-31; design follows T3 Code's assistant citations,
- * MIT): a citation is an ordinary markdown link inside the learner's plain
- * text, so drafts, the clipboard and the saved record carry it with no
- * separate store. Only the wire (toLlmMessages) and the document renderers
- * (compaction summary input, session markdown) rewrite it.
- *
- * The selector is a W3C-style text quote: the exact selected text plus its
- * UTF-16 offsets into the whitespace-normalised message text and up to 32
- * units of normalised context on each side. Re-finding a quote prefers the
- * context and never guesses between equal candidates.
- */
-
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export const CITATION_MAX_TEXT_LENGTH = 8_000;
 export const CITATION_MAX_COMMENT_LENGTH = 8_000;
 export const CITATION_CONTEXT_LENGTH = 32;

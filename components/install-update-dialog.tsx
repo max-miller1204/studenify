@@ -1,13 +1,5 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use client";
-
-/**
- * The install confirm dialog (docs/specs/t3-style-updates.md, section 5 and
- * revision PR 3): T3 Code's text and nothing more (owner, 2026-11-20).
- * Wording from T3 Code's getDesktopUpdateInstallConfirmationMessage
- * (apps/web/src/components/desktopUpdate.logic.ts:180-197 at df09ced7, MIT,
- * Copyright (c) 2026 T3 Tools Inc.). Opened by the sidebar update control
- * and Settings > Install, on both transports.
- */
 
 import { useRef, type RefObject } from "react";
 import { HostDialog } from "@/components/host-dialog";

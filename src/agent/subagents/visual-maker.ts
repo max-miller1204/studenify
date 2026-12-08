@@ -14,39 +14,6 @@ import { annotationPlacementProblem } from "./annotation-svg.ts";
 import { getHeadless, type HeadlessApi } from "./headless.ts";
 import { streamOnce, toolTextResult } from "./pi-run.ts";
 
-/**
- * The visual-maker sub-agent: authors ONE precise SVG from a
- * brief, renders it to a PNG with the same rasterizer the transcript
- * will use, LOOKS at the
- * result, and iterates until correct — a direct port of the vault POC's
- * svg-maker doctrine ("the one rule that matters: verify by looking").
- *
- * LOOP SHAPE (decided in the W6 brief): hand-rolled with generateText + a
- * messages array, because the loop must feed an IMAGE back to the model after
- * each render. write_svg / render_svg are declared WITHOUT execute — when the
- * model calls them generateText stops with the tool calls, and this loop
- * appends the tool results itself, followed by a user message containing the
- * rendered PNG as a file part ("Here is the current render"). ToolLoopAgent's
- * execute-tool plumbing can't express that image-in-the-loop shape cleanly.
- *
- * Doctrine enforcement in code: if the model tries to finish while the
- * current SVG has never been rendered (or changed since its last render), the
- * loop renders it anyway, shows the image, and asks the model to look before
- * finishing. Nothing is delivered without having been looked at.
- *
- * Failure semantics mirror the demo-builder: { svg: "", notes: "FAILED: …" }.
- *
- * IMAGE MODE (issue #363): with a learner image the maker annotates it
- * instead. The model sees the picture and places it with a placeholder
- * href (LEARNER_IMAGE_HREF); the loop embeds bytes only for rendering.
- * Delivered SVGs retain the placeholder and a session snapshot reference.
- * The maker receives native image content, never base64 in SVG text/edits.
- *
- * PDF MODE: with a PDF page the maker first sees the whole page, crops the
- * figure the brief names with crop_page (re-rendered from the PDF, then
- * shown back), and annotates the crop exactly as in image mode.
- */
-
 export interface VisualMakerInput {
 	brief: string;
 	image?: LearnerImage;

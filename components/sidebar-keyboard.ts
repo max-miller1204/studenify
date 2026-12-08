@@ -1,23 +1,4 @@
-/**
- * Keyboard focus through the sidebar's session list (issue #302), after T3
- * Code's sidebar (pingdotgg/t3code, MIT,
- * apps/web/src/components/sidebar/SidebarThreadRow.tsx at f9b19a7f): every row
- * is its own focus stop (a button with a visible focus ring), reached in
- * document order with Tab and Shift+Tab, opened with Enter or Space, and its
- * context menu opens from the keyboard (the Menu key or Shift+F10).
- *
- * LearnHarness has no native Tab (docs/keyboard.md: Tab cycles text fields,
- * Shift+Tab the thinking level; interaction-layers.tsx prevents the browser's
- * default), so the list moves focus itself, as the update pill's notes do
- * (sidebar-update-pill.tsx): Tab from the sessions search enters the first
- * row (or the row the search's ↑/↓ walked to), Tab and Shift+Tab walk the
- * rows, Shift+Tab on the first row returns to the search, and Tab on the last
- * row enters the footer. The list's Tab and Shift+Tab, and plain
- * Enter, Space and arrows on a row, don't reach the app's shortcuts or an
- * open question dock. A Tab an open plugin question dock already claimed, or
- * one typed during IME composition, stays the dock's (keyboard-shortcuts.tsx
- * skips those too).
- */
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at f9b19a7f. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { composingQuestionKey, pluginQuestionKeySuppressed } from "./plugin-question-keys.ts";
 import { buttonKeepsNativeEnter, setPointerFocusedSidebarControl } from "./enter-submits";
 
@@ -74,8 +55,6 @@ export function tabThroughList(event: TabEvent, list: Element | null, search: HT
 	return true;
 }
 
-/** Footer order follows T3: Settings, then update.
- * https://github.com/pingdotgg/t3code/blob/df09ced7688dec80a9c66c80181144cfb50f62ce/apps/web/src/components/sidebar/SidebarChrome.tsx#L270-L311 */
 export function footerStops(footer: Element | null): HTMLElement[] {
 	if (!footer) return [];
 	return Array.from(footer.querySelectorAll<HTMLElement>('[data-testid="settings-entry"], [data-testid="update-pill"], [data-testid="update-capsule-button"], [data-testid="update-capsule-action"]'))
@@ -154,11 +133,6 @@ export function trackInputModality(target: EventTarget = window): () => void {
 	};
 }
 
-/** T3's final-focus rule (finalFocus by close type): a menu, field or dialog
- *  gives focus back to its row only when it closes from the keyboard. A
- *  pointer close leaves focus where the pointer put it, whatever opened it,
- *  so a click on the transcript never leaves a row focused for the next
- *  Enter. */
 export const closedFromKeyboard = (): boolean => lastInput === "keyboard";
 
 export function footerKeepsNativeEnter(target: HTMLElement): boolean {
@@ -224,11 +198,6 @@ export function releaseRowAfterPointerClose(row: HTMLElement | null, doc: Docume
 	doc.addEventListener("pointerdown", end, true);
 }
 
-/** Close a row's context menu. When focus was in it and it is closing from
- *  the keyboard (closedFromKeyboard), focus goes back to the row, as T3's
- *  context menus give it back. MenuShell popups leave focus return to their
- *  owner (docs/dialog-overlay-contract.md). Focus that went somewhere real
- *  meanwhile stays: Rename's field, a new subfolder's field. */
 export function closeMenuToRow(menuTestid: string, row: HTMLElement | null, close: () => void): void {
 	const menu = document.querySelector(`[data-testid="${menuTestid}"]`);
 	const focusInMenu = !!menu && menu.contains(document.activeElement);

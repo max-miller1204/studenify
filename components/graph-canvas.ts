@@ -81,8 +81,6 @@ export interface RendererCallbacks {
 	onCommit: (positions: Record<string, Position>) => void;
 }
 
-// ─── Constants (ported verbatim from the sigma view) ────────────────────────
-
 const LABEL_SIZE = 12;
 const LABEL_WEIGHT = "500";
 
@@ -341,8 +339,6 @@ export function pickNearest<T extends { id: string; x: number; y: number }>(
 	}
 	return best;
 }
-
-// ─── Canvas text helpers (ported verbatim) ─────────────────────────────────
 
 function rgbaFromHex(hex: string, alpha: number): string {
 	const r = Number.parseInt(hex.slice(1, 3), 16);
@@ -782,8 +778,6 @@ export class GraphCanvasRenderer {
 		if (nodeId === this.hoverId && this.hoverTarget === (nodeId ? 1 : 0)) return;
 		this.hoverId = nodeId;
 		if (nodeId) this.hoverNode = this.nodeById.get(nodeId) ?? null;
-		// Rebase the animation from the CURRENT fade: rapid hover toggles
-		// glide instead of snapping (ported from the sigma-era behavior).
 		this.hoverFrom = this.hoverFade;
 		this.hoverTarget = nodeId ? 1 : 0;
 		this.hoverStart = performance.now();

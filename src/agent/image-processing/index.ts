@@ -1,4 +1,4 @@
-// Ported from @earendil-works/pi-coding-agent 1.1.0, dist/utils/image-process.js (MIT).
+// Ported from pi-coding-agent 1.1.0 (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import { convertImageBytesToPng } from "./convert.mjs";
 import { formatDimensionNote, resizeImage } from "./resize.ts";
 import type { ProcessImageOptions, ProcessImageResult } from "./types.ts";

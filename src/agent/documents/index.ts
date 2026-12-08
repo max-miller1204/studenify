@@ -3,23 +3,6 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { MAX_INPUT, TRUNCATED } from "./document-text.mjs";
 
-/**
- * The document converter layer (docs/specs/document-converters.md): one
- * entry point for every caller that needs the text of an Office,
- * OpenDocument, RTF, EPUB or Jupyter file. `read` uses it today; the
- * Extract files import route (roadmap item 26) calls the same two
- * functions with the uploaded bytes:
- *
- *   const format = detectDocumentFormat(file.name, bytes);
- *   if (format) text = (await convertDocument(bytes, format)).text;
- *
- * The extraction itself is T3 Code's converter (./document-text.mjs, MIT)
- * run in a child process with T3's limits: two at once, 15 s, 192 MB heap.
- * A process, not a worker thread: an out-of-memory inside a Node worker
- * thread can abort the whole server, while a child only takes itself down.
- * Results (and rejections) are cached in memory by content hash.
- */
-
 export const DOCUMENT_FORMATS = ["docx", "xlsx", "pptx", "odt", "ods", "odp", "rtf", "epub", "ipynb"] as const;
 export type DocumentFormat = (typeof DOCUMENT_FORMATS)[number];
 export const MAX_DOCUMENT_BYTES: number = MAX_INPUT;
@@ -175,10 +158,6 @@ const MAX_REPLY_BYTES = 8 * 1024 * 1024;
 async function runWorker(bytes: Uint8Array, format: DocumentFormat, signal?: AbortSignal): Promise<WorkerReply> {
 	signal?.throwIfAborted();
 	documentStats.workerRuns++;
-	// Same packaging contract as the image worker: unbundled .mjs files traced
-	// at this cwd-relative path (next.config.ts outputFileTracingIncludes).
-	// process.execPath is Node, or the Electron binary in the desktop app,
-	// which ELECTRON_RUN_AS_NODE turns into Node (T3's spawn, adopted).
 	const child = spawn(process.execPath, [path.join(process.cwd(), "src/agent/documents/document-text-worker.mjs"), `.${format}`], {
 		stdio: ["pipe", "pipe", "pipe"],
 		windowsHide: true,

@@ -24,8 +24,6 @@ export function createNotesImportQueue(post: (files: readonly File[], group?: st
 		snapshot = { importing: active > 0 || pending.length > 0, errors: ordered(failures), notices: ordered(notices), completion: snapshot.completion + Number(completed) };
 		for (const listener of [...listeners]) listener();
 	};
-	// Normalize a synchronously throwing transport to the same async settlement.
-	// HEIC photos become JPEG here, just before upload (T3's attachment flow).
 	const send = async (file: File) => {
 		if (!isHeicImageFile(file)) return post([file]);
 		const converted = await convertHeicToJpeg(file);

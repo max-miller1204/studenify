@@ -1,10 +1,3 @@
-/**
- * The nightly release body (docs/specs/t3-style-updates.md, revision PR 2):
- * runs the real "Release notes" step of .github/workflows/nightly.yml with
- * bash, in a scratch folder with a notes.json, and reads the notes.md it
- * writes the way the desktop reads a GitHub release body
- * (electron/release-notes.cjs, the T3 parser).
- */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";

@@ -156,6 +156,7 @@ Secrets in CI are under `/.github/` (environments, `workflow-secrets.test.cjs`).
 
 - `**/*LICENSE*`: every license file: the root AGPL-3.0 `LICENSE`, the plugins' licenses, and those of vendored code.
 - `**/THIRD-PARTY.md`: third-party notices.
+- `/THIRD_PARTY_NOTICES.md`: the full MIT notices of the upstreams that ported source files credit in their headers.
 - `**/licenses/`: bundled license texts and notices.
 
 ### `.github/` and the gate

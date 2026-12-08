@@ -8,8 +8,6 @@ const SERVER_INFO_PATH = "/.well-known/learnharness/server";
 const TOKEN_PATH = "/oauth/token";
 const SESSION_PATH = "/api/auth/session";
 const PAIRING_CODE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/;
-// Like T3's bootstrap retry: a server that is starting or restarting
-// answers with a network error or a gateway status for a moment.
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 const retryTiming = { windowMs: 15000, stepMs: 500 };
 

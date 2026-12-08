@@ -1,9 +1,3 @@
-/**
- * Release notes and What's new (docs/specs/t3-style-updates.md): the data
- * folder records (src/server/update-records.ts), the release-time script's
- * pure parts (scripts/generate-release-notes.ts) and the Electron port of
- * T3's notes normalizer (electron/release-notes.cjs).
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { createRequire } from "node:module";

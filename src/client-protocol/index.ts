@@ -1,26 +1,4 @@
-/**
- * The LearnHarness client protocol (roadmap item 21,
- * docs/specs/client-protocol.md): the contract a client released separately
- * from the server (a phone app, the desktop app pointed at a remote
- * server) codes against. Modeled on T3 Code's packages/contracts (MIT,
- * Copyright (c) 2026 T3 Tools Inc.): its environment descriptor, its
- * ORCHESTRATION_PROTOCOL_VERSION and its compatibility messages.
- *
- * THE RULE. Client and server must speak the same CLIENT_PROTOCOL_VERSION
- * exactly. A change that would break a client built against this file
- * (removing or renaming a field, changing a type, changing a route) bumps
- * the version. A change a client can live without (a new route, a new
- * optional field) adds a capability string instead, and clients hide the
- * feature when the server doesn't list it.
- *
- * Dependency-free at runtime: Node built-ins nowhere, imports are type-only,
- * and the TypeScript is erasable, so any client bundler can import it. The
- * record types are the server's own (src/core), re-exported, so the two
- * can't drift apart. tests/client-protocol.test.ts fingerprints this file,
- * every repo declaration it reaches through the type checker, and the
- * pinned pi versions (the turn stream is pi's event shape): when that test fails,
- * decide bump or capability, then update the recorded fingerprint.
- */
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import type { AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ChatKind, ChatListItem, ChatRecord, ImageSnapshot, SessionCoverage } from "../core/contracts/chat.ts";
 import type { ServerEvents, ServerEventType } from "../core/events.ts";
@@ -36,7 +14,6 @@ export type { AttachmentReference, ChatDeleteMode, ChatDeletionStats, ChatInput,
 
 export const CLIENT_PROTOCOL_VERSION = 1;
 export const PROTOCOL_HEADER = "x-learnharness-protocol";
-/** The same, for streams whose client can't set headers (T3's socket query). */
 export const PROTOCOL_QUERY_PARAM = "protocol";
 export const PROTOCOL_INCOMPATIBLE = "protocol_incompatible";
 
@@ -74,7 +51,6 @@ export interface ServerInfo {
 
 export interface ProtocolMismatch {
 	reason: "client-too-old" | "server-too-old";
-	/** T3's two messages, for the client to show as they are. */
 	message: string;
 }
 

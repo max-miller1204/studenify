@@ -8,12 +8,6 @@ export const PUBLIC_PATHS = new Set(["/pair", "/api/health", "/api/auth/session"
 
 export { isApiPath };
 
-/** The login gate (T3 Code's model, no localhost bypass). Signed-out page
- * requests are rewritten to the pairing screen, because LearnHarness pages
- * render data on the server; signed-out API requests get 401. A request
- * naming another client protocol version gets 426 first. The streamed
- * document and attachment routes check for themselves, avoiding Next's silently
- * truncated Proxy body clone. */
 export function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 	if (pathname === SERVER_INFO_PATH) return NextResponse.next();

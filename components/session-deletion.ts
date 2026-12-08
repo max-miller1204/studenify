@@ -125,12 +125,6 @@ export function sessionReadHold(chatId: string): Promise<void> | null {
 	return pending.then((wasDeleted) => (wasDeleted ? never() : undefined));
 }
 
-/** After a delete: when the open session (`pathname`) is one of `deletedIds`,
- *  drop its view at once (`drop`, before the navigation commits, so its
- *  timers can't fetch it) and leave with `replace`, never push: Back must not
- *  lead to a session that no longer exists (T3 Code's rule). Always refresh
- *  the router when provided so Next.js drops deleted sessions from its client
- *  back/forward cache before an older history entry can be revisited. */
 export function leaveDeletedSession(
 	pathname: string,
 	deletedIds: Iterable<string>,

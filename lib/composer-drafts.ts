@@ -1,31 +1,4 @@
-/**
- * The composer's unsent draft, per session (issue #347), after T3 Code's
- * composer drafts (pingdotgg/t3code, MIT, at f9b19a7f):
- * apps/web/src/composerDraftStore.ts saves drafts by thread in versioned
- * localStorage, 300 ms after the last change (:127, :218 through
- * createDeferredStorage, apps/web/src/lib/storage.ts:45-73, a trailing
- * debounce), flushed when the page goes away (:248-252), reading a value it
- * can't parse as no drafts (:146-156), and writing only what this tab changed
- * over what other tabs saved (mergeComposerDraftStates, :173-203).
- *
- * Unlike T3's one value for every thread, each session has its own key. The
- * browser keeps localStorage per key, so a tab whose view of storage is
- * behind another tab's can only overwrite the session it wrote (the last
- * writer wins), never another session's draft. The cap on stored drafts is
- * best effort across tabs: two tabs saving at once can briefly keep a few
- * more, and an eviction skips a draft that changed since it was looked at.
- *
- * A restored draft is shown without being saved back: only edits are saved,
- * as T3 hydrates without writing. Sending empties the composer, which clears
- * the draft at once; deleting the session clears it for good. Reads are
- * tolerant (AGENTS.md): a missing, unparsable or other-shape value, or
- * storage that throws, reads as no draft. Storage that is blocked or full
- * keeps this page's unsaved drafts in its memory (lost if the page is
- * reloaded or closed), and they are saved at a later flush if storage works
- * again; a refused write deletes no other draft. Text only: a session's unsent
- * attachments are kept beside it (lib/attachment-drafts.ts, #367).
- */
-
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at f9b19a7f. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export const COMPOSER_DRAFT_KEY_PREFIX = "lh:composer-draft:v1:";
 const WRITE_DEBOUNCE_MS = 300;
 export const MAX_COMPOSER_DRAFTS = 50;
@@ -158,7 +131,6 @@ export function forgetComposerDraft(chatId: string): void {
 }
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-	// T3 flushes on beforeunload; pagehide also fires where beforeunload doesn't (mobile Safari, bfcache).
 	window.addEventListener("beforeunload", flushComposerDrafts);
 	window.addEventListener("pagehide", flushComposerDrafts);
 }

@@ -1,28 +1,5 @@
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use client";
-
-/**
- * The sidebar's Update everything capsule in the desktop app's window onto a
- * self-hosted server (docs/specs/t3-style-updates.md, revision PR 7): while
- * main runs Update everything, it stands where the update control was.
- *
- * Ported from T3 Code's apps/web/src/components/sidebar/SidebarUpdateCapsule.tsx
- * at df09ced7 (MIT, Copyright (c) 2026 T3 Tools Inc.): the label and its action
- * (:96-148: Later, Retry or Dismiss), the countdown seconds in place of the icon
- * (:139-148) and the popover listing this app and each machine (:150-205), with
- * its view from components/update-everything-logic.ts. The run itself is main's
- * (electron/update-everything.cjs); the actions go back through
- * window.lh.desktopUpdate. LearnHarness has no Popover primitive, so the details
- * open from the capsule as a disclosure anchored with Radix's Popper (as the
- * update control's notes are), and close on Escape (one Esc, one action) or a
- * pointer press outside. With T3's later fixes to how the capsule fits a narrow
- * sidebar (its container is the sidebar row's @container/sidebar-update):
- * 5aae5578 (the label's breakpoint from 12rem to 7rem), dea657a0 (to 5rem, with a
- * short grow-in at the default sidebar width), 4be39cf0 (the icon stays in place
- * while the capsule shrinks) and 1425613b (the countdown keeps its seconds visible:
- * it expands only from 12rem; narrower, its Later is in the details). Warnings use
- * the theme's warning token, as T3's do. After main's dialog closes, focus follows
- * T3's `finalFocus` (UpdateEverythingDialog.tsx:78-82): see focusAfterDialog.
- */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -36,10 +13,6 @@ import {
 } from "@/components/update-everything-logic";
 import { cn } from "@/lib/utils";
 
-/** T3's useNow (SidebarUpdateCapsule.tsx:27-35): a clock that ticks only while something counts.
- *  It reads the clock afresh, before paint, whenever what it counts changes (`deadline`), and
- *  then ticks as each whole second to the deadline begins, so a countdown's first label is its
- *  full count ("Restart in 5s"), never one more from a stale or rounded reading. */
 function useNow(intervalMs: number | null, clock: () => number, deadline: number | null): number {
 	const [now, setNow] = useState(clock);
 	useLayoutEffect(() => {
@@ -59,10 +32,6 @@ function useNow(intervalMs: number | null, clock: () => number, deadline: number
 	return now;
 }
 
-/** Where focus goes once main's dialog has closed, as T3's `finalFocus={(closeType) => closeType ===
- *  "keyboard"}` (UpdateEverythingDialog.tsx:78-82): back to `trigger` only after a keyboard close;
- *  a pointer close leaves it (a refocused trigger would show its focus ring and open its tooltip).
- *  After a keyboard Update the trigger goes away with the run's start, so `started` takes focus. */
 export function focusAfterDialog(answer: BridgeAnswer, trigger: HTMLElement | null, started: () => void) {
 	if (!answer.dialog) return;
 	if (!answer.keyboard) {
@@ -122,8 +91,6 @@ export function SidebarUpdateCapsule({ run, local, icon, actions, clock = Date.n
 		const seconds = counting ? restartSecondsLeft(run, clock()) : null;
 		setAnnouncement(seconds === null ? "" : `Restart in ${seconds}s.`);
 	}, [counting, run.restartAt]);
-	// T3 1425613b: during the countdown the capsule expands only where there is room for its
-	// label and Later; narrower, its seconds stay visible in place of the icon.
 	const expandedControlClassName = restartSeconds === null ? "@min-[5rem]/sidebar-update:block" : "@min-[12rem]/sidebar-update:block";
 
 	const layers = useOptionalInteractionLayers();
@@ -178,7 +145,6 @@ export function SidebarUpdateCapsule({ run, local, icon, actions, clock = Date.n
 					data-testid="update-capsule"
 					data-tone={view.tone}
 					className={cn(
-						// T3 dea657a0 and 4be39cf0: it grows in from the icon's circle, with the icon held at the end.
 						"relative ml-auto flex h-8 w-8 shrink-0 items-center justify-end rounded-full bg-accent text-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none",
 						restartSeconds === null ? "@min-[5rem]/sidebar-update:w-full" : "@min-[12rem]/sidebar-update:w-full",
 						view.tone === "slow" && "ring-1 ring-inset ring-warning/40",

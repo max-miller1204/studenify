@@ -1,4 +1,3 @@
-// Generated once from @earendil-works/pi-ai 1.4.0's catalog: every chat model id it had that 1.5.2 does not.
 import type { Model, Api } from "@earendil-works/pi-ai";
 
 export const RETIRED_MODELS: Readonly<Record<string, { cost: Model<Api>["cost"]; contextWindow: number }>> = {

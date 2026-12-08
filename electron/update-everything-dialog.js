@@ -1,17 +1,5 @@
+// Ported from T3 Code (github.com/pingdotgg/t3code) at df09ced7. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use strict";
-
-/*
- * Main's own Update everything dialog (update-everything-dialog.cjs), ported from T3 Code's
- * apps/web/src/components/sidebar/UpdateEverythingDialog.tsx at df09ced7 (MIT, Copyright (c)
- * 2026 T3 Tools Inc.): the "Update N machines?" title (:136-140), the version line (:142-158),
- * the Machine, LearnHarness and Providers table (:168-223), the skipped list (:224-245), the
- * running-work line (:249-273) and Cancel focused first (:79-82, :274-279). Differences:
- * - "This app" is the table's last row (owner, docs/specs/desktop-server-list.md), with T3's
- *   "restarts last"; T3 lists this app's machines first (updateEverything.logic.ts:891-898).
- * - LearnHarness has no provider updates, so that column is empty.
- * - An app-only update shows no running work (owner, revision PR 3: no "Running now:" list).
- * Main plans every row; this page only shows them and answers. All text goes in as text.
- */
 
 const api = window.updateEverything;
 const $ = (id) => document.getElementById(id);
@@ -98,8 +86,6 @@ $("skipped-toggle").addEventListener("click", () => {
 	$("skipped").hidden = !open;
 });
 
-// The dialog keeps focus: Tab and Shift+Tab cycle its buttons, Escape is Cancel, and Enter or
-// Space presses the focused button (T3's AlertDialog).
 document.addEventListener("keydown", (event) => {
 	if (event.isComposing) return;
 	if (event.key === "Escape") {

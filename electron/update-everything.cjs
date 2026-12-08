@@ -1,21 +1,5 @@
+// Adapted from T3 Code (github.com/pingdotgg/t3code) at 8cf97b5. MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 "use strict";
-
-/*
- * Update everything (roadmap item 23 PR 2, docs/specs/desktop-server-list.md):
- * from the desktop app's window onto a self-hosted server, bring that server
- * to the exact release this app installs, wait until its launcher has kept
- * it, then install and restart this app. Main owns every step. The remote
- * page only reaches the zero-argument methods in remote-preload.cjs: it can
- * ask main to show its Update everything dialog, never start a run itself.
- *
- * Follows T3 Code at 8cf97b5 where it applies (useUpdateEverything.ts and
- * updateEverythingRun.tsx): one pinned target, servers before this app, a
- * 32-minute "Not back" limit (updateEverythingRun.tsx:191), a 5 s restart
- * countdown that Later postpones (useUpdateEverything.ts:37, :248-249), and a
- * saved result read once on the next launch (updateEverythingRun.tsx:188-189,
- * :251-265). Unlike T3, this app restarts only after the launcher COMMITS the
- * server's new version, not when its restart starts (owner decision).
- */
 
 const { compareVersions, isExactVersion, isNewerVersion, sameReleaseTrack: sameTrack, bridgeNotes } = require("./release-notes.cjs");
 const { hasDownloadableOffer, hasInstallableDownload } = require("./update-machine.cjs");
@@ -57,9 +41,6 @@ function confirmation({ label, target, serverBehind, running }) {
 	};
 }
 
-/** Settings' This app Install: T3's install confirm (getDesktopUpdateInstallConfirmationMessage,
- *  apps/web/src/components/desktopUpdate.logic.ts:180-197 at df09ced7), worded as
- *  components/install-update-dialog.tsx words it, in a native dialog. */
 function installAppConfirmation(version) {
 	return {
 		message: `Install update${version ? ` ${version}` : ""} and restart LearnHarness?`,
@@ -165,15 +146,9 @@ function createUpdateEverything(deps) {
 	function status(from) {
 		const state = deps.updater.state();
 		const downloadPercent = state.status === "downloading" && typeof state.downloadPercent === "number" ? state.downloadPercent : null;
-		// A run shows no notes, also in its download step, which the page can't tell from a
-		// plain download (T3's `!isRunningEverything`, SidebarUpdatePill.tsx:279-280).
-		// A run kept after its failure shows only on its own server's page, where Retry acts.
 		const shownKept = kept && deps.selection()?.origin === kept.origin ? kept : null;
 		const page = { run: runView(run?.inPage ? run : shownKept), result: resultFor(from)?.id ?? null, serverOnly: canPlanServerOnly(state), ...(Number.isInteger(state.revision) ? { revision: state.revision } : {}) };
 		if (run) return { version: deps.appVersion, target: run.target, phase: run.step === "downloading" ? "downloading" : "updating", error: null, downloadPercent, releaseNotes: [], omittedReleaseCount: 0, ...page };
-		// The offered version's notes (the reducers keep them until a new check or "no update"
-		// clears them, electron/update-machine.cjs), bounded: the sidebar's hover shows them for this
-		// app's states, as T3's does.
 		const notes = bridgeNotes(state.releaseNotes, state.omittedReleaseCount);
 		return {
 			version: deps.appVersion,
@@ -399,23 +374,11 @@ function createUpdateEverything(deps) {
 		}
 	}
 
-	/** What main's Update everything dialog shows (revision PR 7; T3's UpdateEverythingDialog.tsx at
-	 *  df09ced7): the rows of what this run would update. Main pins the version and reads the server
-	 *  itself; nothing comes from the page. `target` and `serverOnly`: a Retry of that server, with the
-	 *  same version, and this app left out (T3's retryFailedUpdateRunServers). Returns { plan },
-	 *  { done } (Retry: the server is already on the target) or { error } (what to tell).
-	 *
-	 *  With no newer app version, the target is this app's own version and the plan moves only the
-	 *  server, which this app never restarts for. T3's target is `localUpdateVersion ?? APP_VERSION`
-	 *  and it offers the run while a server is behind it (`useUpdateEverything.ts:57`, `:104` at
-	 *  df09ced7), installing locally only when the app has an update (SidebarUpdatePill.tsx:373-386).
-	 *  Only for an app whose updater is on and a server on its own release track. */
 	async function makePlan(selection, { target: pinned = null, serverOnly: retry = false } = {}) {
 		const label = serverLabel(selection.origin);
 		const upToDate = { error: { title: "LearnHarness is up to date.", detail: "No newer version of this app was found." } };
 		let target = pinned;
 		let serverOnly = retry;
-		// The app has nothing newer: the server catches up with the app, as in T3.
 		let appCurrent = false;
 		if (!target) {
 			try { target = await deps.updater.pin(); } catch { target = null; }
@@ -502,10 +465,6 @@ function createUpdateEverything(deps) {
 		page: selection && after ? { win: selection.win, generation: after.generation } : null,
 	});
 
-	/** An in-page run: the same steps as the native one (download, the server to exactly the
-	 *  target, its commit, then this app), shown in the page's capsule. `serverOnly` (Retry): only
-	 *  the server, as T3 retries a failed server; this app stays as it is. Everything up to the
-	 *  first await runs at once, so the run is reserved before the caller lets go. */
 	async function runInPage(selection, chosen, { serverOnly = false, keyboard = false } = {}) {
 		const { target, label, serverBehind } = chosen;
 		const machine = serverBehind ? { label, status: "waiting", startedAt: deps.now(), failure: null, covered: false } : null;
@@ -588,7 +547,6 @@ function createUpdateEverything(deps) {
 		let answer;
 		try { answer = await confirmedInApp(selection, plan); } finally { askingServerOnly = false; }
 		const { confirmed, keyboard } = answer;
-		// `dialog`: this answer is the dialog's (the page puts focus back as T3 does after one).
 		if (!confirmed) return { started: false, keyboard, dialog: true };
 		kept = null;
 		result = null;
@@ -632,7 +590,6 @@ function createUpdateEverything(deps) {
 				try { made = await makePlan(selection, { target: failed.target, serverOnly: true }); } finally { release(); }
 				if (kept !== failed) return { started: false };
 				if (made.done) {
-					// Back on the target by now: done (T3's retryFailedUpdateRunServers).
 					if (kept === failed) kept = null;
 					result = newResult({ updatedServers: 1 });
 					return { started: false };
@@ -661,8 +618,6 @@ function createUpdateEverything(deps) {
 		},
 		running: () => run !== null || asking,
 		restartsApp: () => (run ? run.serverOnly : asking && askingServerOnly) !== true,
-		/** Main recovered from an installer error (T3's recoverFailedInstall): a run waiting on its
-		 *  app install ends with a retryable failure instead of "Restarting" for good. */
 		installFailed() {
 			const fail = run?.step === "restarting" ? run.installFailed : null;
 			if (fail) void fail();
@@ -672,11 +627,8 @@ function createUpdateEverything(deps) {
 			if (!run) deps.updater.check();
 		},
 		download() {
-			// Also a retry of a failed download (T3's download retry), never a dead click.
 			if (!run && hasDownloadableOffer(deps.updater.state())) deps.updater.download();
 		},
-		/** Settings' This app Install (revision PR 5): only this app, after T3's confirm. Main asks,
-		 *  never the page, and the page names nothing. Resolves once the confirm is answered. */
 		async installApp() {
 			if (run || asking || !hasInstallableDownload(deps.updater.state())) return;
 			asking = true;
@@ -709,8 +661,6 @@ function createUpdateEverything(deps) {
 			if (!saved || typeof saved.server !== "string" || typeof saved.target !== "string" || typeof saved.savedAt !== "number") return null;
 			if (deps.now() - saved.savedAt > SAVED_RESULT_MAX_AGE_MS) return null;
 			const applied = deps.appVersion === saved.target;
-			// The in-page run's result toast, kept across the restart (T3's saved result,
-			// updateEverythingRun.tsx:188-265 at df09ced7).
 			if (applied && saved.inPage === true) result = newResult({ localVersion: saved.target, updatedServers: saved.updatedServers === 1 ? 1 : 0 });
 			const missed = applied ? null : { target: saved.target, server: saved.server, updated: typeof saved.updated === "string" ? saved.updated : saved.server };
 			return {

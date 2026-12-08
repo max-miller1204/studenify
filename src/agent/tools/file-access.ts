@@ -1,10 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/** Learner-source policy seam, based on lickbot's #157. The server supplies
- * current preferences per operation; agents never import the settings store.
- * Mandatory sensitive/credential denials remain in fs-shared, independently
- * of this OPTIONAL boundary. Empty is closed only when restricted is true. */
 export interface FileAccessPolicy {
 	restricted: boolean;
 	folders: readonly string[];

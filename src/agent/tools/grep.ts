@@ -1,3 +1,4 @@
+// Ported from pi-coding-agent (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Type } from "typebox";
@@ -17,17 +18,6 @@ import {
 } from "./fs-shared.ts";
 import { resolvePolicy } from "./file-access.ts";
 import { isAttachmentSource, resolveLearnerFile, type ResolveAttachment } from "./learner-file.ts";
-
-/**
- * The grep tool — sources v1 (2026-09-19): pi's dist/core/tools/grep.js
- * ported to a pure-Node scan (pi shells out to rg). Schemas and output
- * formats are pi-verbatim — `relative/path:LINE: text` matches,
- * `relative/path-LINE- text` context lines, the 500-char line cap, the
- * "use read to see full lines" notice. Deltas: home-anchored default,
- * .gitignore replaced by hard noise exclusions, binary detection via NUL
- * sniff, a 2MB file cap, and a wall-clock timeout with partial results.
- * Read-only by construction.
- */
 
 const DEFAULT_LIMIT = 100;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;

@@ -1,4 +1,4 @@
-// Port baseline: @earendil-works/pi-coding-agent 1.1.0 image utilities (MIT).
+// Ported from pi-coding-agent 1.1.0 (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 export interface ModelImageResizeOptions {
 	maxWidth?: number;
 	maxHeight?: number;

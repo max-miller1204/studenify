@@ -34,10 +34,6 @@ function registerDesktopUpdateIPC(ipcMain, { current, updateEverything, pageGene
 	});
 }
 
-/** T3's push on every updater state change (apps/desktop/src/updates/DesktopUpdates.ts:425-434
- *  at df09ced7, `setState` then `emitState`): the same status "status" answers, sent to the
- *  current remote window's main frame only, and only while it is still at the selected origin.
- *  The page's read stays for a late subscriber and for the run's own steps. */
 function createStatusPush({ current, updateEverything, pageGeneration = () => 0 }) {
 	return function pushStatus() {
 		try {

@@ -3,32 +3,10 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { documentToMarkdown, type PdfPage } from "./pdf-markdown.ts";
 
-/**
- * PDF plumbing for the pdf-reader sub-agent — sources v0 (2026-09): Node
- * ports of the four pdf-reader skill scripts (pdf_info / pdf_extract /
- * pdf_search / pdf_render), on the user-chosen hybrid stack:
- *
- * - TEXT (info / extract / search): pdfjs-dist — pure JS, no native deps.
- *   extract and search read pdf-markdown's Markdown, so words and lines
- *   survive (the raw text items glued "lecture" + "Plants").
- * - RENDER: subagents/headless.ts uses the same pdfjs engine with
- *   @napi-rs/canvas (Skia), in-process — no browser needed.
- *
- * Doctrine (the skill's reading strategy, mirrored in the sub-agent's system
- * prompt): triage with pdf_info FIRST, then size-based strategy — short PDFs
- * render all pages, medium render flagged (math/image-heavy) pages, long
- * ones search for targeted lookups before reading anything at length.
- *
- * These are pure library functions — no model in sight. The pdf-reader
- * agent (pdf-reader.ts) drives them through its own tool loop.
- */
-
 export interface PdfPageInfo {
 	page: number;
 	text_length: number;
 	image_count: number;
-	/** Fraction of math-flavored chars — the render-this-page signal (port
-	 *  of the skill's unicode-range density heuristic). */
 	math_density: number;
 }
 

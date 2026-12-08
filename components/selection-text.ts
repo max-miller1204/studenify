@@ -1,13 +1,5 @@
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { createTextSelector, findCitationText, type TextSelector } from "@/src/core";
-
-/**
- * TUTOR TEXT SELECTION (2026-10-31; rules follow T3 Code's assistant text
- * selection, MIT): one source unit is one native tutor message — every
- * element carrying its `data-source-message-id`, in DOM order. The message
- * text is a stable model of what the learner sees: controls and hidden
- * nodes are skipped, block boundaries become one "\n", and a KaTeX formula
- * is one atomic chunk reading as its TeX source.
- */
 
 export const SOURCE_ATTRIBUTE = "data-source-message-id";
 
@@ -146,9 +138,6 @@ export function captureSelection(viewport: Element, selection: Selection | null)
 	if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return null;
 	const range = selection.getRangeAt(0).cloneRange();
 	const startElement = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement;
-	// The start decides the source, like T3; a selection that begins outside
-	// any message (e.g. a triple-click from the row above) resolves via its
-	// first selected text instead.
 	let source = startElement?.closest(`[${SOURCE_ATTRIBUTE}]`) ?? null;
 	if (!source) {
 		source = Array.from(viewport.querySelectorAll(`[${SOURCE_ATTRIBUTE}]`)).find((element) => range.intersectsNode(element)) ?? null;

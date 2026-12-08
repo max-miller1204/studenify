@@ -1,12 +1,3 @@
-/**
- * Issue #367: an attachment attached but not sent comes back when the learner
- * leaves the session and returns (Back), like the text draft (#347). T3
- * keeps the finished upload's id with the draft (composerDraftStore.ts) and
- * drops one the server no longer has. Here: a finished upload is restored
- * and sendable, an upload still running when the learner leaves is cancelled
- * and released (never duplicated or half restored), an upload the server
- * dropped goes quietly, and stored state reads tolerantly.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 

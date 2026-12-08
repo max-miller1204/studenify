@@ -75,12 +75,6 @@ describe("web_search on the injected port (web.ts)", () => {
 	});
 
 	it("web_fetch ACCEPTS a valid http(s) URL — the protocol gate must not reject everything (the colon bug, 2026-10-07)", async () => {
-		// URL.protocol is \"https:\" WITH the colon; the colon-less comparison
-		// ported from the py harness (urlparse().scheme has none) made the
-		// gate throw for every valid URL — the tool never fetched a page in
-		// its life (owner-reported via OpenRouter logs). This pin stubs fetch
-		// so the happy path runs hermetically: a VALID url must REACH the
-		// fetch stage.
 		const { web_fetch } = createWebTools(() => null);
 		safeFetchOverride.current = (async () =>
 			new Response("A plain text page with enough content to matter for the test.", {

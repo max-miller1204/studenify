@@ -1,12 +1,4 @@
-/**
- * The document converter layer (docs/specs/document-converters.md).
- *
- * The structure table, the RTF cases and the limit cases are ported from
- * T3 Code's apps/server/src/provider/userInputAttachments.test.ts
- * (https://github.com/pingdotgg/t3code, MIT, Copyright (c) 2026 T3 Tools
- * Inc.; full notice in src/agent/documents/LICENSE), adapted from vitest
- * and file paths to node:test and byte arrays.
- */
+// Adapted from T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import assert from "node:assert/strict";
 import * as zlib from "node:zlib";
 import { afterEach, describe, it } from "node:test";
@@ -20,7 +12,6 @@ import {
 	documentStats,
 } from "../src/agent/documents/index.ts";
 
-/** T3's in-test zip writer: stored entries, deflated for .bmp/.bin names. */
 function zipParts(parts: Record<string, string | Buffer>) {
 	const local: Buffer[] = [];
 	const central: Buffer[] = [];

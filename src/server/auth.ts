@@ -1,25 +1,10 @@
-/**
- * Login and pairing on the server side (docs/specs/login-pairing.md): which
- * credential a request carries, whether it names a live session, and the
- * session cookie. The store itself is selfhost/src/auth-store.ts, shared
- * with `lh`.
- *
- * Ported from T3 Code (github.com/pingdotgg/t3code, MIT, Copyright (c) 2026
- * T3 Tools Inc.): the credential order and the cookie Origin rule's Origin
- * fallback of apps/server/src/auth/EnvironmentAuth.ts (the Fetch Metadata
- * checks ahead of it are LearnHarness's own), the cookie flags of
- * apps/server/src/auth/http.ts, and the User-Agent and IP rules of
- * apps/server/src/auth/utils.ts.
- *
- * Imported by proxy.ts, so it stays free of the app's heavier modules.
- */
+// Ported from T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { isIP } from "node:net";
 import { PATHS } from "../../config.ts";
 import { verifyToken, type ClientInfo, type DeviceType, type SessionRecord } from "../../selfhost/src/auth-store.ts";
 
 export const authDataDir = (): string => PATHS.data;
 
-/** Port-suffixed like T3's t3_session_<port>, so two servers on localhost keep separate cookies. */
 export function sessionCookieName(env: Record<string, string | undefined> = process.env): string {
 	const port = env.PORT && /^\d+$/.test(env.PORT) ? env.PORT : "3000";
 	return `lh_session_${port}`;
@@ -79,26 +64,6 @@ function sameHost(value: string, headers: Headers): boolean {
 
 export type CookieRefusalReason = "cross-site" | "needs-referer";
 
-/** The rule for cookie credentials, and for the route that sets the cookie.
- * Fetch Metadata first: same-origin passes; same-site and cross-site pass
- * only as a top-level page navigation, so another site's page can't send a
- * cookie request to the API even without an Origin header. With no Fetch
- * Metadata (a non-secure context, a native client) or "none" (a typed
- * address), the Origin part of T3's rule: an Origin must name this host.
- * With no Fetch Metadata and no Origin, a request that reaches the API needs
- * a Referer naming this host (issue #323): browsers send neither header to a
- * plain-HTTP, non-loopback origin, nor does Safari before 16.4, so an `<img>`
- * or `<script>` on another origin of the same site (another port on the same
- * LAN address) would otherwise carry the cookie to the API. The app's own
- * fetches, EventSource streams and subresources send a same-origin Referer;
- * pages need none, as navigations. Browsers that pay for this: over plain
- * HTTP, an /api URL pasted into a new tab (a markdown download) sends neither
- * header and gets 403; a browser or extension that strips Referer can pair
- * (its POST still sends Origin), but then every API read, the event stream
- * and downloads get 403; and under a no-referrer referrer policy even the
- * pairing POST sends `Origin: null` and is refused. Bearer tokens skip the
- * rule. `pathname` is null for a URL that doesn't parse, and left out only by
- * a layout. Returns null when the request may use its cookie. */
 export function cookieRefusalReason(headers: Headers, method?: string, pathname?: string | null): CookieRefusalReason | null {
 	const site = headers.get("sec-fetch-site");
 	if (site === "same-origin") return null;
@@ -182,9 +147,6 @@ export function sessionCookie(request: HeaderSource, token: string, now = Date.n
 	].join("; ");
 }
 
-// ---------------------------------------------------------------------------
-// client metadata (T3: deriveAuthClientMetadata)
-
 export function inferDeviceType(userAgent: string | undefined): DeviceType {
 	if (!userAgent) return "unknown";
 	const ua = userAgent.toLowerCase();
@@ -223,8 +185,6 @@ const clean = (value: string | null | undefined, max = 120) => {
 	return trimmed ? trimmed.slice(0, max) : undefined;
 };
 
-/** The server always binds 127.0.0.1, so the peer is loopback: T3's rule then
- * takes the last X-Forwarded-For entry (the one a local proxy appended). */
 export function clientIp(headers: Headers): string {
 	const forwarded = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim().replace(/^::ffff:/i, "");
 	return forwarded && isIP(forwarded) !== 0 ? forwarded : "127.0.0.1";

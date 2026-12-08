@@ -9,9 +9,6 @@ const local = (day, hour = 12, minute = 0) => +new Date(2026, 0, day, hour, minu
 const numeric = (s) => [s.stability, s.difficulty, s.elapsed_days, s.scheduled_days,
   s.reps, s.lapses, s.learning_steps, s.state];
 
-// Fixed FSRS-6 fixtures, independently evaluated with ts-fsrs@5.2.3's published
-// parameters and logical review dates normalized to UTC noon. Dates deliberately
-// remain outside the fixtures: this plugin uses local study days, not UTC dates.
 const FIXTURES = {
   new: [
     [0.212, 6.4133, 0, 0, 1, 0, 0, 1],

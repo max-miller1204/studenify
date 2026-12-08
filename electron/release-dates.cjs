@@ -22,11 +22,9 @@ function buildDayOf(version) {
 }
 
 /**
- * A note's date: its own time when readable; for the offered version, else the feed pointer's time
- * when readable (T3's resolveReleasedAt); else the build day from its version; else undefined.
- * @param {unknown} own the time the note carries
- * @param {string} version the note's version
- * @param {{ version: string, releasedAt?: unknown }} [offered] the feed pointer: the offered version and its time
+ * @param {unknown} own
+ * @param {string} version
+ * @param {{ version: string, releasedAt?: unknown }} [offered]
  * @returns {string | undefined}
  */
 function noteReleasedAt(own, version, offered) {

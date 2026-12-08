@@ -9,9 +9,6 @@ export interface NotifySource {
 	onEvent(name: string, cb: (data: string) => void): void;
 }
 
-/** A closed channel waits this long before opening a new one, doubling per
- *  failed try up to REOPEN_MAX_MS (T3's connection supervisor:
- *  packages/client-runtime/src/connection/supervisor.ts). */
 export const REOPEN_INITIAL_MS = 1_000;
 export const REOPEN_MAX_MS = 5 * 60_000;
 

@@ -1,3 +1,4 @@
+// Adapted from pi-coding-agent (github.com/earendil-works/pi). MIT License, Copyright (c) 2025 Mario Zechner. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs/promises";
 import { Type } from "typebox";
 import type { Api, Model } from "@earendil-works/pi-ai";
@@ -19,33 +20,6 @@ import {
 	MAX_DOCUMENT_BYTES,
 	type DocumentFormat,
 } from "../documents/index.ts";
-
-/**
- * The read tool — sources v0 (2026-09): a Node port of pi's read semantics
- * for the learner's local files. The flow is learner-owned: he pastes file
- * paths into the chat, the agent reads on its own terms (nothing is
- * auto-injected). Broad local reads remain the scope, except the shared
- * sensitive-location/credential denials and optional folder boundary in fs-shared.ts; this is not a sandbox.
- *
- * Ported behaviors (mirroring pi's dist/core/tools/read.js):
- * - text files: utf-8, offset (1-indexed) / limit slicing, and the
- *   2000-line / 50KB truncation ceiling with actionable "use offset=N"
- *   continuation notices — a huge file never silently floods the context.
- * - image files (jpg/png/gif/webp/bmp): returned as native image content
- *   parts so the vision-capable model actually SEES them (teacher's
- *   glm-5.3-flash accepts image input per pi's zai catalog; tool-execute's
- *   toToolResult maps ImageFileResult to pi's ImageContent).
- * - unreadable/missing files throw — pi turns that into an error tool
- *   result the model sees and recovers from.
- * - documents (docx, xlsx, pptx, odt, ods, odp, rtf, epub, ipynb) are
- *   converted to text by src/agent/documents/ and paged like text; PDFs,
- *   old binary Office files and other binaries are refused with a pointer
- *   (docs/specs/document-converters.md).
- *
- * Usage guidance ships in the description (the self-contained-tools
- * principle, user-decided 2026-09: system prompts reference only
- * always-on tools — read IS always-on, but its doctrine still lives here).
- */
 
 const MAX_LINES = 2000;
 const MAX_BYTES = 50 * 1024;

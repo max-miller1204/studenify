@@ -64,10 +64,6 @@ function AbortedBadge({ kind }: { kind: string }) {
 	);
 }
 
-/** Quiet one-liner, the research-badge idiom ported to PDF: the brief is
- * too long to inline by default and the teacher's wake turn weaves it in;
- * the badge marks delivery, the collapsed details carries the full text
- * + consulted pages. */
 function PdfCompleteBadge({ result }: { result: PdfResult }) {
 	const readPages = result.pagesRead ?? result.pagesConsulted;
 	return (

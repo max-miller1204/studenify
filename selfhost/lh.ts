@@ -1,16 +1,3 @@
-/**
- * `lh`: the LearnHarness self-hosting launcher and CLI (the `t3` CLI's
- * service half, for LearnHarness). Run by the bundled Node 26 straight from
- * TypeScript (type stripping). Node built-ins only.
- *
- *   lh up | pair | status | update [--now] | rollback | use <version> [--allow-unverified] | restart
- *   lh restore <backup> | versions | logs [server|service|update] [-f]
- *   lh preview <PR> [--port N]
- *   lh down | uninstall [--keep-data] | help
- *
- * Internal: __service (the systemd or launchd entry point), __install, __selftest,
- * __selftest-launcher.
- */
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as net from "node:net";
@@ -157,7 +144,6 @@ function portFree(port: number): Promise<boolean> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** T3's renderTerminalQrCode: two QR rows per line with half-block characters. */
 function terminalQr(value: string, margin = 2): string {
 	const qr = QrCode.encodeText(value, QrCode.Ecc.MEDIUM);
 	const dark = (x: number, y: number) => x >= 0 && x < qr.size && y >= 0 && y < qr.size && qr.getModule(x, y);
@@ -313,7 +299,6 @@ async function runService(): Promise<void> {
 	const onSignal = (signal: string) => {
 		if (stopping) return;
 		stopping = true;
-		// Synchronously, before the child is told to stop (T3's stop marker).
 		writeMarker(dirs.stopMarker, `${signal}\n`);
 		void supervisor.stop().finally(() => { lock.close(); process.exit(0); });
 	};
@@ -451,7 +436,6 @@ async function upCommand(flags: Flags): Promise<void> {
 	} else {
 		const enabled = service.enable();
 		if (!enabled.ok && service.kind === "systemd") fail(`systemctl --user enable --now failed: ${enabled.stderr.trim()}`);
-		// T3's case: over SSH with nobody logged in at the screen, the gui domain refuses the job.
 		if (!enabled.ok) {
 			started = false;
 			out(`Could not start the launch agent now (${enabled.stderr.trim() || "launchctl bootstrap failed"}). It is installed and starts the next time you log in at the Mac.`);

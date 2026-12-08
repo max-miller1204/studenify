@@ -38,7 +38,6 @@ describe("cookieOriginAllowed", () => {
 		assert.equal(allowed({ "sec-fetch-site": "cross-site", ...NAVIGATE }, "GET"), true, "a link from another site");
 		assert.equal(allowed({ "sec-fetch-site": "same-site", ...NAVIGATE }, "HEAD"), true);
 		assert.equal(allowed({ "sec-fetch-site": "cross-site", ...NAVIGATE }), true, "a layout (no method) on a link from another site");
-		// Same-origin, typed addresses, and no Fetch Metadata keep T3's Origin rule.
 		assert.equal(allowed(FETCH.sameOrigin, "POST"), true);
 		assert.equal(allowed({ ...FETCH.sameOrigin, origin: "http://other:1" }, "POST"), true, "same-origin behind a proxy that rewrites Host");
 		assert.equal(allowed(FETCH.none, "GET"), true, "a typed address or bookmark");

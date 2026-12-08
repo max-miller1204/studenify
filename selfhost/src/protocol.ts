@@ -1,22 +1,8 @@
-/**
- * The launcher <-> server contract, shared by `selfhost/` (the `lh`
- * launcher) and the LearnHarness server (`src/server/self-update.ts`).
- *
- * Modeled on T3 Code's SERVICE_LAUNCHER_PROTOCOL: an old launcher keeps
- * working with newer servers. The update handshake below is FROZEN: its
- * message shapes never change, so any running launcher can trial and commit
- * any newer server. New capabilities get NEW message types, which a server
- * only uses when LH_LAUNCHER_PROTOCOL is high enough.
- *
- * Node built-ins only, erasable TypeScript only: Node runs this file
- * directly (type stripping) and Next bundles it into the server.
- */
-
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 export const LAUNCHER_PROTOCOL = 1;
 export const MIN_LAUNCHER_PROTOCOL = 1;
 export const FEED_SIGNATURES = 1;
 
-/** Exit code a server uses when another server already holds its data folder (T3 uses 78 too). */
 export const EXIT_DATA_DIR_IN_USE = 78;
 export const EXIT_RELAUNCH = 75;
 

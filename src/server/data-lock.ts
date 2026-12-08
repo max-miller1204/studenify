@@ -1,18 +1,4 @@
-/**
- * ONE SERVER PER DATA FOLDER (self-hosting plan, modeled on T3 Code's
- * owner lock). Every LearnHarness server (self-hosted, `npm start`, dev,
- * desktop) takes an exclusive lock on <data>/.server.lock at startup and
- * holds it for its whole life. Subscription refresh serialization is
- * process-local ("use one server per credential directory",
- * docs/development.md), so two servers on one folder must fail fast
- * instead of risking corrupt records or credentials.
- *
- * The lock is an exclusive SQLite transaction through node:sqlite, exactly
- * like T3's tryAcquireSqliteLock: the OS drops it when the holder dies, so
- * there is never a stale lock file to clean up. A second server exits with
- * code 78, which the `lh` launcher answers by waiting instead of
- * restarting in a loop.
- */
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";

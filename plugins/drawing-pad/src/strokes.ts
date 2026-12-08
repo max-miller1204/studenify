@@ -1,5 +1,3 @@
-/** Adapted from hrdkj/learnharness, codex/handwriting-contribution (48dd022).
- * See THIRD-PARTY.md. Coordinates and pressure remain in unrestricted world space. */
 export interface Point { x: number; y: number; pressure: number }
 export interface Stroke { tool: "pen" | "eraser"; points: Point[] }
 export type Tool = Stroke["tool"] | "hand";

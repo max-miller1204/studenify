@@ -1,11 +1,3 @@
-/**
- * T3's startup link (docs/specs/login-pairing.md): a server started outside
- * the desktop app and outside `lh` (`npm run dev`, `next start`) prints a
- * one-time pairing link to its own terminal. stdout only, never a log file
- * (`lh` sends server stdout to server.log, so self-hosted servers skip this;
- * `lh up` and `lh pair` print links instead). It writes to process.stdout
- * directly: `next dev` copies console.* into .next/dev/logs.
- */
 import { createPairingLink, DEV_STARTUP_TTL_MS, PAIRING_TTL_MS, pairingUrl } from "../../selfhost/src/auth-store.ts";
 import { authDataDir } from "./auth.ts";
 

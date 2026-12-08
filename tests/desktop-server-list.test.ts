@@ -1393,7 +1393,6 @@ test("Remove asks first, forgets the server, and closes the open server it forge
 	const open = list.controller.current()!.win as TestWindow;
 	assert.equal(open.url, beta);
 
-	// T3's destructive confirm asks first, with Cancel as the default and the Esc answer.
 	list.answer = 0;
 	await list.send("remove", alpha);
 	assert.equal(list.asked.length, 1);

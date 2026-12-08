@@ -1,9 +1,3 @@
-/**
- * The public server-info body (docs/specs/client-protocol.md), T3 Code's
- * /.well-known/t3/environment descriptor cut down to what one backend per
- * person needs. Imported by proxy.ts too, so it stays free of the app's
- * heavier modules.
- */
 import { hostname } from "node:os";
 import { OPENING_DELETED_V1, ATTACHMENT_FOLDERS, ATTACHMENT_STATUS, ATTACHMENT_UPLOADS, BROWSER_HANDOFF_V1, CALL_USAGE_COST_V1, LESSON_VIEW_V1, PRACTICE_CONTROLS_V1, QUESTION_OPTION_ORDER_V1, SESSION_BASICS_V1, CLIENT_PROTOCOL_VERSION, PROTOCOL_HEADER, PROTOCOL_INCOMPATIBLE, PROTOCOL_QUERY_PARAM, PROTOCOL_ROUTES, type ProtocolIncompatibleResponse, type ServerInfo } from "../client-protocol/index.ts";
 import { CREDENTIAL_HEADERS, sessionCookieName } from "./auth.ts";
@@ -32,8 +26,6 @@ export function requestedProtocol(request: { headers: Headers; url: string }): s
 	return url.searchParams.get(PROTOCOL_QUERY_PARAM) ?? undefined;
 }
 
-/** T3's 426 for a client that names another protocol version. Requests that
- * name none (the server's own web UI) are never refused. */
 export function protocolRefusal(request: { headers: Headers; url: string }): Response | undefined {
 	const requested = requestedProtocol(request);
 	if (requested === undefined || requested === String(CLIENT_PROTOCOL_VERSION)) return undefined;

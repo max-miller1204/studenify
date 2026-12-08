@@ -12,8 +12,6 @@ if (location.protocol === "https:") {
 	contextBridge.exposeInMainWorld("lh", Object.freeze({
 		desktopUpdate: Object.freeze({
 			getStatus: () => ipcRenderer.invoke(CHANNEL, "status"),
-			// Main pushes the status whenever this app's updater changes (T3's onUpdateState).
-			// The callback gets the status object; nothing else of the event reaches the page.
 			onStatus: (callback) => {
 				if (typeof callback !== "function") return () => {};
 				const listener = (_event, status) => { if (typeof status === "object" && status !== null) callback(status); };

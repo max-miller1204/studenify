@@ -172,7 +172,6 @@ describe("version and contextual copy", () => {
 		assert.deepEqual(row({ status: "disabled" }), ["none", "Check for Updates", true, "Automatic updates are not available in this build."], "the reason updates are off");
 		assert.deepEqual(row({ status: "disabled", message: "This server isn't run by the lh launcher." }), ["none", "Check for Updates", true, "This server isn't run by the lh launcher."]);
 		assert.deepEqual([aboutButton(null).label, aboutButton(null).disabled, aboutButton(null).tooltip], ["Check for Updates", true, null], "no state yet");
-		// T3's retries: a failed download downloads again, an error that kept a download installs it.
 		assert.deepEqual(row({ status: "error", errorContext: "download", availableVersion: "0.3.8" }), ["download", "Download", false, "Update available."]);
 		assert.deepEqual(row({ status: "error", errorContext: "install", downloadedVersion: "0.3.8" }), ["install", "Install", false, "Update available."]);
 	});
@@ -822,7 +821,6 @@ describe("General update rows", () => {
 		assert.equal(updateControlTooltip(notApplied, "download"), "Update 0.3.8 did not apply. Click to retry.");
 		assert.equal(updateControlTooltip({ ...notApplied, status: "downloaded", downloadedVersion: "0.3.8" }, "install"), "Update 0.3.8 did not apply. Click to retry.");
 		assert.equal(retryTooltip({ ...notApplied, availableVersion: "0.3.9", version: "0.3.9" }), null, "a newer offer is just an offer");
-		// A check failure, or no T3 fields at all (the self-hosted server's state), keeps the plain lines.
 		assert.equal(resolveUpdateControl(state({ status: "error", errorContext: "check", canRetry: true }), { pageVersion: "" }), "check");
 		assert.equal(updateControlTooltip(state({ status: "available", version: "0.3.8" }), "download"), "Update 0.3.8 ready to download");
 		assert.equal(updateControlTooltip(state({ status: "downloaded", version: "0.3.8" }), "install"), "Update 0.3.8 downloaded. Click to restart and install.");
@@ -1055,7 +1053,6 @@ describe("General update rows", () => {
 		await b.push(state({ status: "up-to-date", revision: 2 }));
 		assert.ok(!q(document, "update-pill-notes"));
 		assert.ok(document.activeElement === pill, "focus is back on the button");
-		// A new offer arrives while the button holds keyboard focus: its notes open, as T3's do.
 		await b.push(state({ status: "available", version: "0.3.10", revision: 3, releaseNotes: [{ version: "0.3.10", items: ["Newer"] }] }));
 		assert.ok(q(document, "update-pill-notes"), "the notes open under keyboard focus");
 		assert.ok(q(document, "update-pill-notes")!.textContent!.includes("Newer"));
@@ -1764,7 +1761,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		await hover(pill());
 		const popover = q(document, "update-pill-notes");
 		assert.ok(popover, "the notes open");
-		// T3's header follows the app's own state: available reads "Update ready to download" (SidebarUpdateReleaseNotes.tsx:82-93).
 		assert.equal(q(popover!, "update-notes-header")!.firstElementChild!.firstElementChild!.textContent, "Update ready to download");
 		assert.equal(q(popover!, "update-notes-age")!.textContent, V72);
 		assert.equal(popover!.querySelector("strong")!.textContent, "Cards.", "this app's notes, not the server's");
@@ -1785,7 +1781,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 			["app-download", { version: V71, target: V72, phase: "available", error: null, releaseNotes: appNotes }, true],
 			["app-install", { version: V71, target: V72, phase: "downloaded", error: null, releaseNotes: appNotes }, true],
 			["downloading", { version: V71, target: V72, phase: "downloading", error: null, downloadPercent: 20, releaseNotes: appNotes }, true],
-			// T3 shows no notes while an Update everything run is going.
 			["restarting", { version: V71, target: V72, phase: "updating", error: null, releaseNotes: appNotes }, false],
 			["app-download", { version: V71, target: V72, phase: "available", error: null }, false],
 		];
@@ -1819,7 +1814,6 @@ describe("Update everything in the desktop app's window onto a server (roadmap i
 		const capped = readDesktopAppStatus({ version: V71, target: V72, phase: "available", error: null, omittedReleaseCount: 1e9,
 			releaseNotes: [{ version: "9".repeat(65), items: ["a"] }, { version: V72, releasedAt: `2026-11-18T00:00:00Z${"0".repeat(30)}`, items: ["b"] }, { version: V71, releasedAt: "2026-11-18", items: ["c"] }] });
 		assert.deepEqual(capped?.releaseNotes, [{ version: V72, items: ["b"], totalItems: 1 }, { version: V71, releasedAt: "2026-11-18", items: ["c"], totalItems: 1 }]);
-		// T3's summary fields come through, bounded like the bridge's.
 		const summary = readDesktopAppStatus({ version: V71, target: V72, phase: "available", error: null,
 			releaseNotes: [{ version: V72, items: ["b"], totalItems: 9, stats: "9 changes from 1 contributor", footer: "Plus 1 more bug fix.", intro: "x".repeat(601), extra: "dropped" }] });
 		assert.deepEqual(summary?.releaseNotes, [{ version: V72, items: ["b"], totalItems: 9, stats: "9 changes from 1 contributor", footer: "Plus 1 more bug fix." }]);

@@ -322,8 +322,6 @@ async function createServerList({
 			publish();
 		}
 	}
-	// T3's "Remove from this device…" (ConnectionsSettings.tsx): confirm, then forget the
-	// pairing. Removing the open server closes its window, as T3 disconnects a removed one.
 	async function remove(server) {
 		if (held(server)) {
 			notice = HELD_BY_UPDATE;

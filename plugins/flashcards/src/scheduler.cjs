@@ -1,7 +1,6 @@
+// Adapted from ts-fsrs 5.2.3 (github.com/open-spaced-repetition/ts-fsrs). MIT License, Copyright (c) 2025 Open Spaced Repetition. See THIRD_PARTY_NOTICES.md.
 'use strict';
 
-// Selectively adapted from ts-fsrs 5.2.3 (FSRS-6), MIT, Open Spaced Repetition.
-// See ../FSRS-LICENSE.txt. No Date prototype extensions or runtime dependencies.
 const W = Object.freeze([
   0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194,
   0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629,

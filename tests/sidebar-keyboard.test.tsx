@@ -1,11 +1,3 @@
-/**
- * Issue #302: the sidebar's session rows are reachable from the keyboard, as
- * in T3 Code's sidebar (every row a focus stop with a visible ring, Enter
- * opens it, the Menu key or Shift+F10 opens its context menu). LearnHarness
- * has no native Tab, so the list moves focus itself: Tab from the search into
- * the rows, Tab and Shift+Tab through them, back to the search, and Tab past
- * the last row goes on to the app's own Tab.
- */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";

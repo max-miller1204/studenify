@@ -1157,8 +1157,6 @@ test("with no newer app version, the dialog plans the server alone, at this app'
 	assert.deepEqual(f.log, ["pin"], "Cancel changes nothing: no download, no install");
 	assert.equal(f.requests.some((request) => request.path === "/api/updates/install-version"), false);
 
-	// The feed can't be read: the server still catches up with the app, as T3's target is
-	// `localUpdateVersion ?? APP_VERSION` and needs no feed.
 	const offline = fixture({ appVersion: V72, offered: null, feedDown: true, inApp: [false] });
 	await offline.ue.everything();
 	assert.deepEqual(viewOf(offline).rows, [{ label: "max-desktop", app: "server", running: 2 }]);
@@ -1243,7 +1241,6 @@ test("an app whose updater is off, or on another release track than its server, 
 	assert.equal((await dev.ue.everything() as { error: { title: string } }).error.title, "LearnHarness is up to date.");
 	assert.equal(dev.asked.length, 0);
 	assert.equal(dev.requests.some((request) => request.path === "/api/updates/install-version"), false);
-	// A plain 0.7.0 sorts after every 0.7.0-nightly.*, and is still no update for a nightly server (T3 compares within a channel).
 	const plain = fixture({ appVersion: "0.7.0", offered: null, server: "0.7.0-nightly.20261118.71", inApp: [true] });
 	assert.equal((await plain.ue.everything() as { error: { title: string } }).error.title, "LearnHarness is up to date.");
 	assert.equal(plain.asked.length, 0);

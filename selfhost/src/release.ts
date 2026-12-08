@@ -46,7 +46,6 @@ export interface FeedNote {
 	version: string;
 	publishedAt: string;
 	items: string[];
-	/** The generated summary's counts, "12 changes from 2 contributors" (T3's release header). Optional: older feeds have none. */
 	stats?: string;
 	intro?: string;
 	footer?: string;
@@ -285,9 +284,6 @@ export async function fetchRelease(version: string, nightlyFeedUrl: string = DEF
 	if (feed.version !== version || feed.tag !== `v${version}`) throw new Error(`The release feed for ${version} names ${feed.version}.`);
 	return feed;
 }
-
-// ---------------------------------------------------------------------------
-// Durable writes (T3's replaceFileDurably): temp, fsync, rename, fsync dir.
 
 export function writeFileDurably(file: string, contents: string): void {
 	fs.mkdirSync(path.dirname(file), { recursive: true });

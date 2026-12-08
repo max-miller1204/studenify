@@ -1,19 +1,5 @@
 "use strict";
 
-/*
- * Main's own Update everything dialog (docs/specs/t3-style-updates.md, revision PR 7): T3's
- * dialog (UpdateEverythingDialog.tsx at df09ced7) drawn over the window onto a self-hosted
- * server, from the app's own files, never by the server's page. It is the run's consent: the
- * page can only ask main to show it (window.lh.desktopUpdate.everything() or retry()), and
- * only its Update, a click or key press in this surface, starts or retries a run. The page
- * can't reach it: another WebContents, loaded from file:, sandboxed, with its own preload
- * (update-everything-dialog-preload.cjs) and a channel main answers only for this view's
- * main frame at this page. While it is up the page takes no keys. Its Update counts only from
- * UPDATE_ARM_MS after the dialog shows, so a click the page lured to where Update appears
- * doesn't start a run. Its answer says whether a key closed it, as T3 returns focus to the
- * trigger only then (UpdateEverythingDialog.tsx:78-82, `finalFocus` on a keyboard close).
- */
-
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 

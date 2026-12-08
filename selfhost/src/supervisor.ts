@@ -1,28 +1,4 @@
-/**
- * `lh __service`: the long-lived launcher, modeled on T3 Code's
- * apps/server/src/serviceLauncher.ts.
- *
- * - It supervises one server child. It stays running across updates: a new
- *   version is started as a TRIAL child by this same process, and only a
- *   commit repoints the systemd unit, so a newer launcher takes over on the
- *   next service start, never mid-update.
- * - The server asks for an update ("request-update"). The launcher checks
- *   everything BEFORE stopping anything (newer, installed, not bad, disk
- *   space for the snapshot), snapshots userdata, runs the trial, and
- *   commits when the trial says "prepared" (and /api/health answers) or
- *   rolls back when it exits, misbehaves or times out (30 min, like T3).
- * - It switches only to a version with a verified update signature on record
- *   (release.ts activationProblem, docs/invariants.md INV-UPDATE-1): every
- *   request and a pending trial it resumes, unless `lh use --allow-unverified`
- *   asked for it. The active version always starts.
- * - No rollback outside a trial. A crashing active server is restarted
- *   with backoff; exit 78 (data folder in use) waits instead.
- * - A deliberate stop writes .service-stopping first; a stop during a trial
- *   leaves the update pending and the next start resumes it.
- *
- * Every side effect goes through SupervisorDeps so tests drive the state
- * machine with a fake child.
- */
+// Modeled on T3 Code (github.com/pingdotgg/t3code). MIT License, Copyright (c) 2026 T3 Tools Inc. See THIRD_PARTY_NOTICES.md.
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import { EXIT_DATA_DIR_IN_USE, EXIT_RELAUNCH, LAUNCHER_PROTOCOL, parseChildMessage, type ParentMessage } from "./protocol.ts";
