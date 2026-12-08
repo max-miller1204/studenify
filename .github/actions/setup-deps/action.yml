@@ -20,12 +20,15 @@ runs:
     - name: Resolve the dependency cache key
       id: key
       shell: bash
-      run: echo "node=$(node -p process.version)" >> "$GITHUB_OUTPUT"
+      run: |
+        echo "node=$(node -p process.version)" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
 
     # No restore-keys: a hit is exactly what npm ci makes from these lockfiles
-    # on this OS, arch and Node version, and a miss installs from scratch. The
-    # manifests are in the key too, so a package.json that no longer matches
-    # its lockfile misses and npm ci refuses it, as it would on a cold install.
+    # on this runner image, arch and Node version, and a miss installs from
+    # scratch. The manifests are in the key too, so a package.json that no
+    # longer matches its lockfile misses and npm ci refuses it, as it would on
+    # a cold install.
     - name: Restore node_modules
       id: restore
       uses: actions/cache/restore@v6
@@ -33,7 +36,7 @@ runs:
         path: |
           node_modules
           plugins/*/node_modules
-        key: deps-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.node }}-${{ hashFiles('package.json', 'package-lock.json', 'plugins/*/package.json', 'plugins/*/package-lock.json') }}
+        key: deps-v2-${{ runner.os }}-${{ steps.key.outputs.image }}-${{ runner.arch }}-${{ steps.key.outputs.node }}-${{ hashFiles('package.json', 'package-lock.json', 'plugins/*/package.json', 'plugins/*/package-lock.json') }}
 
     - name: Install
       if: steps.restore.outputs.cache-hit != 'true'
