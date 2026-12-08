@@ -2,9 +2,16 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsParser from "@typescript-eslint/parser";
 import importPlugin from "eslint-plugin-import";
+import studenifyPlugin, { BROWSER_IMPORT_MESSAGE } from "./eslint-rules/index.mjs";
+
+const BROWSER_SOURCES = ["components", "lib", "app", "src/core", "src/client-protocol"].map(dir => `${dir}/**/*.{js,mjs,ts,tsx}`);
+const TEST_SOURCES = ["**/tests/**/*.{js,mjs,cjs,ts,tsx}", "**/*.test.{js,mjs,cjs,ts,tsx}"];
 
 export default defineConfig([
 	globalIgnores([".next/**", "node_modules/**", "data/**", "next-env.d.ts", "scripts/**", "electron/**", "dist/**"]),
+	{
+		plugins: { studenify: studenifyPlugin },
+	},
 	{
 		files: ["**/*.{js,mjs,ts,tsx}"],
 		languageOptions: {
@@ -17,9 +24,11 @@ export default defineConfig([
 		},
 		rules: {
 			...nextPlugin.configs.recommended.rules,
+			"studenify/no-json-cast": "error",
 			"import/no-restricted-paths": [
 				"error",
 				{
+					basePath: import.meta.dirname,
 					zones: [
 						{
 							target: "./components",
@@ -47,9 +56,26 @@ export default defineConfig([
 							message:
 								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
 						},
+						{
+							target: ["./lib", "./src/client-protocol"],
+							from: ["./src/server", "./src/agent", "./src/store"],
+							message: BROWSER_IMPORT_MESSAGE,
+						},
 					],
 				},
 			],
 		},
+	},
+	{
+		files: BROWSER_SOURCES,
+		rules: { "studenify/no-react-dom-client": "error" },
+	},
+	{
+		files: TEST_SOURCES,
+		rules: { "studenify/exact-assertions": "error" },
+	},
+	{
+		files: ["**/tests/**/*.cjs", "**/*.test.cjs"],
+		languageOptions: { ecmaVersion: "latest", sourceType: "commonjs" },
 	},
 ]);
