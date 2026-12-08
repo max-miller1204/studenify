@@ -351,8 +351,8 @@ per line, in this order:
 ```bash
 # 1. the port answers nothing (curl exits 7 when nothing listens)
 curl -s -o /dev/null --max-time 5 http://127.0.0.1:3100/; test $? -eq 7
-# 2. start the instance in the background, its output to a file, its pid to another
-LH_E2E_SERVER=standalone node tests/e2e/support/serve.ts 3100 > /tmp/lh-3100.log 2>&1 & echo $! > /tmp/lh-3100.pid
+# 2. start the instance in a session of its own (setup ends a command's background jobs, nohup's too), its output to a file, its pid to another
+setsid env LH_E2E_SERVER=standalone node tests/e2e/support/serve.ts 3100 > /tmp/lh-3100.log 2>&1 < /dev/null & echo $! > /tmp/lh-3100.pid
 # 3. wait for serve.ts's own line or its exit, and succeed only on "serve: ready" (health answers before seeding ends)
 for i in $(seq 240); do grep -q "^serve: " /tmp/lh-3100.log && break; kill -0 "$(< /tmp/lh-3100.pid)" 2>/dev/null || break; sleep 1; done; grep -q "^serve: ready" /tmp/lh-3100.log
 # 4. mint a pairing code into its data folder, into a file, printing nothing
