@@ -20,7 +20,6 @@ type Client = {
 	browser?: string;
 	ip?: string;
 	issuedAt: string;
-	/** null: never expires (every paired device; revoke signs it out). */
 	expiresAt: string | null;
 	lastSeenAt: string | null;
 	current: boolean;
@@ -39,7 +38,6 @@ function pairUrl(origin: string, code: string): string {
 	return url.toString();
 }
 
-/** Black on white whatever the theme, so every phone camera reads it. */
 function QrSvg({ value, size = 176 }: { value: string; size?: number }) {
 	const { path, count } = useMemo(() => {
 		const qr = QrCode.encodeText(value, QrCode.Ecc.MEDIUM);

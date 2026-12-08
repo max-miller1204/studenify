@@ -14,13 +14,6 @@ import { browserAlreadyPaired, plainLinkStep, readPairingLocation, redeemBrowser
 
 const WRONG_CODE = "That code is wrong, expired or already used. Make a new one.";
 
-/** The confirmation's keys, read on the document in the capture phase while
- * it is shown, so they work wherever focus is (a click on its text leaves it
- * on the page) and nothing else in the app sees them: not its Tab, Shift+Tab
- * or Esc, and no shortcut. The app has no native Tab (docs/keyboard.md), so
- * Tab, Shift+Tab and the arrow keys move between the two buttons (from
- * anywhere else, onto the first or last), Home and End jump, Esc cancels,
- * and Enter and Space keep their native press of the focused button. */
 function confirmKeys(event: KeyboardEvent, buttons: (HTMLButtonElement | null)[], cancel: () => void) {
 	event.stopPropagation();
 	const live = buttons.filter((button): button is HTMLButtonElement => !!button && !button.disabled);
@@ -50,8 +43,6 @@ export function PairScreen() {
 	const [code, setCode] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// While a link waits for a yes: this server, and whether this browser is
-	// known to be signed in to it.
 	const [confirming, setConfirming] = useState<{ server: string; signedIn: boolean } | null>(null);
 	const started = useRef(false);
 	const target = useRef<string | undefined>(undefined);
@@ -74,8 +65,6 @@ export function PairScreen() {
 		try {
 			const res = await redeemBrowserCode(fetch, credential, target.current, replace);
 			if (!res || res.ok) { enterApp(target.current); return; }
-			// Signed in since the check (another tab): a handoff opens its chat in
-			// that session; any other code asks, and stays unspent.
 			if (res.status === 409) {
 				if (target.current) { enterApp(target.current); return; }
 				handoffCode.current = credential;
@@ -83,8 +72,6 @@ export function PairScreen() {
 				setBusy(false);
 				return;
 			}
-			// Only a refused code is the code's fault; anything else (a busy or
-			// damaged login store) leaves the code usable.
 			if (res.status === 401) handoffCode.current = undefined;
 			setError(res.status === 401 ? WRONG_CODE : "The server couldn't sign you in right now. Try again in a moment.");
 		} catch {
