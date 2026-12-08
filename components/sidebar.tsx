@@ -267,6 +267,13 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
+export function sessionListEmptyMessage(query: string, kindFilter: SessionKindFilter): string {
+	if (query.trim()) return "No sessions match.";
+	if (kindFilter === "teach") return "No teaching sessions yet.";
+	if (kindFilter === "practice") return "No practice sessions yet.";
+	return "No sessions yet.";
+}
+
 function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (id: string) => void }) {
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
@@ -768,7 +775,7 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 							data-testid={`kind-filter-${f}`}
 							onClick={() => setFilter(f)}
 							className={cn(
-								"flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
+								"flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors motion-reduce:transition-none",
 								kindFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
@@ -801,7 +808,7 @@ function SessionsSidebar({ onViewedSessionDeleted }: { onViewedSessionDeleted: (
 						<div className="px-4 py-4 text-xs text-muted-foreground">Loading…</div>
 					) : rows.length === 0 && (
 						<div className="px-4 py-4 text-xs text-muted-foreground">
-							{query.trim() ? "No sessions match." : "No sessions yet."}
+							{sessionListEmptyMessage(query, kindFilter)}
 						</div>
 					)}
 					{organization && (
