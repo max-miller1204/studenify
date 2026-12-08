@@ -118,9 +118,10 @@ screenshot while it shows. Its evidence is a text read that leaves them out
   with the secret name `pairing-code` into the "Pairing code" field, then tap
   Pair. Or `open_session {test: "tests/e2e/pairing.e2e.ts:<line>"}` with the
   line of the `test(` call "a code typed on the pairing screen signs the
-  browser in": it runs that test and hands you the session signed in. Take no
-  `screenshot` between `type_secret` and Pair, and start no recording in a
-  session that runs `auth.setup` or a pairing test.
+  browser in": it runs that test and hands you the session signed in. Sign in
+  in a fresh session, with no `screenshot` or recording until signed in:
+  `screenshot` masks secure fields only, and once a session has taken one,
+  later action results (`type_secret`'s too) carry a fresh one.
 - **By hand**: see jeb's container.
 
 ## Doctor
@@ -139,8 +140,8 @@ Exit `0` on both means the app starts, the engine runs, and sign-in works.
 
 **Scripted.** Write or extend a test under `tests/e2e/` for each flow the
 change touches (topic `writing-tests`), run only it
-(`npx e2e run tests/e2e/<feature>.e2e.ts:<line> --retries 0`), then the whole
-suite (`npx e2e run --exclude-tag agent`; add the agent tests
+(`npx e2e run tests/e2e/<feature>.e2e.ts:<line> --retries 0 --trace on`),
+then the whole suite (`npx e2e run --exclude-tag agent`; add the agent tests
 when the change reaches what they drive). Stable handles here are
 `data-testid` (`composer`, `question-dock`, `session-row`, `settings-entry`,
 `stats-model`), roles and accessible names. Question options are radios
@@ -223,7 +224,9 @@ A flow passes only when all five hold. Each is read, never made true.
 4. **No incidental defects.** No unexpected console error or page error, no
    unexpected failed request, no unexpected error in the app log on the way:
    the browser console (`trace.md` in e2e, `act.mjs console` by hand) and the
-   app log (`.e2e/logs/app.log` in e2e, serve.ts's output file by hand). By
+   app log (`.e2e/logs/app.log` in e2e, serve.ts's output file by hand). A
+   passing test keeps no trace by default, so an e2e run that proves this
+   layer runs with `--trace on` (the trace's text masks secrets). By
    hand, `act.mjs console` reads console messages and page errors only, and
    the app log shows server-side errors: a failed client-side request that
    logs neither is not visible, so the handover names it unchecked. A
@@ -231,7 +234,9 @@ A flow passes only when all five hold. Each is read, never made true.
    pairing code's 401 and refusal ([features/pairing.md](features/pairing.md)),
    a client protocol's 426 or 409. Expected noise is named in
    `e2e.config.ts` and [shims.md](shims.md) (the fake model's fallback reply,
-   the dictation 503, "Updates unavailable").
+   the dictation 503, "Updates unavailable"). An error that also happens on
+   `main` (the base commit) is a Defect, filed as below, and does not fail
+   the change's flow.
 5. **No side effects.** Nothing changed that the flow should not touch: other
    sessions and their records, settings the flow does not own, files outside
    the instance folder, the checkout's tracked files (`git status --short`),
@@ -340,7 +345,10 @@ must act on:
   `curl` (Act and screenshots, below). No page JavaScript, anywhere. Every
   Act step is refused while the checkout's tracked files differ from the
   commit: `npm ci` (never `npm install`) and a standalone build leave them as
-  they are.
+  they are, and `npm run plugins:setup`, which regenerates the tracked
+  `plugins/*/.sdk/package.json`, does too when the committed manifest is
+  current (CI checks that). When act.mjs refuses a step, `git status --short`
+  names the file.
 - It writes only in its own home, `/tmp`, the checkout and its evidence
   folders. Ports 8080 and 9222 are the browser's: run the app on another
   port, such as 3100.
@@ -367,9 +375,10 @@ leaves only a stack trace. Mint every code last, one per sign-in: a code
 works once and expires in 5 minutes, and none can be minted once Setup ends,
 so with no usable code (spent, expired or never minted) a flow that needs
 sign-in is NOT DRIVEN, with the reason. A failing-model flow gets a second
-instance, on another port with the same four steps, its fake model set to
-fail (The fake model, under Drive) between its steps 3 and 4. Sign in to
-every instance straight after Setup, before driving any flow. State is in
+instance on another port, its fake model set to fail (The fake model, under
+Drive): run steps 1-3 for every instance, then the fail POST, then every
+instance's step 4. Sign in to every instance straight after Setup, before
+driving any flow. State is in
 `${TMPDIR:-/tmp}/learnharness-e2e/3100/state.json`, the app log in
 `/tmp/lh-3100.log`.
 
@@ -406,10 +415,15 @@ Check). Screenshots go by full path into the attempt's `shots/` folder
 checkout and is lost. The verdict's `Evidence:` line names the folder. An
 HTTP API flow sends its client's requests with `curl`, any code or token read
 from a file, never typed, so the transcript never holds it
-(`--data-urlencode code@<file>`, `-H @<headers-file>`, and `-o <file>` for a
-response that carries one), and saves each request and response (or the
-stream's frames) as a text file in `shots/`, exact apart from the code and
-token, which it leaves out. Check reads the console with `act.mjs console`.
+(`-H @<headers-file>`, and `-o <file>` for a response that carries one; a
+native client's `POST /oauth/token` sends
+`--data-urlencode subject_token@<file>` with
+`grant_type=urn:ietf:params:oauth:grant-type:token-exchange` and
+`subject_token_type=urn:learnharness:params:oauth:token-type:pairing-code`,
+as [login-pairing.md](../../../docs/specs/login-pairing.md) Native token
+exchange says), and saves each request and response (or the stream's frames) as a
+text file in `shots/`, exact apart from the code and token, which it leaves
+out. Check reads the console with `act.mjs console`.
 
 **Stop.** Signal serve.ts by the pid its state.json names
 (`kill "$(jq -r .pid ${TMPDIR:-/tmp}/learnharness-e2e/3100/state.json)"`); it
