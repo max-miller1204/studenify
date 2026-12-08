@@ -11,7 +11,18 @@ process.env.LH_AUTH_FILE = path.join(TMP_DATA, "auth.json");
 
 const { SETTINGS_FILE } = await import("../config.ts");
 const render = await import("../src/core/render-settings.ts");
-const { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, sanitizeUserSettings } = await import("../src/core/settings.ts");
+const {
+	BACKGROUND_MODEL_ROLES,
+	CACHE_RETENTIONS,
+	COMPACTION_THRESHOLD_FLOOR,
+	CURRENT_SETTINGS_VERSION,
+	EXTRACTION_CHUNK_TOKENS_FLOOR,
+	sanitizeUserSettings,
+	TRANSCRIPT_WIDTH_MAX_REM,
+	TRANSCRIPT_WIDTH_MIN_REM,
+	TRANSCRIPT_WIDTH_STEP_REM,
+} = await import("../src/core/settings.ts");
+const { DICTATION_LANGUAGES } = await import("../src/core/dictation.ts");
 const { SEARCH_ENGINES, SUBSCRIPTION_SEARCH_ENGINES } = await import("../src/core/search.ts");
 const { COLOR_OVERRIDE_KEYS } = await import("../src/core/themes.ts");
 const { readRenderSettings, writeRenderSettings } = await import("../src/store/render-settings.ts");
@@ -66,7 +77,6 @@ const modelRef = loose(fc.record({ provider: loose(fc.constantFrom("openrouter",
 const slot = loose(fc.record({ model: modelRef, thinkingLevel, cacheRetention: loose(fc.constantFrom(...CACHE_RETENTIONS)) }, optional));
 const hex = loose(fc.oneof(fc.constantFrom("#fff", "#0a0B0c", "#12345", "red"), fc.constant(null)));
 const engines = [...SEARCH_ENGINES, ...SUBSCRIPTION_SEARCH_ENGINES].map(({ id }) => id);
-const folder = fc.oneof(fc.constantFrom("~", "~/notes", "/srv/learner", " /padded/ ", "~/notes"), fc.string().map((name) => `/${name.replace(/\0/g, "")}`));
 
 const agentRecord = (folders: fc.Arbitrary<unknown>) => fc.record({
 	workerRequestConcurrency: loose(fc.oneof(fc.integer({ min: -2, max: 64 }), number)),
@@ -114,7 +124,105 @@ const settingsRecord = (agent: fc.Arbitrary<unknown>) => fc.record({
 
 const anyRenderInput = fc.oneof(fc.jsonValue(), renderRecord);
 const anySettingsInput = fc.oneof(fc.jsonValue(), settingsRecord(loose(agentRecord(loose(fc.string())))));
-const savedSettingsInput = settingsRecord(agentRecord(folder)).map(jsonSafe);
+
+const whole = { noNullPrototype: true };
+const some = { requiredKeys: [], noNullPrototype: true };
+const nonEmpty = <T extends object>(arbitrary: fc.Arbitrary<T>) => arbitrary.filter((value) => Object.keys(value).length > 0);
+const map = <V>(keys: fc.Arbitrary<string>, values: fc.Arbitrary<V>) => fc.dictionary(keys, values, { minKeys: 1, maxKeys: 4, noNullPrototype: true });
+const rung = (ladder: readonly number[]) => fc.constantFrom(...ladder);
+const inRange = (range: { min: number; max: number }) => fc.double({ min: range.min, max: range.max, noNaN: true });
+
+const currentRender = fc.record({
+	sizeUnits: fc.constant("world"),
+	nodeSize: rung(render.NODE_SIZE_LADDER),
+	edgeWidth: rung(render.EDGE_WIDTH_LADDER),
+	arrowLength: rung(render.ARROW_LENGTH_LADDER),
+	labelZoom: rung(render.LABEL_ZOOM_LADDER),
+	labelSize: rung(render.LABEL_SIZE_LADDER),
+	clusterLabels: fc.boolean(),
+	clusterLabelSize: rung(render.CLUSTER_LABEL_SIZE_LADDER),
+	regions: fc.record({
+		dilation: rung(render.REGION_DILATION_LADDER),
+		blur: rung(render.REGION_BLUR_LADDER),
+		bitmap: rung(render.REGION_BITMAP_OPTIONS),
+		edgeAlpha: rung(render.REGION_EDGE_ALPHA_LADDER),
+		enabled: fc.boolean(),
+	}, whole),
+	physics: fc.record({
+		chargeStrength: inRange(render.CHARGE_RANGE),
+		linkStrength: inRange(render.LINK_STRENGTH_RANGE),
+		linkDistance: inRange(render.LINK_DISTANCE_RANGE),
+		gravity: inRange(render.GRAVITY_RANGE),
+		clusterPull: inRange(render.CLUSTER_PULL_RANGE),
+		velocityDecay: inRange(render.VELOCITY_DECAY_RANGE),
+		depthMode: fc.constantFrom("off", "vertical", "radial"),
+		depthStrength: inRange(render.DEPTH_STRENGTH_RANGE),
+		depthSpacing: inRange(render.DEPTH_SPACING_RANGE),
+		depthBaseRadius: inRange(render.DEPTH_BASE_RADIUS_RANGE),
+	}, whole),
+}, whole);
+
+const level = fc.constantFrom("off", "minimal", "low", "medium", "high", "xhigh", "max");
+const word = fc.stringMatching(/^[a-z][a-z0-9_]{0,15}$/);
+const modelId = fc.stringMatching(/^[A-Za-z0-9][\w.:/-]{0,23}$/);
+const color = fc.option(fc.stringMatching(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/), { nil: null });
+const positive = fc.integer({ min: 1, max: 2_000_000 });
+const currentModel = fc.record({ provider: fc.oneof(fc.constantFrom("openrouter", "github-copilot-subscription"), fc.string()), id: fc.oneof(modelId, fc.string()) }, whole);
+const pathPart = fc.stringMatching(/^[A-Za-z0-9._-]{1,12}$/);
+const currentFolder = fc.oneof(
+	fc.constant("~"),
+	fc.array(pathPart, { minLength: 1, maxLength: 3 }).map((parts) => `~/${parts.join("/")}`),
+	fc.array(pathPart, { maxLength: 3 }).map((parts) => `/${parts.join("/")}`),
+);
+
+const currentSettings = fc.record({
+	version: fc.constant(CURRENT_SETTINGS_VERSION),
+	general: fc.record({ autoUpdate: fc.boolean() }, some),
+	dictation: fc.record({ language: fc.constantFrom(...DICTATION_LANGUAGES.map(({ code }) => code)) }, some),
+	claudeCode: fc.record({ enabled: fc.boolean() }, some),
+	agent: fc.record({
+		workerRequestConcurrency: fc.integer({ min: 1 }),
+		models: map(fc.constantFrom(...BACKGROUND_MODEL_ROLES), nonEmpty(fc.record({ model: currentModel, thinkingLevel: level }, some))),
+		tools: map(word, fc.boolean()),
+		prompts: map(word, fc.boolean()),
+		search: fc.oneof(
+			fc.record({ engine: fc.constantFrom(...SEARCH_ENGINES.map(({ id }) => id)) }, whole),
+			fc.record({ engine: fc.constantFrom(...SUBSCRIPTION_SEARCH_ENGINES.map(({ id }) => id)), accountSelection: fc.stringMatching(/^[a-zA-Z0-9_-]{1,128}$/) }, { requiredKeys: ["engine"], noNullPrototype: true }),
+		),
+		graphTools: fc.record({ enabled: fc.boolean() }, some),
+		fileAccess: fc.record({ restricted: fc.boolean(), folders: fc.uniqueArray(currentFolder, { maxLength: 3 }) }, whole),
+	}, some),
+	appearance: fc.record({
+		theme: fc.oneof(fc.constantFrom("default", "nord-dark"), fc.stringMatching(/^[a-z0-9]{1,8}(?:-[a-z0-9]{1,8}){0,3}$/)),
+		background: color,
+		colors: fc.dictionary(fc.constantFrom(...COLOR_OVERRIDE_KEYS), color, { maxKeys: COLOR_OVERRIDE_KEYS.length, noNullPrototype: true }),
+		fontFamily: fc.option(fc.oneof(fc.constantFrom("Inter", "Georgia, serif"), fc.string().filter((family) => family.trim() !== "")), { nil: null }),
+		proseFontSize: fc.integer({ min: 12, max: 24 }),
+		codeLigatures: fc.boolean(),
+		sessionNameSerif: fc.boolean(),
+		compactSessionList: fc.boolean(),
+		transcriptMaxWidth: fc.integer({ min: 0, max: (TRANSCRIPT_WIDTH_MAX_REM - TRANSCRIPT_WIDTH_MIN_REM) / TRANSCRIPT_WIDTH_STEP_REM }).map((step) => TRANSCRIPT_WIDTH_MIN_REM + step * TRANSCRIPT_WIDTH_STEP_REM),
+		adaptiveQuestions: fc.boolean(),
+		mdRendering: fc.record({ headingWeight: fc.integer({ min: 100, max: 900 }), boldColor: color, italicColor: color }, some),
+	}, some),
+	models: nonEmpty(fc.record({
+		strong: nonEmpty(fc.record({ model: currentModel, thinkingLevel: level, cacheRetention: fc.constantFrom(...CACHE_RETENTIONS) }, some)),
+		cheap: nonEmpty(fc.record({ model: currentModel, thinkingLevel: level, cacheRetention: fc.constantFrom(...CACHE_RETENTIONS) }, some)),
+		vision: nonEmpty(fc.record({ model: currentModel, thinkingLevel: level, cacheRetention: fc.constantFrom(...CACHE_RETENTIONS) }, some)),
+	}, some)),
+	customProvider: fc.record({
+		credentialBindingId: fc.stringMatching(/^[a-f0-9]{32}$/),
+		authMode: fc.constantFrom("keyless", "apiKey"),
+		baseUrl: fc.tuple(fc.constantFrom("http", "https"), fc.constantFrom("localhost:11434", "127.0.0.1:8080", "api.example.com"), fc.array(fc.stringMatching(/^[a-z0-9-]{1,8}$/), { maxLength: 3 }))
+			.map(([scheme, host, parts]) => [`${scheme}://${host}`, ...parts].join("/")),
+		models: fc.uniqueArray(fc.record({ id: modelId, image: fc.constant(true), reasoning: fc.constant(true), context: positive, maxTokens: positive }, { requiredKeys: ["id"], noNullPrototype: true }), { selector: (model) => model.id, maxLength: 4 }),
+		overrides: map(modelId, nonEmpty(fc.record({ context: positive, maxTokens: positive, reasoning: fc.boolean() }, some))),
+		manualModels: fc.uniqueArray(modelId, { minLength: 1, maxLength: 4 }),
+	}, some),
+	graph: fc.record({ enabled: fc.boolean(), rendering: fc.boolean(), extractionChunkTokens: fc.integer({ min: EXTRACTION_CHUNK_TOKENS_FLOOR, max: 1_000_000 }) }, some),
+	compaction: fc.record({ thresholdTokens: fc.integer({ min: COMPACTION_THRESHOLD_FLOOR, max: 2_000_000 }), includeReasoning: fc.boolean() }, some),
+	futureSection: fc.jsonValue({ maxDepth: 2 }).map(jsonSafe),
+}, { requiredKeys: ["version"], noNullPrototype: true });
 
 describe("saved user data survives updates (INV-DATA-1)", () => {
 	it("running a migration twice is the same as running it once", () => {
@@ -129,14 +237,24 @@ describe("saved user data survives updates (INV-DATA-1)", () => {
 		);
 	});
 
+	it("the migration leaves a valid current record unchanged", () => {
+		fc.assert(
+			fc.property(currentRender, currentSettings, (renderRecord, settingsRecord) => {
+				assert.deepStrictEqual(render.sanitizeRenderSettings(renderRecord), renderRecord, "graph render settings");
+				assert.deepStrictEqual(sanitizeUserSettings(settingsRecord), settingsRecord, "user settings");
+			}),
+			{ seed: 4603, numRuns: 500 },
+		);
+	});
+
 	it("saving then reading a store gives back what was saved", () => {
 		fc.assert(
-			fc.property(anyRenderInput.map(jsonSafe), savedSettingsInput, (renderInput, settingsInput) => {
-				const savedRender = writeRenderSettings(renderInput);
-				assert.deepStrictEqual(readRenderSettings(), savedRender, "graph render settings");
+			fc.property(currentRender, currentSettings, (renderRecord, settingsRecord) => {
+				writeRenderSettings(renderRecord);
+				assert.deepStrictEqual(readRenderSettings(), renderRecord, "graph render settings");
 				fs.rmSync(SETTINGS_FILE, { force: true });
-				const savedSettings = writeSettings(settingsInput);
-				assert.deepStrictEqual(readSettings(), savedSettings, "user settings");
+				writeSettings(settingsRecord);
+				assert.deepStrictEqual(readSettings(), settingsRecord, "user settings");
 			}),
 			{ seed: 4602, numRuns: 200 },
 		);
