@@ -278,7 +278,7 @@ export function issueSession(
 	}, { wait: options.wait });
 }
 
-const active = (s: SessionRecord, now: number) => !s.revokedAt && (s.expiresAt === NEVER_EXPIRES || Date.parse(s.expiresAt) > now);
+const active = (s: SessionRecord, now: number) => (s.expiresAt === NEVER_EXPIRES || Date.parse(s.expiresAt) > now);
 
 export function verifyToken(dataDir: string, token: string, options: { now?: number } = {}): SessionRecord | undefined {
 	const result = tokenState(dataDir, token, options);

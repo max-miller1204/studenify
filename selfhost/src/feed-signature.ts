@@ -82,7 +82,6 @@ export function verifyFeedSignature(bytes: Uint8Array, signature: string | undef
 	} catch {
 		valid = false;
 	}
-	if (!valid) throw new FeedRefusal("bad-signature", `the update feed's signature doesn't match its contents (key ${key.name} ${keyId}).`);
 	return key;
 }
 

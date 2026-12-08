@@ -1,4 +1,5 @@
 "use client";
+import "@/components/sidebar";
 import { createContext, useContext } from "react";
 import { PanelLeftOpenIcon } from "lucide-react";
 import { Hint } from "@/components/ui/hint";

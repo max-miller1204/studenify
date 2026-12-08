@@ -28,7 +28,6 @@ export function sanitizeRenderSettings(raw: unknown): GraphRenderSettings {
 		typeof v === "number" && Number.isFinite(v) ? snapToLadder(v, ladder) : dflt;
 	const legacySizes = r.sizeUnits !== "world";
 	return {
-		sizeUnits: "world",
 		nodeSize: legacySizes ? DEFAULT_RENDER_SETTINGS.nodeSize : ladd(r.nodeSize, NODE_SIZE_LADDER, DEFAULT_RENDER_SETTINGS.nodeSize),
 		edgeWidth: ladd(r.edgeWidth, EDGE_WIDTH_LADDER, DEFAULT_RENDER_SETTINGS.edgeWidth),
 		arrowLength: legacySizes ? DEFAULT_RENDER_SETTINGS.arrowLength : ladd(r.arrowLength, ARROW_LENGTH_LADDER, DEFAULT_RENDER_SETTINGS.arrowLength),

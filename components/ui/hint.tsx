@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import "@/src/store/settings"
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 import { bindingForAction, formatBinding, type KeyAction } from "@/src/core"
 
