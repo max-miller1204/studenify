@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { MESSAGE, isOwned } from "./lib/comment-scope.mjs";
 
 function realPath(absolute) {
 	const missing = [];
@@ -33,37 +34,48 @@ function texts(current, input, toolName) {
 	return { before: current ?? "", after: text };
 }
 
+function blocked(text) {
+	process.stderr.write(text);
+	process.exit(2);
+}
+
+let project, absolute, relative, change;
 try {
-	const { MESSAGE, createCommentRule, isOwned, normalizeComment } = await import("./lib/comment-rule.mjs");
 	const event = JSON.parse(fs.readFileSync(0, "utf8"));
 	const input = event.tool_input ?? {};
-	const project = fs.realpathSync(process.env.CLAUDE_PROJECT_DIR || path.resolve(import.meta.dirname, ".."));
 	if (!["Write", "Edit", "MultiEdit"].includes(event.tool_name) || typeof input.file_path !== "string") process.exit(0);
-	const absolute = realPath(path.resolve(project, input.file_path));
-	const relative = path.relative(project, absolute).replaceAll(path.sep, "/");
+	project = fs.realpathSync(process.env.CLAUDE_PROJECT_DIR || path.resolve(import.meta.dirname, ".."));
+	absolute = realPath(path.resolve(project, input.file_path));
+	relative = path.relative(project, absolute).replaceAll(path.sep, "/");
 	if (!isOwned(relative)) process.exit(0);
 	const current = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
-	const change = texts(current, input, event.tool_name);
+	change = texts(current, input, event.tool_name);
 	if (!change) process.exit(0);
+} catch (error) {
+	process.stderr.write(`comment hook could not run: ${error instanceof Error ? error.message : String(error)}\n`);
+	process.exit(1);
+}
+
+let added;
+try {
+	const { createCommentRule, findComments, normalizeComment } = await import("./lib/comment-rule.mjs");
 	const rule = createCommentRule(project);
+	const after = rule.violations(relative, change.after);
+	const earlier = new Set(findComments(relative, change.before).map(range => normalizeComment(change.before.slice(range.pos, range.end))));
 	const before = new Map();
-	for (const violation of rule.violations(relative, change.before)) {
+	if (after.some(violation => earlier.has(normalizeComment(violation.text)))) for (const violation of rule.violations(relative, change.before)) {
 		const key = normalizeComment(violation.text);
 		before.set(key, (before.get(key) ?? 0) + 1);
 	}
-	const added = [];
-	for (const violation of rule.violations(relative, change.after)) {
+	added = [];
+	for (const violation of after) {
 		const key = normalizeComment(violation.text);
 		const left = before.get(key) ?? 0;
 		if (left > 0) before.set(key, left - 1);
 		else added.push(violation.text);
 	}
-	if (added.length) {
-		process.stderr.write(`${MESSAGE}\n${added.map(text => text.split("\n")[0].trim()).join("\n")}\n`);
-		process.exit(2);
-	}
-	process.exit(0);
 } catch (error) {
-	process.stderr.write(`comment hook could not run: ${error instanceof Error ? error.message : String(error)}\n`);
-	process.exit(1);
+	blocked(`${MESSAGE}\nThe comment check could not run (${error instanceof Error ? error.message : String(error)}), so this write is blocked. Run npm ci in ${project} and try again.\n`);
 }
+if (added.length) blocked(`${MESSAGE}\n${added.map(text => text.split("\n")[0].trim()).join("\n")}\n`);
+process.exit(0);

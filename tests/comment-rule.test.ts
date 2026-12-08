@@ -41,6 +41,8 @@ describe("allowed forms", () => {
 		["a.tsx", "export const I = () => (\n\t// eslint-disable-next-line @next/next/no-img-element\n\t<img src=\"a\" />\n);\n"],
 		["a.ts", "run(); // eslint-disable-line no-console\n"],
 		["a.ts", "/* eslint-disable no-console, react-hooks/exhaustive-deps */\nrun();\n/* eslint-enable no-console */\n"],
+		["a.ts", "/* eslint-disable\n  no-console,\n  no-debugger\n*/\nrun();\n"],
+		["a.tsx", "/*\teslint-disable-next-line\n\t@next/next/no-img-element */\nrun();\n"],
 		["a.js", "/* eslint-disable-next-line @typescript-eslint/no-explicit-any */\nrun();\n"],
 		["a.ts", "#!/usr/bin/env node\nconsole.log(1);\n"],
 		["a.ts", `${MIT}\nexport const a = 1;\n`],
@@ -49,6 +51,8 @@ describe("allowed forms", () => {
 		["a.js", "/** @param {number} [desktopRedirectPort] */\nexport function f(desktopRedirectPort) {}\n"],
 		["a.cjs", "/**\n * @param {string} url\n * @param {{ size: number,\n *   name: string }} options\n * @param {number} options.size\n * @returns {Promise<{ ok: boolean }>}\n */\nmodule.exports = async (url, options) => ({ ok: true });\n"],
 		["a.mjs", "/** @typedef {{ a: number }} Shape */\n/** @template T, U */\n/** @type {Shape} */\nexport const s = { a: 1 };\n/** @param {number} [x=1] @return {number} */\nexport const g = x => x;\n/** @template {string} K */\nexport const h = 1;\n"],
+		["a.js", "/** @template [T=string] */\nexport class Box {}\n"],
+		["a.cjs", "/** @param value {string} */\nmodule.exports = value => value;\n"],
 	];
 	for (const [file, text] of cases) it(`${file}: ${JSON.stringify(text.slice(0, 50))}`, () => assert.deepEqual(found(file, text), []));
 });
@@ -71,6 +75,9 @@ describe("every other comment fails", () => {
 		["a.cjs", "/** @param {number} x - the value */\nmodule.exports = x => x;\n", ["/** @param {number} x - the value */"]],
 		["a.js", "/** @returns {number} the count */\nexport const f = () => 1;\n", ["/** @returns {number} the count */"]],
 		["a.js", "/** @type {number} @see other */\nexport const n = 1;\n", ["/** @type {number} @see other */"]],
+		["a.js", "/** @type {Run this first} */\nexport const n = 1;\n", ["/** @type {Run this first} */"]],
+		["a.mjs", "/** @template T the item type */\nexport class Box {}\n", ["/** @template T the item type */"]],
+		["a.mjs", "/** @returns */\nexport const f = () => 1;\n", ["/** @returns */"]],
 		["a.js", "/** @deprecated */\nexport const n = 1;\n", ["/** @deprecated */"]],
 		["a.js", "/** @example f() */\nexport const n = 1;\n", ["/** @example f() */"]],
 		["a.js", "/** */\nexport const n = 1;\n", ["/** */"]],
@@ -85,6 +92,10 @@ describe("every other comment fails", () => {
 		["a.ts", "// eslint-disable-next-line no-console -- it is a script\nrun();\n", ["// eslint-disable-next-line no-console -- it is a script"]],
 		["a.ts", "/* eslint-disable */\nrun();\n", ["/* eslint-disable */"]],
 		["a.ts", "/* eslint-disable no-console -- reason */\nrun();\n", ["/* eslint-disable no-console -- reason */"]],
+		["a.ts", "/* eslint-disable\n  no-console\n  -- reason\n*/\nrun();\n", ["/* eslint-disable\n  no-console\n  -- reason\n*/"]],
+		["a.ts", "/* eslint-disable\n  no-console, -- */\nrun();\n", ["/* eslint-disable\n  no-console, -- */"]],
+		["a.ts", "/* eslint-disable\n*/\nrun();\n", ["/* eslint-disable\n*/"]],
+		["a.ts", "run(); /* eslint-disable-line\n no-console */\n", ["/* eslint-disable-line\n no-console */"]],
 		["a.ts", "// eslint-disable no-console\nrun();\n", ["// eslint-disable no-console"]],
 		["a.ts", "/* eslint no-console: off */\nrun();\n", ["/* eslint no-console: off */"]],
 		["a.ts", "const m = await import(/* turbopackIgnore: false */ name);\n", ["/* turbopackIgnore: false */"]],
@@ -98,6 +109,10 @@ describe("every other comment fails", () => {
 		["a.css", "/* turbopackIgnore: true */\na { color: red; }\n", ["/* turbopackIgnore: true */"]],
 		["a.css", `${MIT.replace("//", "/*")} */\na { color: red; }\n`, [`${MIT.replace("//", "/*")} */`]],
 		["a.css", "a { color: red; }\n/* unterminated", ["/* unterminated"]],
+		["a.css", ".isn\\'t-ready /* state */ { color: red; }\n", ["/* state */"]],
+		["a.css", ".a\\\"b /* one */ { content: \"/* no */\"; } /* two */\n", ["/* one */", "/* two */"]],
+		["a.css", "a { background: URL( \"x/*y\" ); } /* after a quoted url */\n", ["/* after a quoted url */"]],
+		["a.css", "a { background: myurl(/*x*/); }\n", ["/*x*/"]],
 	];
 	for (const [file, text, expected] of cases) it(`${file}: ${JSON.stringify(text.slice(0, 50))}`, () => assert.deepEqual(found(file, text), expected));
 
@@ -118,6 +133,9 @@ describe("text that only looks like a comment", () => {
 	});
 	it("is not a comment inside a CSS string", () => {
 		assert.deepEqual(found("a.css", "a::before { content: \"/* no */\"; background: url('//x/*y'); }\n"), []);
+	});
+	it("is not a comment inside an unquoted CSS url", () => {
+		assert.deepEqual(found("a.css", "a { background: url(/assets/*icon.svg); mask: url( a/*b\\)c ); }\n.b { color: red; }\n"), []);
 	});
 	it("does not count a shebang", () => {
 		assert.deepEqual(findComments("a.mjs", "#!/usr/bin/env node\nexport {};\n"), []);
@@ -141,12 +159,14 @@ describe("plugin SDK doc comments", () => {
 			"\t/** An index signature. */",
 			"\t[key: number]: unknown;",
 			"}",
-			"/** A function. */",
-			"export function helper(): void {",
+			"/** Prose on an unexported helper. */",
+			"function helper(): void {",
 			"\t/** Inside a function body. */",
 			"\tconst x = 1;",
 			"\tvoid x;",
 			"}",
+			"/** An exported function no public type uses. */",
+			"export function exported(): void { helper(); }",
 			"/** A constant. */",
 			"export const limit = 1;",
 			"/** Not attached to a declaration. */",
@@ -154,23 +174,42 @@ describe("plugin SDK doc comments", () => {
 			"/** At the end. */",
 			"",
 		].join("\n"),
-		"src/core/contracts/shape.ts": "import type { Deep } from \"@/src/core/deep.ts\";\n/** A shape. */\nexport type Shape = {\n\t/** Width. */\n\twidth: number;\n\tdeep: Deep; /** Trailing, so not attached. */\n\tside: { /** Inline, so not attached. */ size: number };\n};\n",
-		"src/core/deep.ts": "/** An enum. */\nexport enum Deep {\n\t/** A member. */\n\tA,\n}\n/** A class. */\nexport class Box {\n\t/** A field. */\n\tsize = 1;\n\t/** A constructor. */\n\tconstructor() {}\n\t/** A getter. */\n\tget area() { return 1; }\n\t/** A method. */\n\tgrow() { const inner = class { /** Inside a body. */ x = 1; }; return inner; }\n}\n",
+		"src/core/contracts/shape.ts": "import type { Deep } from \"../deep.ts\";\n/** A shape. */\nexport type Shape = {\n\t/** Width. */\n\twidth: number;\n\tdeep: Deep; /** Trailing, so not attached. */\n\tside: { /** Inline, so not attached. */ size: number };\n\tnested: {\n\t\t/** A nested member. */\n\t\tsize: number;\n\t};\n};\n",
+		"src/core/deep.ts": "import type { Aliased } from \"@/src/core/aliased.ts\";\n/** An enum. */\nexport enum Deep {\n\t/** An enum member. */\n\tA,\n}\n/** A class. */\nexport class Box {\n\t/** A field. */\n\tsize = 1;\n}\nexport type Unused = Aliased;\n",
+		"src/core/aliased.ts": "export type Aliased = string;\n",
 		"src/other.ts": "/** Not part of the SDK. */\nexport type Other = string;\n",
 	});
 	const rule = createCommentRule(root);
-	const check = (file: string) => rule.violations(file, fs.readFileSync(path.join(root, file), "utf8")).map((violation: { text: string }) => violation.text);
+	const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
+	const check = (file: string, text = read(file)) => rule.violations(file, text).map((violation: { text: string }) => violation.text);
 
 	it("follows relative and aliased imports from the SDK entries", () => {
-		assert.deepEqual([...pluginSdkSources(root)].sort(), ["src/core/contracts/shape.ts", "src/core/deep.ts", "src/core/plugins.ts"]);
+		assert.deepEqual([...pluginSdkSources(root)].sort(), ["src/core/aliased.ts", "src/core/contracts/shape.ts", "src/core/deep.ts", "src/core/plugins.ts"]);
 	});
-	it("passes doc comments on declarations outside function bodies in SDK files", () => {
+	it("passes only the doc comments the API reference prints", () => {
+		assert.deepEqual(check("src/core/plugins.ts"), ["/** Prose on an unexported helper. */", "/** Inside a function body. */", "/** An exported function no public type uses. */", "/** A constant. */", "/** Not attached to a declaration. */", "/** At the end. */"]);
 		assert.deepEqual(check("src/core/contracts/shape.ts"), ["/** Trailing, so not attached. */", "/** Inline, so not attached. */"]);
-		assert.deepEqual(check("src/core/plugins.ts"), ["/** Inside a function body. */", "/** Not attached to a declaration. */", "/** At the end. */"]);
-		assert.deepEqual(check("src/core/deep.ts"), ["/** Inside a body. */"]);
+		assert.deepEqual(check("src/core/deep.ts"), ["/** An enum member. */", "/** A class. */", "/** A field. */"]);
+	});
+	it("checks the text it is given, not the file on disk", () => {
+		const shape = read("src/core/contracts/shape.ts");
+		assert.deepEqual(check("src/core/contracts/shape.ts", shape.replace("\twidth: number;\n", "\twidth: number;\n\t/** Height. */\n\theight: number;\n")), ["/** Trailing, so not attached. */", "/** Inline, so not attached. */"]);
+		assert.deepEqual(check("src/core/contracts/shape.ts", shape + "/** Prose on a local helper. */\nfunction local() {}\nvoid local;\n"), ["/** Trailing, so not attached. */", "/** Inline, so not attached. */", "/** Prose on a local helper. */"]);
+		assert.deepEqual(check("src/core/contracts/shape.ts", shape.replace("/** Width. */", "/** Width, renamed. */").replace("width:", "breadth:")), ["/** Trailing, so not attached. */", "/** Inline, so not attached. */"]);
+		assert.deepEqual(check("src/core/contracts/shape.ts", shape.replace("export type Shape", "type Shape").replace("/** A shape. */", "/** A shape. */\nexport type Public = string;")), ["/** A shape. */", "/** Width. */", "/** Trailing, so not attached. */", "/** Inline, so not attached. */", "/** A nested member. */"]);
 	});
 	it("fails the same doc comment in a file outside the SDK", () => {
 		assert.deepEqual(check("src/other.ts"), ["/** Not part of the SDK. */"]);
+	});
+	it("passes every doc comment in the repo's own SDK sources", () => {
+		const repoRule = createCommentRule(REPO);
+		for (const file of pluginSdkSources(REPO)) assert.deepEqual(repoRule.violations(file, fs.readFileSync(path.join(REPO, file), "utf8")), [], file);
+	});
+	it("fails a prose doc on a helper the API reference does not print, in the repo's SDK sources", () => {
+		const repoRule = createCommentRule(REPO);
+		const phases = fs.readFileSync(path.join(REPO, "src/core/phases.ts"), "utf8");
+		assert.ok(phases.includes("export function phaseAt3("));
+		assert.deepEqual(repoRule.violations("src/core/phases.ts", phases.replace("export function phaseAt3(", "/** Prose on phaseAt3. */\nexport function phaseAt3(")).map((violation: { text: string }) => violation.text), ["/** Prose on phaseAt3. */"]);
 	});
 	it("takes its entries from the list scripts/build-plugin-types.mjs builds the SDK from", () => {
 		const out = tempDir();
@@ -221,6 +260,17 @@ describe("check-comments CLI", () => {
 		assert.match(staged.stdout, /src\/good\.ts:1:21 "\/\/ only in the worktree" Comments are banned/);
 		assert.equal(run("src/good.ts").status, 0);
 	});
+	it("reads a staged file whose name holds a newline", () => {
+		const file = "src/new\nline.ts";
+		fs.writeFileSync(path.join(repo, file), "// staged\nexport const c = 1;\n");
+		git(repo, "add", "--", file);
+		fs.writeFileSync(path.join(repo, file), "export const c = 1;\n");
+		const result = run("--staged", file);
+		assert.equal(result.status, 1, result.stderr);
+		assert.match(result.stdout, /"\/\/ staged" Comments are banned[^]*1 file checked, 1 violation\n$/);
+		git(repo, "rm", "-q", "--cached", "-f", "--", file);
+		fs.rmSync(path.join(repo, file));
+	});
 	it("rejects unknown options", () => {
 		const result = run("--no-verify");
 		assert.equal(result.status, 2);
@@ -260,8 +310,27 @@ describe("Claude Code hook", () => {
 		assert.equal(hook("Write", { file_path: path.join(os.tmpdir(), "outside-project.ts"), content: "// fine\n" }).status, 0);
 		assert.equal(hook("Read", { file_path: path.join(project, "src/a.ts") }).status, 0);
 	});
-	it("fails open with exit 1, never 2, when it cannot run", () => {
+	it("fails open with exit 1, never 2, when it cannot read the event", () => {
 		const result = spawnSync(process.execPath, [HOOK], { input: "not json", env: { ...process.env, CLAUDE_PROJECT_DIR: project }, encoding: "utf8" });
 		assert.equal(result.status, 1);
+	});
+	it("blocks a write to an owned file when the comment check cannot load, and only then", () => {
+		const copy = tempDir();
+		for (const file of ["scripts/comment-hook.mjs", "scripts/lib/comment-scope.mjs", "scripts/lib/comment-rule.mjs", "scripts/lib/plugin-sdk.mjs"]) {
+			fs.mkdirSync(path.dirname(path.join(copy, file)), { recursive: true });
+			fs.copyFileSync(path.join(REPO, file), path.join(copy, file));
+		}
+		const env = { ...process.env, CLAUDE_PROJECT_DIR: project, NODE_PATH: "" };
+		const run = (input: string) => spawnSync(process.execPath, [path.join(copy, "scripts/comment-hook.mjs")], { cwd: copy, input, env, encoding: "utf8" });
+		const event = (tool_name: string, tool_input: Record<string, unknown>) => JSON.stringify({ hook_event_name: "PreToolUse", tool_name, tool_input });
+		const owned = run(event("Edit", { file_path: path.join(project, "src/a.ts"), old_string: "= 1", new_string: "= 2" }));
+		assert.equal(owned.status, 2);
+		const [first, second] = owned.stderr.split("\n");
+		assert.equal(first, MESSAGE);
+		assert.match(second!, /comment check could not run.*npm ci/);
+		assert.equal(run(event("Write", { file_path: path.join(project, "README.md"), content: "// fine\n" })).status, 0);
+		assert.equal(run(event("Write", { file_path: path.join(os.tmpdir(), "outside-project.ts"), content: "// fine\n" })).status, 0);
+		assert.equal(run(event("Read", { file_path: path.join(project, "src/a.ts") })).status, 0);
+		assert.equal(run("not json").status, 1);
 	});
 });

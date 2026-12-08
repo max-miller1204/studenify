@@ -2,39 +2,25 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { PLUGIN_SDK_ENTRIES } from "./plugin-sdk.mjs";
+import { MESSAGE, isOwned } from "./comment-scope.mjs";
+import { PLUGIN_SDK_COMPILER_OPTIONS, PLUGIN_SDK_ENTRIES, docText, memberName, pluginApiDeclarations, pluginSdkIndex, printedDocs } from "./plugin-sdk.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 
-export const MESSAGE = "Comments are banned in this repo. Put the why in the PR description or the Spec issue.";
+export { MESSAGE, isOwned };
 
-const SOURCE = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|css)$/;
-const SKIPPED = /(?:^|\/)(?:node_modules|vendor|dist|\.sdk)\//;
 const TYPE_TAG_FILE = /\.(?:js|cjs|mjs)$/;
 
 const TS_EXPECT_ERROR = /^(?:\/\/[ \t]*@ts-expect-error[ \t]*|\/\*[ \t]*@ts-expect-error[ \t]*\*\/)$/;
 const BUNDLER_HINT = /^\/\*[ \t]*(?:turbopackIgnore: true|webpackIgnore: true|[#@]__PURE__)[ \t]*\*\/$/;
-const RULE = String.raw`@?[\w-]+(?:\/[\w-]+)*`;
+const RULE = String.raw`@?\w[\w-]*(?:\/[\w-]+)*`;
 const RULES = String.raw`${RULE}(?:[ \t]*,[ \t]*${RULE})*`;
+const SPACED_RULES = String.raw`${RULE}(?:\s*,\s*${RULE})*`;
 const ESLINT_LINE = new RegExp(String.raw`^\/\/[ \t]*eslint-disable(?:-next)?-line[ \t]+${RULES}[ \t]*$`);
-const ESLINT_BLOCK = new RegExp(String.raw`^\/\*[ \t]*eslint-(?:disable|enable|disable-line|disable-next-line)[ \t]+${RULES}[ \t]*\*\/$`);
+const ESLINT_BLOCK = new RegExp(String.raw`^\/\*\s*eslint-(?:disable|enable|disable-next-line)\s+${SPACED_RULES}\s*\*\/$`);
+const ESLINT_BLOCK_LINE = new RegExp(String.raw`^\/\*[ \t]*eslint-disable-line[ \t]+${RULES}[ \t]*\*\/$`);
 const MIT_HEADER = /^\/\/ (?:Ported from|Adapted from|Modeled on|Vendored from) \S.*\. MIT License, Copyright \(c\) \S.*\. See THIRD_PARTY_NOTICES\.md\.$/;
-
-const DOC_KINDS = new Set([
-	ts.SyntaxKind.TypeAliasDeclaration, ts.SyntaxKind.InterfaceDeclaration, ts.SyntaxKind.EnumDeclaration, ts.SyntaxKind.EnumMember,
-	ts.SyntaxKind.ClassDeclaration, ts.SyntaxKind.FunctionDeclaration, ts.SyntaxKind.VariableStatement,
-	ts.SyntaxKind.PropertySignature, ts.SyntaxKind.MethodSignature, ts.SyntaxKind.PropertyDeclaration, ts.SyntaxKind.MethodDeclaration,
-	ts.SyntaxKind.CallSignature, ts.SyntaxKind.ConstructSignature, ts.SyntaxKind.IndexSignature,
-	ts.SyntaxKind.GetAccessor, ts.SyntaxKind.SetAccessor, ts.SyntaxKind.Constructor,
-]);
-
-export function isOwned(relPath) {
-	if (typeof relPath !== "string" || !relPath) return false;
-	const file = path.posix.normalize(relPath.replaceAll("\\", "/"));
-	if (path.posix.isAbsolute(file) || file === ".." || file.startsWith("../")) return false;
-	return SOURCE.test(file) && !SKIPPED.test(file) && file !== "next-env.d.ts" && !file.startsWith(".github/");
-}
 
 export function ownedFiles(root) {
 	return execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }).split("\0").filter(isOwned);
@@ -46,20 +32,40 @@ function scriptKind(file) {
 	return ts.ScriptKind.TS;
 }
 
+const CSS_SPACE = /[ \t\n\r\f]/;
+
 function cssComments(text) {
-	const ranges = [];
-	for (let i = 0; i < text.length; i++) {
+	const ranges = [], n = text.length;
+	const escape = i => text[i] === "\\" && i + 1 < n && !/[\n\r\f]/.test(text[i + 1]);
+	const name = i => i < n && (/[\w-]/.test(text[i]) || text.charCodeAt(i) >= 0x80);
+	const string = i => {
+		const quote = text[i++];
+		while (i < n) {
+			const c = text[i];
+			if (c === quote) return i + 1;
+			if (c === "\n" || c === "\r" || c === "\f") return i;
+			i += c === "\\" ? (text.startsWith("\r\n", i + 1) ? 3 : 2) : 1;
+		}
+		return n;
+	};
+	let i = 0;
+	while (i < n) {
 		const c = text[i];
-		if (c === '"' || c === "'") {
-			i++;
-			while (i < text.length && text[i] !== c && text[i] !== "\n") { if (text[i] === "\\") i++; i++; }
-			continue;
-		}
 		if (c === "/" && text[i + 1] === "*") {
-			const close = text.indexOf("*/", i + 2), end = close < 0 ? text.length : close + 2;
+			const close = text.indexOf("*/", i + 2), end = close < 0 ? n : close + 2;
 			ranges.push({ pos: i, end });
-			i = end - 1;
-		}
+			i = end;
+		} else if (c === '"' || c === "'") i = string(i);
+		else if (name(i) || escape(i)) {
+			const start = i;
+			while (i < n) if (escape(i)) i += 2; else if (name(i)) i++; else break;
+			if (text[i] !== "(" || text.slice(start, i).toLowerCase() !== "url" || text[start - 1] === "#" || text[start - 1] === "@") continue;
+			let j = i + 1;
+			while (j < n && CSS_SPACE.test(text[j])) j++;
+			if (text[j] === '"' || text[j] === "'") { i++; continue; }
+			while (j < n && text[j] !== ")") j += escape(j) ? 2 : 1;
+			i = Math.min(j + 1, n);
+		} else i++;
 	}
 	return ranges;
 }
@@ -93,26 +99,6 @@ export function findComments(file, text) {
 	return scriptComments(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file)));
 }
 
-function insideFunctionBody(node) {
-	for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
-		if (ts.isFunctionLike(parent) && parent.body === child) return true;
-	}
-	return false;
-}
-
-function sdkDocPositions(source) {
-	const positions = new Set();
-	const visit = node => {
-		if (node.jsDoc && DOC_KINDS.has(node.kind) && !insideFunctionBody(node)) {
-			const topLevel = node.kind !== ts.SyntaxKind.VariableStatement || ts.isSourceFile(node.parent) || ts.isModuleBlock(node.parent);
-			if (topLevel) for (const doc of node.jsDoc) positions.add(doc.pos);
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(source);
-	return positions;
-}
-
 function headerStart(text) {
 	const start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
 	if (!text.startsWith("#!", start)) return start;
@@ -121,55 +107,12 @@ function headerStart(text) {
 }
 
 export function typeTagsOnly(body) {
-	if (!body.startsWith("/**") || !body.endsWith("*/") || body.length < 5) return false;
-	const s = body.slice(3, -2).split("\n").map((line, index) => index === 0 ? line : line.replace(/^[ \t]*\*?/, "")).join("\n");
-	let i = 0, tags = 0;
-	const skipSpace = () => { while (i < s.length && /\s/.test(s[i])) i++; };
-	const balanced = (open, close, multiline) => {
-		if (s[i] !== open) return null;
-		const start = i;
-		for (let depth = 0; i < s.length; i++) {
-			if (!multiline && s[i] === "\n") return null;
-			if (s[i] === open) depth++;
-			else if (s[i] === close && --depth === 0) return s.slice(start, ++i);
-		}
-		return null;
-	};
-	skipSpace();
-	while (i < s.length) {
-		const tag = /^@(type|param|returns?|typedef|template)(?![\w$-])/.exec(s.slice(i));
-		if (!tag) return false;
-		i += tag[0].length;
-		tags++;
-		skipSpace();
-		let typed = false;
-		if (s[i] === "{") {
-			if (balanced("{", "}", true) === null) return false;
-			typed = true;
-			skipSpace();
-		}
-		const kind = tag[1];
-		if ((kind === "type" || kind.startsWith("return")) && !typed) return false;
-		if (kind === "param" || kind === "typedef") {
-			if (s[i] === "[") {
-				const name = balanced("[", "]", false);
-				if (name === null || !/^\[[\w$]+(?:\.[\w$]+)*(?:=[^\n]*)?\]$/.test(name)) return false;
-			} else {
-				const name = /^[\w$]+(?:\.[\w$]+)*/.exec(s.slice(i));
-				if (!name) return false;
-				i += name[0].length;
-			}
-			skipSpace();
-		}
-		if (kind === "template") {
-			const names = /^[\w$]+(?:[ \t]*,[ \t]*[\w$]+)*/.exec(s.slice(i));
-			if (!names) return false;
-			i += names[0].length;
-			skipSpace();
-		}
-		if (i < s.length && s[i] !== "@") return false;
-	}
-	return tags > 0;
+	if (!body.startsWith("/**") || body.startsWith("/**/") || !body.endsWith("*/")) return false;
+	const parsed = ts.parseIsolatedJSDocComment(body);
+	if (!parsed || parsed.diagnostics.length || docText(parsed.jsDoc) || !parsed.jsDoc.tags?.length) return false;
+	return parsed.jsDoc.tags.every(tag => !docText(tag) && (
+		ts.isJSDocTypeTag(tag) || ts.isJSDocParameterTag(tag) || ts.isJSDocReturnTag(tag) || ts.isJSDocTypedefTag(tag) ? !!tag.typeExpression
+		: ts.isJSDocTemplateTag(tag) && tag.typeParameters.length > 0));
 }
 
 function compilerOptions(root) {
@@ -201,33 +144,100 @@ export function pluginSdkSources(root) {
 	return sources;
 }
 
-export function createCommentRule(root) {
-	let sdk = null;
+export function lineLocator(text) {
+	const lineStarts = [0];
+	for (let index = 0; index < text.length; index++) if (text[index] === "\n") lineStarts.push(index + 1);
+	return pos => {
+		let low = 0, high = lineStarts.length - 1;
+		while (low < high) { const mid = (low + high + 1) >> 1; if (lineStarts[mid] <= pos) low = mid; else high = mid - 1; }
+		return { line: low + 1, column: pos - lineStarts[low] + 1 };
+	};
+}
+
+const docKey = (host, body) => `${host.kind}\0${memberName(host)}\0${normalizeComment(body)}`;
+
+function docHosts(source) {
+	const hosts = new Map();
+	const visit = node => {
+		for (const doc of node.jsDoc ?? []) hosts.set(doc.pos, node);
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return hosts;
+}
+
+function printedSdkDocs(root, read, parsed, overlay) {
+	const { options } = ts.convertCompilerOptionsFromJson(PLUGIN_SDK_COMPILER_OPTIONS, root);
+	const outDir = path.join(root, ".comment-rule-sdk");
+	const compilerOptions = { ...options, rootDir: root, outDir };
+	const host = ts.createCompilerHost(compilerOptions, true);
+	const relative = filename => path.relative(root, filename).replaceAll(path.sep, "/");
+	const textOf = filename => {
+		const file = relative(path.resolve(filename));
+		if (overlay && file === overlay.file) return overlay.text;
+		return file.startsWith("../") || path.isAbsolute(file) ? undefined : read(file) ?? undefined;
+	};
+	const readFile = host.readFile, getSourceFile = host.getSourceFile;
+	host.readFile = filename => textOf(filename) ?? readFile(filename);
+	host.getSourceFile = (filename, languageVersion, ...rest) => {
+		const text = textOf(filename), key = path.resolve(filename);
+		if (text !== undefined && overlay && relative(key) === overlay.file) return ts.createSourceFile(filename, text, languageVersion, true);
+		if (!parsed.has(key)) parsed.set(key, text === undefined ? getSourceFile(filename, languageVersion, ...rest) : ts.createSourceFile(filename, text, languageVersion, true));
+		return parsed.get(key);
+	};
+	const entries = PLUGIN_SDK_ENTRIES.filter(entry => read(entry) != null);
+	const program = ts.createProgram(entries.map(entry => path.join(root, entry)), compilerOptions, host);
+	const sources = new Map([[path.join(outDir, "index.d.ts"), pluginSdkIndex(entries)]]), origins = new Map();
+	program.emit(undefined, (filename, text, _bom, _onError, from) => {
+		sources.set(path.resolve(filename), text);
+		if (from?.length === 1) origins.set(path.resolve(filename), relative(path.resolve(from[0].fileName)));
+	}, undefined, true);
+	const printed = new Map();
+	for (const entry of pluginApiDeclarations(outDir, sources).entries.values()) {
+		const file = origins.get(path.resolve(entry.node.getSourceFile().fileName));
+		if (!file) continue;
+		if (!printed.has(file)) printed.set(file, new Set());
+		for (const { host, doc } of printedDocs(entry)) printed.get(file).add(docKey(host, doc.getSourceFile().text.slice(doc.pos, doc.end)));
+	}
+	return printed;
+}
+
+export function createCommentRule(root, { readFile } = {}) {
+	let sdk = null, base = null, last = null;
+	const parsed = new Map();
 	const sdkSources = () => (sdk ??= pluginSdkSources(root));
+	const read = file => {
+		const given = readFile?.(file);
+		if (given != null) return given;
+		const absolute = path.join(root, file);
+		return fs.statSync(absolute, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(absolute, "utf8") : null;
+	};
+	const printed = (file, text) => {
+		if (text === read(file)) return (base ??= printedSdkDocs(root, read, parsed, null));
+		if (last?.file !== file || last.text !== text) last = { file, text, docs: printedSdkDocs(root, read, parsed, { file, text }) };
+		return last.docs;
+	};
 	function violations(relPath, text) {
 		const file = relPath.replaceAll("\\", "/");
 		const css = file.endsWith(".css");
 		const source = css ? null : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
 		const comments = css ? cssComments(text) : scriptComments(source);
-		let docs = null;
+		let hosts = null, docs = null;
 		const allowed = range => {
 			if (css) return false;
 			const body = text.slice(range.pos, range.end);
-			if (TS_EXPECT_ERROR.test(body) || BUNDLER_HINT.test(body) || ESLINT_LINE.test(body) || ESLINT_BLOCK.test(body)) return true;
+			if (TS_EXPECT_ERROR.test(body) || BUNDLER_HINT.test(body) || ESLINT_LINE.test(body) || ESLINT_BLOCK.test(body) || ESLINT_BLOCK_LINE.test(body)) return true;
 			if (range.pos === headerStart(text) && MIT_HEADER.test(body)) return true;
 			if (!body.startsWith("/**") || body.startsWith("/**/")) return false;
 			if (TYPE_TAG_FILE.test(file) && typeTagsOnly(body)) return true;
 			if (!sdkSources().has(file)) return false;
-			docs ??= sdkDocPositions(source);
-			return docs.has(range.pos);
+			hosts ??= docHosts(source);
+			const host = hosts.get(range.pos);
+			if (!host) return false;
+			docs ??= printed(file, text).get(file) ?? new Set();
+			return docs.has(docKey(host, body));
 		};
-		const lineStarts = [0];
-		for (let index = 0; index < text.length; index++) if (text[index] === "\n") lineStarts.push(index + 1);
-		const locate = pos => {
-			let low = 0, high = lineStarts.length - 1;
-			while (low < high) { const mid = (low + high + 1) >> 1; if (lineStarts[mid] <= pos) low = mid; else high = mid - 1; }
-			return { line: low + 1, column: pos - lineStarts[low] + 1 };
-		};
+		const locate = lineLocator(text);
 		return comments.filter(range => !allowed(range)).map(range => ({ file, ...locate(range.pos), pos: range.pos, end: range.end, text: text.slice(range.pos, range.end) }));
 	}
 	return { violations };

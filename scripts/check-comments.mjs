@@ -3,28 +3,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createCommentRule, formatViolation, isOwned, ownedFiles } from "./lib/comment-rule.mjs";
 
-const git = (root, args, input) => execFileSync("git", args, { cwd: root, input, maxBuffer: 1 << 28 });
+const git = (root, args) => execFileSync("git", args, { cwd: root, maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
 
 function repoRoot() {
 	try { return git(process.cwd(), ["rev-parse", "--show-toplevel"]).toString("utf8").trim(); } catch { return process.cwd(); }
 }
 
-function stagedTexts(root, files) {
-	const texts = new Map();
-	if (!files.length) return texts;
-	const output = git(root, ["cat-file", "--batch"], files.map(file => `:${file}\n`).join(""));
-	let offset = 0;
-	for (const file of files) {
-		const newline = output.indexOf(10, offset);
-		const header = output.subarray(offset, newline).toString("utf8");
-		offset = newline + 1;
-		const match = /^\S+ (\S+) (\d+)$/.exec(header);
-		if (!match) continue;
-		const size = Number(match[2]);
-		if (match[1] === "blob") texts.set(file, output.subarray(offset, offset + size).toString("utf8"));
-		offset += size + 1;
-	}
-	return texts;
+function stagedText(root, file) {
+	try { return git(root, ["show", `:${file}`]).toString("utf8"); } catch { return null; }
 }
 
 function worktreeText(root, file) {
@@ -47,8 +33,8 @@ if (named.length) files = [...new Set(named)].filter(isOwned);
 else if (staged) files = git(root, ["diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"]).toString("utf8").split("\0").filter(isOwned);
 else files = ownedFiles(root);
 
-const texts = staged ? stagedTexts(root, files) : new Map(files.map(file => [file, worktreeText(root, file)]));
-const rule = createCommentRule(root);
+const texts = new Map(files.map(file => [file, staged ? stagedText(root, file) : worktreeText(root, file)]));
+const rule = createCommentRule(root, { readFile: file => texts.get(file) });
 let checked = 0;
 const found = [];
 for (const file of files) {
