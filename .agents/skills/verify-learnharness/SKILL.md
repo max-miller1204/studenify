@@ -86,13 +86,20 @@ any number of instances can share.
 
 A pairing code signs a browser in, and it is never visible: not in a
 screenshot, a video, a log, setup.log, a command's text, `report.json`, a
-trace, the handover, the Slack thread or an issue. The "Pairing code" field
-on `/pair` is a plain text input, not masked (e2e masks secure fields only):
-anything that captures the screen while it holds the code captures the code.
+trace, the handover, the Slack thread or an issue. The one exception: by
+hand, the live view shows the field between the fill and Pair (jeb's
+container says why). A code in CI's artifact is a dead one (e2e, below). The
+"Pairing code" field on `/pair` is a plain text input, not masked (e2e masks
+secure fields only): anything that captures the screen while it holds the
+code captures the code.
 Never run `npm run pair` bare (it prints the code and a `/pair#token=`
 link), never type a code as a string, and never open `/pair#token=<code>`.
 The pairing screen, its locators and the signed-in landmark are in
-[features/pairing.md](features/pairing.md).
+[features/pairing.md](features/pairing.md). Settings → Devices' "Create
+pairing link" shows a live link (`pair-url`), the code in plain text
+(`pair-code-display`) and a QR in `pair-link-panel` until Close: take no
+screenshot while it shows. Its evidence is a text read that leaves them out
+(`pair-countdown`, the device list) or a screenshot after Close.
 
 - **e2e.** `tests/e2e/auth.setup.e2e.ts` fills the `pairing-code` secret
   (`secrets.get("pairing-code")`) into the field and saves the session
@@ -101,9 +108,12 @@ The pairing screen, its locators and the signed-in landmark are in
   `npm run pair` does) each time it is filled. Take no `app.screenshot`
   between the fill and Pair. The runner's screenshot of a failed attempt and
   a `--video` recording capture the field as it is: no `--video` on a run
-  that includes `auth.setup` or a pairing test, and never post or upload the
-  failure screenshot of `auth.setup` or a pairing test. CI's `e2e-report`
-  artifact (`results/`) can hold one: link the run, not the image.
+  with a pairing test or any signed-in test (a test with
+  `{ session: "learner" }` runs `auth.setup` first, even selected alone), and
+  never post or upload the failure screenshot of `auth.setup` or a pairing
+  test. CI's `e2e-report` artifact uploads all of `.e2e/results`, so it can
+  hold one: that code belonged to a throwaway instance on a CI runner that is
+  gone and signs nothing in, but never re-post the image; link the run.
 - **Live over MCP.** In a plain session, go to `/pair`, call `type_secret`
   with the secret name `pairing-code` into the "Pairing code" field, then tap
   Pair. Or `open_session {test: "tests/e2e/pairing.e2e.ts:<line>"}` with the
@@ -197,8 +207,9 @@ A flow passes only when all five hold. Each is read, never made true.
    purpose: by hand, the shots of jeb's container; in e2e,
    `app.screenshot("<name>")` at each step that matters (a passing run's
    trace is not a screenshot per step). An HTTP API flow has instead the
-   exact request and response (status, headers, body), or the stream's
-   frames, captured as evidence. No capture of the pairing screen while it
+   request and response (status, headers, body), or the stream's frames,
+   captured exactly apart from redacted values (a code, a token; jeb's
+   container says how). No capture of the pairing screen while it
    holds a code.
 3. **State.** The stored records and the fake model's request log, in the
    instance's folder, `$TMPDIR/learnharness-e2e/<port>/`, whose `state.json`
@@ -212,7 +223,10 @@ A flow passes only when all five hold. Each is read, never made true.
 4. **No incidental defects.** No unexpected console error or page error, no
    unexpected failed request, no unexpected error in the app log on the way:
    the browser console (`trace.md` in e2e, `act.mjs console` by hand) and the
-   app log (`.e2e/logs/app.log` in e2e, serve.ts's output file by hand). A
+   app log (`.e2e/logs/app.log` in e2e, serve.ts's output file by hand). By
+   hand, `act.mjs console` reads console messages and page errors only, and
+   the app log shows server-side errors: a failed client-side request that
+   logs neither is not visible, so the handover names it unchecked. A
    response or error the flow expects is evidence, not a defect: a wrong
    pairing code's 401 and refusal ([features/pairing.md](features/pairing.md)),
    a client protocol's 426 or 409. Expected noise is named in
@@ -255,7 +269,7 @@ after it makes the evidence old: verify the new head again.
 Every e2e run writes `.e2e/report.json`; a failed test gets
 `.e2e/results/<test>/trace.md` (steps, app log, screen at failure,
 screenshots). `--trace on` keeps a trace for passing tests too, `--video`
-records each attempt (not on a run that includes `auth.setup` or a pairing test: Sign in),
+records each attempt (not on a run with a pairing or signed-in test: Sign in),
 `app.screenshot("<name>")` saves a named frame. The next
 run clears `.e2e/results/`, so a proof that must outlive it runs with
 `--output .e2e/proof/<slug>`. The instance's data folder and model log stay
@@ -287,9 +301,10 @@ CI is a backstop, not the proof: it never runs agent steps.
 ## jeb's container
 
 jeb verifies studenify in its own container: Ubuntu 26.04 LTS, Node 26 LTS,
-4 CPUs, 8 GiB of memory (the cgroup's `memory.max`), 1 GiB of `/dev/shm`, a
-90-minute turn. A repo skill under `~/work` does not load there: the verifier
-reads this file.
+4 CPUs, 8 GiB of memory, 1 GiB of `/dev/shm`, a 90-minute turn. Read each:
+`/etc/os-release`, `node --version`, `nproc` (or `/sys/fs/cgroup/cpu.max`),
+`/sys/fs/cgroup/memory.max`, `df -h /dev/shm`. A repo skill under `~/work`
+does not load there: the verifier reads this file.
 
 - `next build` fills the 8 GiB limit (page cache included) and reclaims
   (`memory.events` counts `max`) without an OOM kill: run nothing else heavy
@@ -302,7 +317,8 @@ reads this file.
 - The `agent` tests need a signed-in ACP agent, which the container does not
   have: they are not driven there.
 
-**The cold sequence**, CI's:
+**The cold sequence**: CI's, plus `--retries 0`, with the `list` reporter
+only (CI adds `junit,markdown`):
 
 ```bash
 npm ci && npm run plugins:setup && npm run build && node scripts/build-server.mjs \
@@ -318,11 +334,13 @@ must act on:
 - **Setup** runs each command as `node ~/.agent/verify.mjs setup '<command>'`,
   logged in `setup.log`, and only until the first Act step, which ends Setup
   for good. The command is single-quoted, so the commands below quote with `"`.
-- **Act** goes only through `node ~/.agent/act.mjs` (its commands include
-  open, click, fill, type, press, screenshot, text and console; with no
-  arguments it lists them). No page JavaScript, anywhere. Every Act step is
-  refused while the checkout's tracked files differ from the commit: `npm ci`
-  (never `npm install`) and a standalone build leave them as they are.
+- **Act** on a browser flow goes only through `node ~/.agent/act.mjs` (its
+  commands include open, click, fill, type, press, screenshot, text and
+  console; with no arguments it lists them); an HTTP API flow acts with
+  `curl` (Act and screenshots, below). No page JavaScript, anywhere. Every
+  Act step is refused while the checkout's tracked files differ from the
+  commit: `npm ci` (never `npm install`) and a standalone build leave them as
+  they are.
 - It writes only in its own home, `/tmp`, the checkout and its evidence
   folders. Ports 8080 and 9222 are the browser's: run the app on another
   port, such as 3100.
@@ -333,27 +351,30 @@ per line, in this order:
 ```bash
 # 1. the port answers nothing (curl exits 7 when nothing listens)
 curl -s -o /dev/null --max-time 5 http://127.0.0.1:3100/; test $? -eq 7
-# 2. start the instance in the background, its output to a file
-LH_E2E_SERVER=standalone node tests/e2e/support/serve.ts 3100 > /tmp/lh-3100.log 2>&1 &
-# 3. wait for serve.ts's own line, and succeed only on "serve: ready" (health answers before seeding ends)
-for i in $(seq 240); do grep -q "^serve: " /tmp/lh-3100.log && break; sleep 1; done; grep -q "^serve: ready" /tmp/lh-3100.log
+# 2. start the instance in the background, its output to a file, its pid to another
+LH_E2E_SERVER=standalone node tests/e2e/support/serve.ts 3100 > /tmp/lh-3100.log 2>&1 & echo $! > /tmp/lh-3100.pid
+# 3. wait for serve.ts's own line or its exit, and succeed only on "serve: ready" (health answers before seeding ends)
+for i in $(seq 240); do grep -q "^serve: " /tmp/lh-3100.log && break; kill -0 "$(< /tmp/lh-3100.pid)" 2>/dev/null || break; sleep 1; done; grep -q "^serve: ready" /tmp/lh-3100.log
 # 4. mint a pairing code into its data folder, into a file, printing nothing
 (umask 077; LH_DATA_DIR=${TMPDIR:-/tmp}/learnharness-e2e/3100/data node scripts/pair.ts | sed -n "s/^Code: \([^ ]*\) .*/\1/p" > /tmp/lh-pair-code-3100); test -s /tmp/lh-pair-code-3100
 ```
 
 If step 1 fails, something holds the port (a run stopped midway can leave
 its app, named `next-server`): use another port in every command and say so
-in the handover. If step 3 fails, the log's `serve: ` line says why. Mint
-every code last, one per sign-in: a code works once and expires in 5
-minutes, and none can be minted once Setup ends, so a flow that cannot sign
-in is NOT DRIVEN, with the reason. A failing-model flow gets a second
+in the handover. If step 3 fails, read the whole log: a `serve: ` line says
+why when there is one, but a throw before it (in `startFakeModel`, say)
+leaves only a stack trace. Mint every code last, one per sign-in: a code
+works once and expires in 5 minutes, and none can be minted once Setup ends,
+so with no usable code (spent, expired or never minted) a flow that needs
+sign-in is NOT DRIVEN, with the reason. A failing-model flow gets a second
 instance, on another port with the same four steps, its fake model set to
-fail (The fake model, under Drive) between its steps 3 and 4. State is in
+fail (The fake model, under Drive) between its steps 3 and 4. Sign in to
+every instance straight after Setup, before driving any flow. State is in
 `${TMPDIR:-/tmp}/learnharness-e2e/3100/state.json`, the app log in
 `/tmp/lh-3100.log`.
 
-**Sign in**, right after Setup, taking no screenshot until the signed-in page
-shows:
+**Sign in**, right after Setup, taking no screenshot between the fill and the
+signed-in landmark:
 
 ```bash
 node ~/.agent/act.mjs open http://127.0.0.1:3100/ --shot <shots>/01-pairing-signed-out.png
@@ -369,26 +390,32 @@ the live view shows the field between the fill and the Pair click: the code
 is one-time, Pair spends it at once, the instance listens on loopback only,
 and the verifier runs in its own sandbox. The fill and the Pair click carry
 no `--shot`; the screenshot after the signed-in landmark is their evidence.
-If the pairing screen stays (`pair-error`), clear the field
-(`fill 'label=Pairing code' ''`) before any screenshot. One pairing signs the
-shared browser in to that instance for the whole run (the session cookie is
-named after the port).
+Pair stays disabled until the field holds a code, and a fill before the page
+hydrates is lost: if the Pair click times out, fill again from the same file
+and click again (the code is not spent until Pair submits;
+`tests/e2e/support/pair.ts` refills up to 5 times). If the pairing screen
+stays (`pair-error`), clear the field (`fill 'label=Pairing code' ''`) before
+any screenshot. If the code was fresh, pairing was driven and failed: report
+it FAIL, and the flows it blocks NOT DRIVEN, with the reason. One pairing
+signs the shared browser in to that instance for the whole run (the session
+cookie is named after the port).
 
 **Act and screenshots.** Drive each flow as a learner would (Setup, Act,
 Check). Screenshots go by full path into the attempt's `shots/` folder
 (`<shots>` above), named `NN-<flow>-<step>.png`; a relative path lands in the
 checkout and is lost. The verdict's `Evidence:` line names the folder. An
 HTTP API flow sends its client's requests with `curl`, any code or token read
-from its file (`@file`), never typed, and saves each exact request and
-response (or the stream's frames) as a text file in `shots/`, with the code
-and token left out. Check reads the console with `act.mjs console`.
+from a file, never typed, so the transcript never holds it
+(`--data-urlencode code@<file>`, `-H @<headers-file>`, and `-o <file>` for a
+response that carries one), and saves each request and response (or the
+stream's frames) as a text file in `shots/`, exact apart from the code and
+token, which it leaves out. Check reads the console with `act.mjs console`.
 
 **Stop.** Signal serve.ts by the pid its state.json names
 (`kill "$(jq -r .pid ${TMPDIR:-/tmp}/learnharness-e2e/3100/state.json)"`); it
-takes the app's process group and the fake model down with it. Never kill by
-process name. The app takes a moment to exit: before a new run on that port,
-step 1 must pass again. The instance folder stays until the next start on
-that port wipes it.
+takes the app's process group and the fake model down with it. The app
+takes a moment to exit: before a new run on that port, step 1 must pass
+again. The instance folder stays until the next start on that port wipes it.
 
 ## Bug bash
 
@@ -415,8 +442,8 @@ once the bug is fixed, drop the tag and keep the test as a regression.
 
 The runner stops the app it started, and `close_session` stops the one an
 MCP session started; serve.ts takes the fake model down with it. By hand,
-see Stop in jeb's container. Cleanup never removes `.e2e/proof/` or
-`.e2e/report.json`.
+see Stop in jeb's container. In every mode, never kill by process name.
+Cleanup never removes `.e2e/proof/` or `.e2e/report.json`.
 
 ## Helpers
 
