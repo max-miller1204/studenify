@@ -4,7 +4,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SessionRow, timeAgo } from "../components/sidebar.tsx";
+import { SessionRow, sessionListEmptyMessage, timeAgo } from "../components/sidebar.tsx";
 import type { ChatListItem } from "../src/core/index.ts";
 
 function item(overrides: Partial<ChatListItem>): ChatListItem {
@@ -139,5 +139,20 @@ describe("SessionRow practice badge (practice sessions, 2026-10-04)", () => {
 	it("a practice row with a posed problem says the problem is waiting", () => {
 		const html = render(item({ kind: "practice", pendingProblem: true }));
 		assert.match(html, /Problem waiting ·/);
+	});
+});
+
+describe("sessionListEmptyMessage", () => {
+	it("names the filtered kind when the list is empty and there is no search", () => {
+		assert.equal(sessionListEmptyMessage("", "teach"), "No teaching sessions yet.");
+		assert.equal(sessionListEmptyMessage("", "practice"), "No practice sessions yet.");
+		assert.equal(sessionListEmptyMessage("", "all"), "No sessions yet.");
+		assert.equal(sessionListEmptyMessage("   ", "practice"), "No practice sessions yet.");
+	});
+
+	it("a search with no hits says no match, whatever the filter", () => {
+		for (const kind of ["teach", "practice", "all"] as const) {
+			assert.equal(sessionListEmptyMessage("sky", kind), "No sessions match.");
+		}
 	});
 });

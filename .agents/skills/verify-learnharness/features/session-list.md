@@ -14,6 +14,8 @@ The sidebar on any signed-in page.
 
 Arrange sessions through the composer (teaching-session.md) and drive the row with `getByTestId("session-row")` filtered by its goal text; the menu opens on right-click.
 
+`tests/e2e/session-kind-filter.e2e.ts` (deterministic, fake model) starts one teaching session, waits for its row, picks Practice and checks the empty list names the hidden kind ("No practice sessions yet."), then picks All and sees the row again. Locators: `kind-filter-teach`, `kind-filter-practice`, `kind-filter-all`, `session-list`. The filter is kept in localStorage `lh:session-kind-filter`; the test picks All again in a `finally`, so a failed check still leaves it on All.
+
 ## Proof
 
 After a delete: no row, `GET /api/chats/<id>` answers 404, and no file in the data folder. After a turn on an older session, it moves to the top.
