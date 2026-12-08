@@ -18,6 +18,26 @@ Native clients, such as the desktop app pointed at a server, use it; there is no
 
 The status, headers and body of each answer against the spec: exact server-info keys, 426 with `protocol_incompatible` for every refused request, the turn stream's `agent_start` through `agent_end` and `[DONE]`, the notification stream naming `turn-started` then `turn-settled` for the chat, a settled stream saying `turn-settled`, an image fetched by its snapshot id (and no other id, or session, finding it), and abort answering 200 while it runs and 409 after.
 
+## Requests
+
+These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. `pair()` runs first in every flow.
+
+| Method and path | Status | Step |
+|---|---|---|
+| `POST /oauth/token` | 400 (`invalid_grant`) | `pair()`: the second exchange of the same one-time code, in every flow |
+| `GET /api/health`, `GET /api/auth/session`, `GET /api/chats`, `GET /pair`, `GET /chat/new`, `POST /oauth/token` | 426 | version matrix: header `X-LearnHarness-Protocol` of `2`, `0`, `1.0`, `abc` or empty, signed out and with the bearer |
+| `GET /api/chats` | 401 | no bearer, header absent or `1`; also `?protocol=2` (the query applies to the two streams only); also `Authorization: Bearer nope` with header `1` |
+| `GET /api/chats` | 426 | the bearer with header `2` |
+| `GET /api/events?protocol=2`, `GET /api/chats/chat_zz_e2e_missing/stream?protocol=2` | 426 | no header, no credential |
+| `GET /api/events?protocol=1` | 401 | no credential, no header |
+| `GET /api/events?protocol=2` | 401 | no credential, header `1` |
+| `GET /api/events?protocol=1` | 426 | no credential, header `2` |
+| `GET /api/events?protocol=2` | 426 | the bearer, no header |
+| `GET /api/chats/<id>/images/<64 zeros>`, `GET /api/chats/<id>/images/zz-missing`, `GET /api/chats/<other id>/images/<snapshot id>` | 404 | the image flow: an unknown id, a malformed id, and the snapshot id on another session |
+| `POST /api/activity/abort` | 409 (`not_running`) | the abort flow: the second abort, after the turn ended |
+
+A 401, 404 or 4xx anywhere else, or a request to a route that does not exist, is a defect.
+
 ## Gotchas
 
 - The shape of the contract is pinned separately by `tests/client-protocol.test.ts`; this drive is the running server.

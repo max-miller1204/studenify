@@ -231,33 +231,50 @@ A flow passes only when all five hold. Each is read, never made true.
    the app log shows server-side errors: a failed client-side request that
    logs neither is not visible, so the handover names it unchecked.
 
-   A failed request (any 4xx or 5xx, or none) is a defect unless it is on the
-   list below, matched on its method, its exact path, its status and the step
-   that sends it. Nothing else is expected: not a 401 or 404 on another path,
-   not the same status on the listed path at another step, and never a request
-   to a route that does not exist (find the route in `app/` or `src/server/`
-   when a path is new to you). A 401 on `/pair` is not expected because the
-   screen is signed out. Before you start a flow, write down the requests its
-   steps should send; a request that appears in the console or log and is on
-   neither that list nor the one below is a defect, even when it looks like
-   noise.
+   A failed request (any 4xx or 5xx, or no response received) is a defect
+   unless it is on the expected list below, matched on its method, its exact
+   path, its status and the step that sends it. A 3xx is judged by the flow's
+   spec. Nothing else is expected: not a 401 or 404 on another path, not the
+   same status on a listed path at another step, and never a request to a
+   route that does not exist (find the route in `app/` or `src/server/` when a
+   path is new to you). Any 401 that is not on the list is a defect.
 
    - `POST /api/auth/browser-session` answering 401, sent by the pairing
-     screen's Pair button when it holds a wrong, expired or used code, and only
-     then. The refusal text on the screen goes with it
+     screen when it holds a wrong, expired or used code and only then, at one
+     of three steps: the Pair button with a typed code; the automatic post on
+     load of a `/pair#token=<code>` link (signed out, so the session check
+     found no session); the confirm dialog's accept button, which posts with
+     `replace: true`. The refusal text on the screen goes with it
      ([features/pairing.md](features/pairing.md)). The same request answering
-     409 is sent only when a link or code is redeemed in a browser that is
-     already signed in, and the same request answering 200 is the valid code.
-   - `GET /api/stt/token` answering 503, sent by the composer's dictation
-     button (`components/dictation.tsx`) with no Deepgram key.
-   - A client protocol request answering 426 or 409 as
-     [features/client-protocol.md](features/client-protocol.md) names it for
-     that request.
-   - Not a request: the fake model's fallback reply and "Updates unavailable"
-     ([shims.md](shims.md), `e2e.config.ts`).
+     200 is a valid code. A 409 on it is not on the list: a plain link opened
+     in a signed-in browser stops at the confirm dialog after one
+     `GET /api/auth/session` and posts nothing, Cancel never posts, and accept
+     sends `replace: true`, which skips the 409.
+   - `GET /api/stt/token` answering 503 with no Deepgram key, sent by the
+     dictation hook (`components/dictation.tsx`), not only by the dictation
+     button: on the mount of any composer that uses it (the home page, the
+     new-session page, a chat, a plugin composer), and again after a dictation
+     ends.
+   - The client protocol's expected 401, 404, 409, 426 and 4xx on a reused
+     code, each listed by method, path, status and step in the Requests
+     section of [features/client-protocol.md](features/client-protocol.md).
+     They apply only to a flow that drives that API; no blanket exemption.
 
-   An error that also happens on `main` (the base commit) is a Defect, filed as
-   below, and does not fail the change's flow.
+   The fake model's fallback reply and "Updates unavailable" are not requests
+   ([shims.md](shims.md), `e2e.config.ts`).
+
+   The pairing screen sends `GET /api/auth/session` only on `/pair` and in the
+   link path (any other signed-out page sends no request of its own); it must
+   answer 200, so any other status is a defect. The link rows above
+   can be driven only by an e2e test or a charter that opens a link: this
+   skill forbids opening `/pair#token=<code>` by hand (Sign in), and no test
+   does today. A flow that needs one without such a test is NOT DRIVEN for
+   that row.
+
+   Before you start a flow, write down the requests its steps should send. A
+   request in the console or log that is on neither your written list nor the
+   expected list above is a defect, even when it looks like noise.
+
 5. **No side effects.** Nothing changed that the flow should not touch: other
    sessions and their records, settings the flow does not own, files outside
    the instance folder, the checkout's tracked files (`git status --short`),
@@ -278,19 +295,26 @@ change, becomes a plain issue in `max-miller1204/studenify` titled
 instance, expected, actual, and the evidence (screenshot links, the console
 or log lines). The Slack thread is told, with the issue's link.
 
-- Whoever verifies files every one, and names it in the thread: the verifier
+- Every defect gets exactly one issue, filed by one party: the verifier
   writes it in its verdict's Defects section, and whoever posts the verdict
-  files the issue. When you find one yourself while verifying, from the
-  running app or from reading the diff, you file it too. A verify-only ask is
-  no exception: the user did not ask for an issue, and the issue is still
-  filed. The only exception is a defect the user says they already know and do
-  not want filed; say so in the thread.
+  files the issue (or links the one already filed for the same defect) and
+  names it in the thread. A verifier that posts its own verdict does both. A
+  defect found while verifying, from the running app or from reading the
+  diff, goes into the same Defects section. A verify-only ask is no exception:
+  the user did not ask for an issue, and the issue is still filed. The only
+  exception is a defect the user says they already know and do not want
+  filed; say so in the thread.
 - A defect in the change fails the change's flow: the verdict for that flow is
-  FAIL, never PASS with the defect listed beside it. A request the diff adds
-  that the spec does not name is in the change. A defect outside the change,
-  or one that also happens on `main`, is filed and does not fail the flow.
+  FAIL, never PASS with the defect listed beside it. A defect counts as in the
+  change unless the verifier shows otherwise: it repeats the same drive at the
+  base commit (a `main` worktree) and captures the same defect there, with
+  that evidence in the verdict. Anything it cannot show on `main` counts as in
+  the change, and so does a request the diff adds that the spec does not name.
+  Only a defect shown on `main` is filed without failing the flow.
 - An empty Defects section says that every request, console line and log line
-  was matched against layer 4's list.
+  the run observed was matched against layer 4's lists. What the run could not
+  observe (a by-hand run sees no failed request that logs neither) is named as
+  unchecked in the handover.
 
 ## Evidence
 

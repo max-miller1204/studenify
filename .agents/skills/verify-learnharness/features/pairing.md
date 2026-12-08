@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- A signed-out page request is rewritten to the pairing screen (`proxy.ts`); a signed-out API request gets 401.
+- A signed-out page request is rewritten to the pairing screen (`proxy.ts`); a signed-out request to an API route gets 401 (`/pair`, `/api/health`, `/api/auth/session`, `/api/auth/browser-session`, `/oauth/token` and the server-info path are public). The pairing screen itself sends no such request.
 - A pairing link (`/pair#token=<code>`) signs the browser in without typing.
 - A code typed on the pairing screen signs the browser in; a wrong one shows an error.
 - A link opened in a browser that is already signed in asks before it replaces the session.
@@ -21,11 +21,14 @@ After pairing, the sidebar footer's Settings button shows and the page is the ho
 
 ## Requests
 
-The pairing screen sends these and no others (`components/pair-screen.tsx`, `lib/browser-pair-handoff.ts`):
+The pairing screen sends these and no others (`components/pair-screen.tsx`, `lib/browser-pair-handoff.ts`). A signed-out load of any page other than `/pair` shows the screen and sends nothing of its own.
 
 - On load of `/pair`, `GET /api/auth/session`, answering 200.
-- On Pair with a typed code, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a wrong, expired or used one (the only expected 401 here), 409 when the browser is already signed in.
-- With a `/pair#token=<code>` link, a `GET /api/auth/session` first, then the same POST.
+- On Pair with a typed code, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a wrong, expired or used one.
+- With a `/pair#token=<code>` link (any URL carrying the token), signed out: `GET /api/auth/session` answering 200 with `authenticated: false`, then, on load and with no click, `POST /api/auth/browser-session`: 200 for a valid code, 401 for a bad one, with the same refusal text on the screen. A `#chat=<id>` handoff link does the same two requests.
+- A link opened in a signed-in browser: one `GET /api/auth/session`, then the confirm dialog and no POST. Cancel never posts. Accept posts `{ credential, replace: true }`: 200 for a valid code, 401 for a bad one. Also the dialog shows when the session check itself fails, which is a defect on that request.
+
+The expected 401s are the POST's, at three steps: the Pair button, the link's automatic post on load, and the confirm dialog's accept. No 409 is expected: a plain link in a signed-in browser stops at the dialog and sends no POST, accept skips the 409 with `replace: true`, and a `#chat=` link in a signed-in browser never posts. The 409 is reachable only when the session becomes active between the check and the post (a pairing in another tab), or when the session check on `/pair` failed, which is its own defect. A typed code on `/pair` in a signed-in browser is redirected away by that check. The link rows can be driven only by a test or charter that opens a link: the skill forbids opening one by hand, and no test does today.
 
 Any other request from the screen, or any other failure, is a defect.
 
