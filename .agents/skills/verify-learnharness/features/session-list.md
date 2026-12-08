@@ -18,7 +18,7 @@ Arrange sessions through the composer (teaching-session.md) and drive the row wi
 
 ## Proof
 
-After a delete: no row, `GET /api/chats/<id>` answers 404, and no file in the data folder. After a turn on an older session, it moves to the top.
+After a delete: no row, and no file in the data folder. The failed requests expected for that exact id are the verifier's own read-only `GET /api/chats/<id>`, made after the delete to check it, answering 404, and, where the charter's back-button step lands on `/chat/<id>`, that page's 404 (`app/chat/[id]/page.tsx` calls `notFound()`). While the deletion is pending and after it succeeds, a read the app sends for that id (its record, `/stream`, `/side-chats`, the coverage ring, the model picker) is a defect: `docs/specs/polish-first-load.md` requires none. After a refused delete (409 running work, 503 extraction winding down, a network error) the held reads resume as that spec says, and the dialog shows the error. Any other request for that id after a delete is a defect unless named here. After a turn on an older session, it moves to the top.
 
 ## Charters
 

@@ -14,7 +14,7 @@ const context = [
 ].join(" ");
 const fakeModel = [
 	"The tutor is a scripted fake model: a goal containing zz-e2e gets two file reads, one question and an acknowledgement; anything else gets 'zz-e2e fallback reply.'.",
-	"Not bugs: that fallback reply, a 503 from /api/stt/token (dictation has no key), and 'Updates unavailable' in the sidebar footer.",
+	"Not bugs: that fallback reply, 'Updates unavailable' in the sidebar footer, and a GET /api/stt/token 503 (dictation has no key) only when a composer that uses the dictation hook mounts or when dictation starts, never on /pair or a signed-out page.",
 ].join(" ");
 
 export default {
