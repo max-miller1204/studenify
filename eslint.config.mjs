@@ -2,10 +2,9 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsParser from "@typescript-eslint/parser";
 import importPlugin from "eslint-plugin-import";
-import studenifyPlugin from "./eslint-rules/index.mjs";
+import studenifyPlugin, { BROWSER_IMPORT_MESSAGE } from "./eslint-rules/index.mjs";
 
-const BROWSER_IMPORT_MESSAGE =
-	"Browser code and the plugin SDK sources can't import server, agent or store modules, or react-dom/client. Move the shared part into src/core or go through an API route: these files ship to the browser and the SDK, so a server import leaks Node code or data into them.";
+const BROWSER_SOURCES = ["components", "lib", "app", "src/core", "src/client-protocol"].map(dir => `${dir}/**/*.{js,mjs,ts,tsx}`);
 
 export default defineConfig([
 	globalIgnores([".next/**", "node_modules/**", "data/**", "next-env.d.ts", "scripts/**", "electron/**", "dist/**"]),
@@ -65,10 +64,13 @@ export default defineConfig([
 		},
 	},
 	{
-		files: ["{components,lib,app,src}/**/*.{js,mjs,ts,tsx}"],
-		rules: {
-			"no-restricted-imports": ["error", { paths: [{ name: "react-dom/client", message: BROWSER_IMPORT_MESSAGE }] }],
-			"no-restricted-syntax": ["error", { selector: "ImportExpression[source.value='react-dom/client']", message: BROWSER_IMPORT_MESSAGE }],
-		},
+		files: BROWSER_SOURCES,
+		rules: { "studenify/no-react-dom-client": "error" },
+	},
+	{
+		files: ["**/tests/**/*.cjs", "**/*.test.cjs", ".github/scripts/*.test.cjs"],
+		languageOptions: { ecmaVersion: "latest", sourceType: "commonjs" },
+		plugins: { studenify: studenifyPlugin },
+		rules: { "studenify/exact-assertions": "error" },
 	},
 ]);
