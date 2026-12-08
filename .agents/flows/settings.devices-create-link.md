@@ -1,0 +1,12 @@
+## settings.devices-create-link: Create a pairing link
+
+- Starts as: paired, empty
+- Surface: Settings → Devices
+- Reader: browser
+- Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `components/settings/devices-section.tsx`, `app/api/auth/`, `src/server/auth-routes.ts`, `selfhost/src/auth-store.ts`, `selfhost/src/qr.ts`
+- Steps:
+  1. Open Settings (the sidebar footer's Settings button, `settings-entry`, or Ctrl+,) and press Devices in its nav (`settings-nav-devices`).
+  2. Press Create pairing link, give a label and press Create link.
+  3. Read the countdown (`pair-countdown`) as text; any screenshot while the panel is open masks `pair-url`, `pair-code-display` and the QR in `pair-link-panel`.
+  4. Press Close.
+- Done when: the countdown runs while the panel is open; after Close the device list is as before

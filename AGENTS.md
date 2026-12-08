@@ -24,6 +24,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Prove a change in the running app with the `verify-learnharness` skill (`.agents/skills/verify-learnharness/`), built on e2e (`e2e.config.ts`, `tests/e2e/`), before saying it is done or merging. When a route or label a test relies on changes, update the test and its feature file in the same commit.
 
+## Flows
+
+Flow map: `.agents/flows/`
+
+Flow registry: `max-miller1204/atlas` `registry/studenify.md`
+
+- Pick the flows a PR is verified on with the `flow-finding` skill in jeb's toolkit: the spec's flows, then the flows the diff adds, then every registry flow whose code folders the diff touches.
+- A new or changed flow gets its map entry in the same PR, before verification.
+- Results go to the registry repo through a verifier or Atlas run, never into the PR they verify.
+
 ## User data
 
 - On-disk user data acquires compatibility obligations: persistent-schema changes are migrations with tolerant reads, not free edits plus wipe-your-dev-data. `data/jobs/` is scratch/transient, with no obligation.
