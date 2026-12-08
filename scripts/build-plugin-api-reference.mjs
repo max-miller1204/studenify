@@ -73,7 +73,7 @@ export function createPluginApiReference({ sdk }) {
 				for (const { node } of variants) {
 					if (comments(node)) text.push(comments(node), "");
 					text.push("```ts", print(node), "```", "");
-					const signature = ts.isMethodSignature(node) || ts.isCallSignatureDeclaration(node) ? node : node.type && ts.isFunctionTypeNode(node.type) ? node.type : undefined;
+					const signature = memberSignature(node);
 					if (signature) {
 						if (signature.parameters.length) text.push("| Parameter | Type |", "| --- | --- |", ...signature.parameters.map(parameter => `| ${code(parameter.name.getText() + (parameter.questionToken ? "?" : ""))} | ${code(parameter.type?.getText() ?? "unknown")} |`), "");
 						text.push(`**Returns:** ${code(signature.type?.getText() ?? "void")}.`, "");

@@ -53,6 +53,7 @@ describe("allowed forms", () => {
 		["a.mjs", "/** @typedef {{ a: number }} Shape */\n/** @template T, U */\n/** @type {Shape} */\nexport const s = { a: 1 };\n/** @param {number} [x=1] @return {number} */\nexport const g = x => x;\n/** @template {string} K */\nexport const h = 1;\n"],
 		["a.js", "/** @template [T=string] */\nexport class Box {}\n"],
 		["a.cjs", "/** @param value {string} */\nmodule.exports = value => value;\n"],
+		["a.js", "/**\n * @param {Object} options\n * @param {number} options.size\n * @param {Object[]} list\n * @param {string} list[].name\n */\nexport function f(options, list) {}\n"],
 	];
 	for (const [file, text] of cases) it(`${file}: ${JSON.stringify(text.slice(0, 50))}`, () => assert.deepEqual(found(file, text), []));
 });
@@ -82,6 +83,10 @@ describe("every other comment fails", () => {
 		["a.js", "/** @example f() */\nexport const n = 1;\n", ["/** @example f() */"]],
 		["a.js", "/** */\nexport const n = 1;\n", ["/** */"]],
 		["a.ts", "/** @param {number} x */\nexport function f(x: number) {}\n", ["/** @param {number} x */"]],
+		["a.js", "/**\n * @param {Object} options\n * @param {number} options.size how many\n */\nexport function f(options) {}\n", ["/**\n * @param {Object} options\n * @param {number} options.size how many\n */"]],
+		["a.cjs", "/**\n * @param {Object} options\n * @param {Object} options.inner\n * @param {number} options.inner.n deep prose\n */\nmodule.exports = o => o;\n", ["/**\n * @param {Object} options\n * @param {Object} options.inner\n * @param {number} options.inner.n deep prose\n */"]],
+		["a.mjs", "/**\n * @typedef {Object} Shape\n * @property {number} a\n */\nexport const s = 1;\n", ["/**\n * @typedef {Object} Shape\n * @property {number} a\n */"]],
+		["a.js", "/**\n * @typedef Shape\n * @property {number} a the width\n */\nexport const s = 1;\n", ["/**\n * @typedef Shape\n * @property {number} a the width\n */"]],
 		["a.ts", "// @ts-expect-error: wrong type\nconst a: number = \"x\";\n", ["// @ts-expect-error: wrong type"]],
 		["a.ts", "// @ts-expect-error because\nconst a: number = \"x\";\n", ["// @ts-expect-error because"]],
 		["a.ts", "const a = f(/* @ts-expect-error why */ 1);\n", ["/* @ts-expect-error why */"]],
@@ -198,6 +203,41 @@ describe("plugin SDK doc comments", () => {
 		assert.deepEqual(check("src/core/contracts/shape.ts", shape.replace("/** Width. */", "/** Width, renamed. */").replace("width:", "breadth:")), ["/** Trailing, so not attached. */", "/** Inline, so not attached. */"]);
 		assert.deepEqual(check("src/core/contracts/shape.ts", shape.replace("export type Shape", "type Shape").replace("/** A shape. */", "/** A shape. */\nexport type Public = string;")), ["/** A shape. */", "/** Width. */", "/** Trailing, so not attached. */", "/** Inline, so not attached. */", "/** A nested member. */"]);
 	});
+	it("keys a doc by its enclosing declaration and member path, and passes nested docs only where the reference prints them", () => {
+		const sdk = tempDir({
+			"src/core/plugins.ts": [
+				"export interface PluginManifest {",
+				"\t/** Unique id. */",
+				"\tid: string;",
+				"\tonPick?: ((e: {",
+				"\t\t/** The chosen id. */",
+				"\t\tid: string;",
+				"\t}) => void) | undefined;",
+				"\tbox: Promise<{",
+				"\t\t/** In a type argument. */",
+				"\t\tv: number;",
+				"\t}>;",
+				"\trun(x: {",
+				"\t\t/** In a parameter type. */",
+				"\t\tw: number;",
+				"\t} | null): void;",
+				"\thandler: Handler;",
+				"}",
+				"export type Handler = (e: {",
+				"\t/** In a function type alias. */",
+				"\tid: string;",
+				"}) => void;",
+				"interface HostRecord {",
+				"\t/** Unique id. */",
+				"\tid: string;",
+				"}",
+				"export function host(record: HostRecord): void { void record; }",
+				"",
+			].join("\n"),
+		});
+		const violations = createCommentRule(sdk).violations("src/core/plugins.ts", fs.readFileSync(path.join(sdk, "src/core/plugins.ts"), "utf8"));
+		assert.deepEqual(violations.map((violation: { line: number; text: string }) => [violation.line, violation.text]), [[5, "/** The chosen id. */"], [9, "/** In a type argument. */"], [19, "/** In a function type alias. */"], [23, "/** Unique id. */"]]);
+	});
 	it("fails the same doc comment in a file outside the SDK", () => {
 		assert.deepEqual(check("src/other.ts"), ["/** Not part of the SDK. */"]);
 	});
@@ -275,6 +315,37 @@ describe("check-comments CLI", () => {
 		const result = run("--no-verify");
 		assert.equal(result.status, 2);
 	});
+	it("checks untracked files git does not ignore, and skips ignored files and files deleted from the worktree", () => {
+		const files = { ".gitignore": "generated/\n", "src/untracked.ts": "// untracked\nexport const d = 1;\n", "generated/a.ts": "// generated\nexport const e = 1;\n" };
+		for (const [file, text] of Object.entries(files)) {
+			fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+			fs.writeFileSync(path.join(repo, file), text);
+		}
+		const good = fs.readFileSync(path.join(repo, "src/good.ts"), "utf8");
+		fs.rmSync(path.join(repo, "src/good.ts"));
+		try {
+			const result = run();
+			assert.equal(result.status, 1, result.stderr);
+			assert.deepEqual(result.stdout.split("\n").sort(), ["", "2 files checked, 2 violations", `src/bad.ts:1:1 "// hello" ${MESSAGE}`, `src/untracked.ts:1:1 "// untracked" ${MESSAGE}`]);
+		} finally {
+			fs.writeFileSync(path.join(repo, "src/good.ts"), good);
+			for (const file of Object.keys(files)) fs.rmSync(path.join(repo, file));
+		}
+	});
+	it("takes every argument after -- as a path, as lefthook passes staged files", () => {
+		assert.match(fs.readFileSync(path.join(REPO, "lefthook.yml"), "utf8"), /run: node scripts\/check-comments\.mjs --staged -- \{staged_files\}/);
+		fs.writeFileSync(path.join(repo, "-x.ts"), "// dash\nexport const f = 1;\n");
+		git(repo, "add", "--", "-x.ts");
+		try {
+			assert.equal(run("--staged", "-x.ts").status, 2);
+			const result = run("--staged", "--", "-x.ts");
+			assert.equal(result.status, 1, result.stderr);
+			assert.equal(result.stdout, `-x.ts:1:1 "// dash" ${MESSAGE}\n1 file checked, 1 violation\n`);
+		} finally {
+			git(repo, "rm", "-q", "--cached", "-f", "--", "-x.ts");
+			fs.rmSync(path.join(repo, "-x.ts"));
+		}
+	});
 });
 
 describe("Claude Code hook", () => {
@@ -309,6 +380,28 @@ describe("Claude Code hook", () => {
 		assert.equal(hook("Write", { file_path: path.join(project, "README.md"), content: "// fine\n" }).status, 0);
 		assert.equal(hook("Write", { file_path: path.join(os.tmpdir(), "outside-project.ts"), content: "// fine\n" }).status, 0);
 		assert.equal(hook("Read", { file_path: path.join(project, "src/a.ts") }).status, 0);
+	});
+	it("matches old_string the way the Edit tool does, curly quotes included, and lets an edit that matches nothing through", () => {
+		const file = path.join(project, "src/dialog.tsx");
+		fs.writeFileSync(file, "export const D = () => <p>Deletes everything inside \u2014 the sessions\u2019 messages.</p>;\n");
+		assert.equal(hook("Edit", { file_path: file, old_string: "inside \u2014 the sessions' messages", new_string: "inside (http://example.com) \u2014 the sessions' messages" }).status, 0);
+		assert.equal(hook("Edit", { file_path: file, old_string: "the sessions' messages.</p>;", new_string: "the sessions' messages.</p>; // why" }).status, 2);
+		assert.equal(hook("Edit", { file_path: file, old_string: "text that is not in the file", new_string: "// why" }).status, 0);
+		assert.equal(hook("MultiEdit", { file_path: file, edits: [{ old_string: "Deletes", new_string: "Removes" }, { old_string: "Deletes everything", new_string: "// why" }] }).status, 0);
+	});
+	it("checks new_string as the Edit tool writes it, with the file's curly quotes", () => {
+		const file = path.join(project, "src/quote.ts");
+		fs.writeFileSync(file, "export const s = \u2018a\u2019;\n");
+		assert.equal(hook("Edit", { file_path: file, old_string: "'a';", new_string: "'a' + '//';" }).status, 2);
+		assert.equal(hook("Edit", { file_path: file, old_string: "\u2018a\u2019;", new_string: "'a' + '//';" }).status, 0);
+	});
+	it("skips files git ignores, and checks them when git cannot say", () => {
+		const repo = tempDir({ ".gitignore": "/core-plugins/\n", "src/a.ts": "export const a = 1;\n" });
+		git(repo, "init", "-q");
+		const run = (file: string) => spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: path.join(repo, file), content: "// generated\nexport const x = 1;\n" } }), env: { ...process.env, CLAUDE_PROJECT_DIR: repo }, encoding: "utf8" });
+		assert.equal(run("core-plugins/x/a.ts").status, 0);
+		assert.equal(run("src/b.ts").status, 2);
+		assert.equal(hook("Write", { file_path: path.join(project, "core-plugins/x/a.ts"), content: "// generated\n" }).status, 2);
 	});
 	it("fails open with exit 1, never 2, when it cannot read the event", () => {
 		const result = spawnSync(process.execPath, [HOOK], { input: "not json", env: { ...process.env, CLAUDE_PROJECT_DIR: project }, encoding: "utf8" });

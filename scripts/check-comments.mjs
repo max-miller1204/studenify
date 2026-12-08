@@ -20,14 +20,17 @@ function worktreeText(root, file) {
 }
 
 const args = process.argv.slice(2);
-const unknown = args.find(arg => arg.startsWith("-") && arg !== "--staged");
+const separator = args.indexOf("--");
+const options = separator < 0 ? args : args.slice(0, separator);
+const unknown = options.find(arg => arg.startsWith("-") && arg !== "--staged");
 if (unknown) {
-	console.error(`Unknown option ${unknown}. Usage: node scripts/check-comments.mjs [--staged] [file...]`);
+	console.error(`Unknown option ${unknown}. Usage: node scripts/check-comments.mjs [--staged] [--] [file...]`);
 	process.exit(2);
 }
-const staged = args.includes("--staged");
+const staged = options.includes("--staged");
+const paths = [...options.filter(arg => arg !== "--staged"), ...(separator < 0 ? [] : args.slice(separator + 1))];
 const root = repoRoot();
-const named = args.filter(arg => arg !== "--staged").map(arg => path.relative(root, path.resolve(arg)).replaceAll(path.sep, "/"));
+const named = paths.map(arg => path.relative(root, path.resolve(arg)).replaceAll(path.sep, "/"));
 let files;
 if (named.length) files = [...new Set(named)].filter(isOwned);
 else if (staged) files = git(root, ["diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"]).toString("utf8").split("\0").filter(isOwned);

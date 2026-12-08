@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { MESSAGE, isOwned } from "./lib/comment-scope.mjs";
@@ -14,24 +15,59 @@ function realPath(absolute) {
 	return path.join(fs.realpathSync(current), ...missing);
 }
 
+const LEFT_SINGLE = "\u2018", RIGHT_SINGLE = "\u2019", LEFT_DOUBLE = "\u201C", RIGHT_DOUBLE = "\u201D";
+const straightQuotes = text => text.replaceAll(LEFT_SINGLE, "'").replaceAll(RIGHT_SINGLE, "'").replaceAll(LEFT_DOUBLE, '"').replaceAll(RIGHT_DOUBLE, '"');
+
+function actualString(text, search) {
+	if (text.includes(search)) return search;
+	const index = straightQuotes(text).indexOf(straightQuotes(search));
+	return index < 0 ? null : text.slice(index, index + search.length);
+}
+
+function opening(chars, index) {
+	return index === 0 || [" ", "\t", "\n", "\r", "(", "[", "{", "\u2014", "\u2013"].includes(chars[index - 1]);
+}
+
+function curlyQuotes(oldString, actual, newString) {
+	if (oldString === actual || straightQuotes(oldString) !== straightQuotes(actual)) return newString;
+	const double = actual.includes(LEFT_DOUBLE) || actual.includes(RIGHT_DOUBLE);
+	const single = actual.includes(LEFT_SINGLE) || actual.includes(RIGHT_SINGLE);
+	const chars = [...newString];
+	return chars.map((char, index) => {
+		if (double && char === '"') return opening(chars, index) ? LEFT_DOUBLE : RIGHT_DOUBLE;
+		if (!single || char !== "'") return char;
+		if (index > 0 && index < chars.length - 1 && /\p{L}/u.test(chars[index - 1]) && /\p{L}/u.test(chars[index + 1])) return RIGHT_SINGLE;
+		return opening(chars, index) ? LEFT_SINGLE : RIGHT_SINGLE;
+	}).join("");
+}
+
 function replace(text, oldString, newString, all) {
 	if (oldString === "") return text === "" ? newString : null;
-	if (all) return text.includes(oldString) ? text.split(oldString).join(newString) : null;
-	const index = text.indexOf(oldString);
-	return index < 0 ? null : text.slice(0, index) + newString + text.slice(index + oldString.length);
+	const actual = actualString(text, oldString);
+	if (actual === null) return null;
+	const replacement = curlyQuotes(oldString, actual, newString);
+	const target = replacement === "" && !actual.endsWith("\n") && text.includes(actual + "\n") ? actual + "\n" : actual;
+	if (all) return text.split(target).join(replacement);
+	const index = text.indexOf(target);
+	return text.slice(0, index) + replacement + text.slice(index + target.length);
 }
 
 function texts(current, input, toolName) {
 	if (toolName === "Write") return typeof input.content === "string" ? { before: current ?? "", after: input.content } : null;
 	const edits = toolName === "MultiEdit" ? input.edits : toolName === "Edit" ? [input] : null;
 	if (!Array.isArray(edits) || !edits.every(edit => typeof edit?.old_string === "string" && typeof edit.new_string === "string")) return null;
-	let text = current ?? "";
+	const before = (current ?? "").replaceAll("\r\n", "\n");
+	let text = before;
 	for (const edit of edits) {
-		const next = replace(text, edit.old_string, edit.new_string, edit.replace_all === true);
-		if (next === null) return { before: edits.map(edit => edit.old_string).join("\n"), after: edits.map(edit => edit.new_string).join("\n") };
-		text = next;
+		text = replace(text, edit.old_string, edit.new_string, edit.replace_all === true);
+		if (text === null) return null;
 	}
-	return { before: current ?? "", after: text };
+	return { before, after: text };
+}
+
+function ignored(project, relative) {
+	const result = spawnSync("git", ["check-ignore", "-q", "--", relative], { cwd: project, stdio: "ignore" });
+	return result.status === 0;
 }
 
 function blocked(text) {
@@ -47,7 +83,7 @@ try {
 	project = fs.realpathSync(process.env.CLAUDE_PROJECT_DIR || path.resolve(import.meta.dirname, ".."));
 	absolute = realPath(path.resolve(project, input.file_path));
 	relative = path.relative(project, absolute).replaceAll(path.sep, "/");
-	if (!isOwned(relative)) process.exit(0);
+	if (!isOwned(relative) || ignored(project, relative)) process.exit(0);
 	const current = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
 	change = texts(current, input, event.tool_name);
 	if (!change) process.exit(0);

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { MESSAGE, isOwned } from "./comment-scope.mjs";
-import { PLUGIN_SDK_COMPILER_OPTIONS, PLUGIN_SDK_ENTRIES, docText, memberName, pluginApiDeclarations, pluginSdkIndex, printedDocs } from "./plugin-sdk.mjs";
+import { PLUGIN_SDK_COMPILER_OPTIONS, PLUGIN_SDK_ENTRIES, docText, pluginApiDeclarations, pluginSdkIndex, printedDocs } from "./plugin-sdk.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -23,7 +23,7 @@ const ESLINT_BLOCK_LINE = new RegExp(String.raw`^\/\*[ \t]*eslint-disable-line[ 
 const MIT_HEADER = /^\/\/ (?:Ported from|Adapted from|Modeled on|Vendored from) \S.*\. MIT License, Copyright \(c\) \S.*\. See THIRD_PARTY_NOTICES\.md\.$/;
 
 export function ownedFiles(root) {
-	return execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }).split("\0").filter(isOwned);
+	return [...new Set(execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }).split("\0"))].filter(isOwned);
 }
 
 function scriptKind(file) {
@@ -110,9 +110,19 @@ export function typeTagsOnly(body) {
 	if (!body.startsWith("/**") || body.startsWith("/**/") || !body.endsWith("*/")) return false;
 	const parsed = ts.parseIsolatedJSDocComment(body);
 	if (!parsed || parsed.diagnostics.length || docText(parsed.jsDoc) || !parsed.jsDoc.tags?.length) return false;
-	return parsed.jsDoc.tags.every(tag => !docText(tag) && (
-		ts.isJSDocTypeTag(tag) || ts.isJSDocParameterTag(tag) || ts.isJSDocReturnTag(tag) || ts.isJSDocTypedefTag(tag) ? !!tag.typeExpression
-		: ts.isJSDocTemplateTag(tag) && tag.typeParameters.length > 0));
+	return parsed.jsDoc.tags.every(typeTag);
+}
+
+function nestedTags(expression) {
+	const literal = ts.isJSDocTypeLiteral(expression) ? expression : expression.type && ts.isJSDocTypeLiteral(expression.type) ? expression.type : null;
+	return literal?.jsDocPropertyTags ?? [];
+}
+
+function typeTag(tag) {
+	if (docText(tag)) return false;
+	if (ts.isJSDocTypeTag(tag) || ts.isJSDocReturnTag(tag)) return !!tag.typeExpression;
+	if (ts.isJSDocParameterTag(tag) || ts.isJSDocTypedefTag(tag)) return !!tag.typeExpression && nestedTags(tag.typeExpression).every(typeTag);
+	return ts.isJSDocTemplateTag(tag) && tag.typeParameters.length > 0;
 }
 
 function compilerOptions(root) {
@@ -154,7 +164,26 @@ export function lineLocator(text) {
 	};
 }
 
-const docKey = (host, body) => `${host.kind}\0${memberName(host)}\0${normalizeComment(body)}`;
+function pathName(node) {
+	if (ts.isCallSignatureDeclaration(node)) return "[call]";
+	if (ts.isConstructSignatureDeclaration(node)) return "[new]";
+	if (ts.isIndexSignatureDeclaration(node)) return "[index]";
+	const name = node.name;
+	if (!name) return null;
+	if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
+	return ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name) ? "[pattern]" : name.getText();
+}
+
+function docPath(host) {
+	const names = [];
+	for (let node = host; node && !ts.isSourceFile(node); node = node.parent) {
+		const name = pathName(node);
+		if (name !== null) names.unshift(name);
+	}
+	return names.join("\0");
+}
+
+const docKey = (host, body) => `${host.kind}\0${docPath(host)}\0${normalizeComment(body)}`;
 
 function docHosts(source) {
 	const hosts = new Map();
