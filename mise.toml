@@ -1,3 +1,9 @@
+[tools]
+lefthook = "2.3.1"
+
+[hooks]
+postinstall = "lefthook install"
+
 # Project commands: `mise run <task> [-- args]`. Arguments after the task
 # name go to the script.
 

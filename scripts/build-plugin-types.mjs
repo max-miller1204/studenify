@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
+import { PLUGIN_SDK_COMPILER_OPTIONS, PLUGIN_SDK_ENTRIES, pluginSdkIndex } from "./lib/plugin-sdk.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const output = path.resolve(process.argv[2] ?? path.join(ROOT, "dist", "plugin-sdk"));
@@ -11,15 +12,13 @@ const stage = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-types-"));
 try {
 	const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 	const result = spawnSync(process.execPath, [tsc,
-		"--declaration", "--emitDeclarationOnly", "--noEmit", "false", "--incremental", "false",
-		"--target", "ES2022", "--lib", "ES2023,DOM,DOM.Iterable", "--module", "ESNext", "--moduleResolution", "bundler",
-		"--strict", "--noUncheckedIndexedAccess", "--verbatimModuleSyntax", "--skipLibCheck", "--allowImportingTsExtensions",
-		"--esModuleInterop", "--resolveJsonModule", "--types", "node", "--rootDir", ROOT, "--outDir", stage,
-		path.join(ROOT, "src", "core", "plugins.ts"), path.join(ROOT, "src", "core", "plugin-agents.ts"), path.join(ROOT, "src", "core", "plugin-ui.ts"), path.join(ROOT, "src", "core", "plugin-questions.ts"), path.join(ROOT, "src", "core", "plugin-submissions.ts"), path.join(ROOT, "src", "core", "plugin-problems.ts"), path.join(ROOT, "src", "core", "plugin-view-context.ts"),
+		...Object.entries(PLUGIN_SDK_COMPILER_OPTIONS).flatMap(([name, value]) => [`--${name}`, Array.isArray(value) ? value.join(",") : String(value)]),
+		"--rootDir", ROOT, "--outDir", stage,
+		...PLUGIN_SDK_ENTRIES.map(entry => path.join(ROOT, entry)),
 	], { cwd: ROOT, stdio: "inherit" });
 	if (result.error) throw result.error;
 	if (result.status !== 0) throw new Error(`Plugin API declaration emission failed (${result.status})`);
-	fs.writeFileSync(path.join(stage, "index.d.ts"), 'export type * from "./src/core/plugins.ts";\nexport type * from "./src/core/plugin-agents.ts";\nexport type * from "./src/core/plugin-ui.ts";\nexport type * from "./src/core/plugin-tree.ts";\nexport type * from "./src/core/plugin-questions.ts";\nexport type * from "./src/core/plugin-submissions.ts";\nexport type * from "./src/core/plugin-problems.ts";\nexport type * from "./src/core/plugin-view-context.ts";\n');
+	fs.writeFileSync(path.join(stage, "index.d.ts"), pluginSdkIndex());
 	const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 	fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify({
 		name: "learnharness-plugin-api", version: "1.0.0", private: true, type: "module", types: "./index.d.ts",

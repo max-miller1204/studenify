@@ -1,11 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
-
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
+import { findComments, lineLocator } from "./lib/comment-rule.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const LEDGER = path.join(ROOT, "docs", "specs", "m3b-warning-ledger.json");
@@ -20,31 +17,10 @@ export function ownedSources(commit) {
 	return git("ls-tree", "-r", "--name-only", commit).split("\n").filter(file => SOURCE.test(file) && !SKIPPED.test(file) && !file.endsWith(".d.ts") && !file.startsWith(".github/"));
 }
 
-function commentRanges(file, text) {
-	if (file.endsWith(".css")) return [...text.matchAll(/\/\*[\s\S]*?\*\//g)].map(match => ({ pos: match.index, end: match.index + match[0].length }));
-	const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.(jsx|js|mjs|cjs)$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
-	const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-	const seen = new Set(), ranges = [];
-	const add = found => { for (const range of found ?? []) if (!seen.has(range.pos)) { seen.add(range.pos); ranges.push({ pos: range.pos, end: range.end }); } };
-	const visit = node => {
-		if (node.getChildCount(source) === 0) { add(ts.getLeadingCommentRanges(text, node.pos)); add(ts.getTrailingCommentRanges(text, node.end)); }
-		if (node.kind === ts.SyntaxKind.JsxExpression && !node.expression) {
-			const offset = text.slice(node.pos, node.end).indexOf("/*");
-			if (offset >= 0) add(ts.getLeadingCommentRanges(text, node.pos + offset));
-		}
-		node.getChildren(source).forEach(visit);
-	};
-	visit(source);
-	add(ts.getLeadingCommentRanges(text, source.endOfFileToken.pos));
-	return ranges.sort((a, b) => a.pos - b.pos);
-}
-
 export function warningComments(file, text) {
-	const starts = [0];
-	for (let index = 0; index < text.length; index++) if (text[index] === "\n") starts.push(index + 1);
-	const lineOf = position => { let low = 0, high = starts.length - 1; while (low < high) { const mid = (low + high + 1) >> 1; if (starts[mid] <= position) low = mid; else high = mid - 1; } return low; };
+	const locate = lineLocator(text), lineOf = position => locate(position).line - 1;
 	const blocks = [];
-	for (const range of commentRanges(file, text)) {
+	for (const range of findComments(file, text)) {
 		const body = text.slice(range.pos, range.end), last = blocks.at(-1);
 		if (last && body.startsWith("//") && last.text.startsWith("//") && lineOf(range.pos) === last.endLine + 1 && text.slice(last.end, range.pos).trim() === "") Object.assign(last, { end: range.end, endLine: lineOf(range.end - 1), text: last.text + "\n" + body });
 		else blocks.push({ end: range.end, line: lineOf(range.pos), endLine: lineOf(range.end - 1), text: body });
