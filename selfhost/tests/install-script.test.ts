@@ -1,14 +1,3 @@
-/**
- * install.sh (docs/decisions/0001-signed-self-host-updates.md): stamped with
- * throwaway keys (selfhost/scripts/stamp-install.ts), it installs only a feed
- * whose Ed25519 signature verifies with them and an archive matching the
- * signed SHA-256, refuses everything else with its reason before unpacking
- * anything. It unpacks beside versions/<v> and hands the unpacked launcher
- * the feed, signature and archive: that launcher checks them again and only
- * then swaps the copy in and writes the version's receipt. Test archives carry
- * a real test-build launcher for `__install` and only record other commands
- * (`up` would install a service).
- */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -43,8 +32,6 @@ afterEach(() => { fs.rmSync(home, { recursive: true, force: true }); });
 const calls = () => (fs.existsSync(path.join(home, "calls")) ? fs.readFileSync(path.join(home, "calls"), "utf8").trim().split("\n") : []);
 const versionDir = (version = VERSION) => path.join(lhHome, "runtime", "versions", version);
 
-/** A version archive whose `lh` records its arguments and runs a test-build launcher (trusting
- *  `keys`) for `__install`; returns its URL and SHA-256. */
 function stubArchive(version = VERSION, extra: (stage: string) => void = () => {}, keys = trustedTestKeys(testKeys)): { url: string; sha256: string } {
 	const stage = fs.mkdtempSync(path.join(home, "stage-"));
 	fs.writeFileSync(path.join(stage, "VERSION"), `${version}\n`);
@@ -61,7 +48,6 @@ function stubArchive(version = VERSION, extra: (stage: string) => void = () => {
 	return { url: pathToFileURL(archive).href, sha256: createHash("sha256").update(fs.readFileSync(archive)).digest("hex") };
 }
 
-/** Publish latest.json, and latest.json.sig unless `signature` is null. */
 function publish(feed: unknown, signature: string | null = signFeed(feed).signature, bytes = signFeed(feed).bytes) {
 	fs.writeFileSync(feedFile, bytes);
 	fs.rmSync(`${feedFile}.sig`, { force: true });
@@ -75,7 +61,6 @@ function install(env: Record<string, string> = {}, script = installer) {
 	});
 }
 
-/** The installer's temporary folders under TMPDIR (mktemp -d names them tmp.*), and unpacked copies beside versions/. */
 const leftovers = () => [
 	...fs.readdirSync(home).filter((name) => name.startsWith("tmp.")),
 	...(fs.existsSync(path.join(lhHome, "runtime", "versions")) ? fs.readdirSync(path.join(lhHome, "runtime", "versions")).filter((name) => name.includes(".install-")) : []),
@@ -160,7 +145,6 @@ describe("install.sh", { skip: SKIP }, () => {
 	it("when the unpacked launcher refuses, versions/<v> is left exactly as it was", () => {
 		fs.mkdirSync(versionDir(), { recursive: true });
 		fs.writeFileSync(path.join(versionDir(), "planted"), "the copy already here");
-		// A launcher that trusts other keys than this installer: its own check refuses the feed.
 		publish(nightlyFeed(VERSION, { [ARCH!]: stubArchive(VERSION, () => {}, trustedTestKeys({ ...testKeys, current: testKeys.unknown, spare: testKeys.unknown })) }));
 		const result = install();
 		assert.equal(result.status, 1);
@@ -199,7 +183,6 @@ describe("install.sh", { skip: SKIP }, () => {
 		assert.match(calls()[0] ?? "", /^__install --feed=/);
 		assert.ok(readProvenance(lhHome, VERSION));
 
-		// Now it's the running version (the first install made it active): install.sh doesn't touch its folder or download anything.
 		fs.writeFileSync(path.join(versionDir(), "planted"), "running");
 		fs.rmSync(path.join(home, "calls"));
 		publish(nightlyFeed(VERSION, { [ARCH!]: { url: pathToFileURL(path.join(home, "missing.tar.gz")).href, sha256: "1".repeat(64) } }));
@@ -211,8 +194,6 @@ describe("install.sh", { skip: SKIP }, () => {
 	});
 
 	describe("checking signatures", () => {
-		/** A Homebrew prefix for install.sh to look in, holding `openssl` as opt/openssl@3/bin/openssl
-		 *  when given, so the machine's own Homebrew (a macOS runner has one) stays out of the test. */
 		function brewPrefix(openssl?: string): string {
 			const prefix = fs.mkdtempSync(path.join(home, "brew-"));
 			if (openssl) {
@@ -222,14 +203,12 @@ describe("install.sh", { skip: SKIP }, () => {
 			return prefix;
 		}
 
-		/** An OpenSSL 3 or newer on this machine (PATH's, or Homebrew's), if any. */
 		function openssl3(): string | undefined {
 			const onPath = spawnSync("sh", ["-c", "command -v openssl"], { encoding: "utf8" }).stdout.trim();
 			return [onPath, "/opt/homebrew/bin/openssl", "/opt/homebrew/opt/openssl@3/bin/openssl", "/usr/local/opt/openssl@3/bin/openssl"]
 				.find((tool) => tool && /^OpenSSL ([3-9]|\d{2,})\./.test(spawnSync(tool, ["version"], { encoding: "utf8" }).stdout ?? ""));
 		}
 
-		/** A bin folder with only the tools install.sh needs, plus `extra` scripts. */
 		function bin(extra: Record<string, string>, withNode: boolean): string {
 			const dir = fs.mkdtempSync(path.join(home, "bin-"));
 			const tools = ["uname", "systemctl", "sysctl", "launchctl", "curl", "tar", "gzip", "awk", "grep", "sed", "tr", "wc", "cut", "cat", "cp", "mkdir", "rm", "mv", "mktemp", "sha256sum", "shasum", "sleep", "dirname", "env"];

@@ -31,9 +31,6 @@ export const PAIRING_CODE_LENGTH = 12;
 export const PAIRING_TTL_MS = 5 * 60_000;
 /** T3's dev-mode startup link lasts a day. */
 export const DEV_STARTUP_TTL_MS = 24 * 60 * 60_000;
-/** The expiresAt of a session that never expires: every session except the
- * short-lived `lh` (cli) ones. A real far-future date, not a missing field,
- * so an older build rolled back to still reads these sessions as valid. */
 export const NEVER_EXPIRES = "9999-12-31T23:59:59.999Z";
 export const CLI_SESSION_TTL_MS = 5 * 60_000;
 export const LAST_SEEN_INTERVAL_MS = 60_000;
@@ -56,7 +53,6 @@ export interface SessionRecord extends ClientInfo {
 	method: SessionMethod;
 	hidden?: boolean;
 	issuedAt: string;
-	/** NEVER_EXPIRES for every session but `lh`'s short-lived cli ones. */
 	expiresAt: string;
 	lastSeenAt?: string;
 	revokedAt?: string;
@@ -92,12 +88,8 @@ function files(dataDir: string) {
 
 function ensureDir(dir: string): void {
 	fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-	try { fs.chmodSync(dir, 0o700); } catch { /* best effort */ }
+	try { fs.chmodSync(dir, 0o700); } catch { }
 }
-
-// ---------------------------------------------------------------------------
-// files: cached reads (keyed on inode, mtime and size; every write renames a
-// new file into place, so the inode changes) and atomic writes
 
 const cache = new Map<string, { stamp: string; value: unknown }>();
 
@@ -154,18 +146,12 @@ function readPairingFile(dataDir: string): PairingFile {
 	return readCached(files(dataDir).pairing, parsePairing, () => ({ version: 1, links: [] }));
 }
 
-/** Thrown with `wait: false` when another writer holds the lock. The server
- * retries asynchronously (src/server/auth-routes.ts) instead of blocking its
- * event loop; `lh` and scripts wait synchronously. */
 export class LockBusy extends Error {
 	constructor() { super("The login store is busy."); }
 }
 
-/** Write options every store write takes. */
 export type WriteOptions = { now?: number; wait?: boolean };
 
-/** Run `fn` holding auth/.lock (file-lock.ts). With `wait: false` it throws
- * LockBusy at once when the lock is held. */
 function withLock<T>(dataDir: string, fn: () => T, options: { wait?: boolean } = {}): T {
 	const f = files(dataDir);
 	ensureDir(f.dir);
@@ -185,10 +171,6 @@ function writePairing(dataDir: string, links: PairingLinkRecord[], now: number):
 	writeAtomic(files(dataDir).pairing, `${JSON.stringify({ version: 1, links: kept }, null, "\t")}\n`);
 }
 
-// ---------------------------------------------------------------------------
-// signing key
-
-/** The 32-byte HMAC key, created on first use. */
 export function signingKey(dataDir: string): Buffer {
 	const f = files(dataDir);
 	const read = () => readCached(f.key, (raw) => raw, () => Buffer.alloc(0));
@@ -198,7 +180,7 @@ export function signingKey(dataDir: string): Buffer {
 	const temp = `${f.key}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
 	fs.writeFileSync(temp, crypto.randomBytes(32), { mode: 0o600, flag: "wx" });
 	try {
-		fs.linkSync(temp, f.key); // fails when another process created it first
+		fs.linkSync(temp, f.key);
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 	} finally {
@@ -212,7 +194,6 @@ export function signingKey(dataDir: string): Buffer {
 // ---------------------------------------------------------------------------
 // pairing codes (T3: PairingGrantStore.ts)
 
-/** 12 characters from the alphabet, by rejection sampling over random bytes. */
 export function generatePairingCode(): string {
 	const limit = Math.floor(256 / PAIRING_CODE_ALPHABET.length) * PAIRING_CODE_ALPHABET.length;
 	let code = "";
@@ -226,7 +207,6 @@ export function generatePairingCode(): string {
 	return code;
 }
 
-/** Case-insensitive; spaces and dashes are ignored. undefined when it can't be a code. */
 export function normalizeCode(input: string): string | undefined {
 	const code = input.replace(/[\s-]+/g, "").toUpperCase();
 	if (code.length !== PAIRING_CODE_LENGTH) return undefined;
@@ -234,7 +214,6 @@ export function normalizeCode(input: string): string | undefined {
 	return code;
 }
 
-/** ABCD-EFGH-JKLM */
 export function formatCode(code: string): string {
 	return code.match(/.{1,4}/g)?.join("-") ?? code;
 }
@@ -280,7 +259,6 @@ function mintToken(dataDir: string, session: SessionRecord): string {
 	return `${payload}.${b64url(sign(signingKey(dataDir), payload))}`;
 }
 
-/** Without a ttlMs the session never expires. */
 function newSession(method: SessionMethod, client: ClientInfo, now: number, ttlMs?: number, hidden?: boolean): SessionRecord {
 	return {
 		id: crypto.randomUUID(),
@@ -296,7 +274,6 @@ export type ClaimResult =
 	| { ok: true; token: string; session: SessionRecord }
 	| { ok: false; reason: "invalid" | "expired" | "used" };
 
-/** Spend a one-time code and create its session, in one locked write. */
 export function claimPairingCode(dataDir: string, input: string, client: ClientInfo, options: WriteOptions = {}): ClaimResult {
 	const now = options.now ?? Date.now();
 	const code = normalizeCode(input);
@@ -304,8 +281,6 @@ export function claimPairingCode(dataDir: string, input: string, client: ClientI
 	const hash = hashCode(code);
 	return withLock(dataDir, () => {
 		const links = readPairingFile(dataDir).links;
-		// Read sessions and the signing key first: a damaged sessions.json or
-		// an unreadable key must not burn the code.
 		const sessions = readSessionsFile(dataDir).sessions;
 		signingKey(dataDir);
 		const link = links.find((l) => l.codeHash.length === hash.length && crypto.timingSafeEqual(Buffer.from(l.codeHash), Buffer.from(hash)));
@@ -340,17 +315,11 @@ export function issueSession(
 
 const active = (s: SessionRecord, now: number) => !s.revokedAt && (s.expiresAt === NEVER_EXPIRES || Date.parse(s.expiresAt) > now);
 
-/** The session a token names, when its signature and record check out. The
- * record's expiry is the one that counts: a token's `exp` claim is only
- * structure, so tokens minted when sessions lasted 30 days keep working. */
 export function verifyToken(dataDir: string, token: string, options: { now?: number } = {}): SessionRecord | undefined {
 	const result = tokenState(dataDir, token, options);
 	return result.state === "active" ? result.session : undefined;
 }
 
-/** verifyToken, telling "no live session" apart from "the store couldn't be
- * read" (an unreadable key or sessions file), for callers that must not take
- * a failed read for signed out. */
 export function tokenState(dataDir: string, token: string, options: { now?: number } = {}):
 	| { state: "active"; session: SessionRecord }
 	| { state: "inactive" }
@@ -376,7 +345,6 @@ export function tokenState(dataDir: string, token: string, options: { now?: numb
 	return session && active(session, now) ? { state: "active", session } : { state: "inactive" };
 }
 
-/** Signed-in devices, newest first. Hidden (`lh`) sessions are left out. */
 export function listSessions(dataDir: string, options: { now?: number } = {}): SessionRecord[] {
 	const now = options.now ?? Date.now();
 	return readSessionsFile(dataDir).sessions
@@ -395,7 +363,6 @@ export function revokeSession(dataDir: string, id: string, options: WriteOptions
 	}, { wait: options.wait });
 }
 
-/** Revoke every listed session except `currentId`. Hidden sessions are left alone. */
 export function revokeOthers(dataDir: string, currentId: string, options: WriteOptions = {}): number {
 	const now = options.now ?? Date.now();
 	return withLock(dataDir, () => {
@@ -411,9 +378,6 @@ export function revokeOthers(dataDir: string, currentId: string, options: WriteO
 	}, { wait: options.wait });
 }
 
-/** Record that a session was used, at most once a minute. On the request
- * path, so it never waits for the lock: a busy store just skips this time.
- * True when it recorded it (proxy.ts then refreshes the browser cookie). */
 export function touchLastSeen(dataDir: string, id: string, options: { now?: number } = {}): boolean {
 	const now = options.now ?? Date.now();
 	const fresh = (s: SessionRecord | undefined) => !s || (s.lastSeenAt !== undefined && now - Date.parse(s.lastSeenAt) < LAST_SEEN_INTERVAL_MS);

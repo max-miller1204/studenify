@@ -1,13 +1,3 @@
-/**
- * Check a signed feed with this build's trusted keys (CI: nightly.yml's
- * release job before it publishes, and feed-check.yml before it promotes):
- *
- *   node selfhost/scripts/verify-feed.ts latest.json latest.json.sig [--version V] [--tag vV]
- *
- * Prints what the signature vouches for as JSON and exits 0, or prints the
- * refusal ("Update refused (bad signature): ...") and exits 1. A missing
- * signature file is the "no signature" refusal.
- */
 import * as fs from "node:fs";
 import { parseArgs } from "node:util";
 import { feedProvenance, verifyFeedBytes } from "../src/release.ts";

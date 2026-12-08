@@ -1,9 +1,3 @@
-/**
- * The feed fixture (selfhost/scripts/feed-fixture.ts) that manual and e2e
- * checks of signed updates run against: each case gets the verdict its name
- * promises from the real verifier, and its HTTPS server serves the GitHub
- * release layout to curl, install.sh and Node.
- */
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -32,7 +26,6 @@ before(() => {
 });
 after(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-/** curl, without blocking this process's event loop (the fixture server runs in it). */
 const curl = (...args: string[]) => new Promise<{ code: number; stdout: Buffer }>((resolve) => {
 	execFile("curl", args, { encoding: "buffer" }, (error, stdout) => resolve({ code: error ? 1 : 0, stdout }));
 });
@@ -122,8 +115,6 @@ describe("feed fixture", { skip: SKIP }, () => {
 		});
 
 		it("the stamped install.sh installs from it", async () => {
-			// In place of a test build: a test-key launcher for `__install`; other commands (`up`
-			// would install a service) are only recorded.
 			const archives = fs.mkdtempSync(path.join(dir, "archives-"));
 			const stage = fs.mkdtempSync(path.join(dir, "stage-"));
 			fs.writeFileSync(path.join(stage, "VERSION"), `${C}\n`);

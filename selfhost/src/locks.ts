@@ -13,7 +13,6 @@ export interface Lock {
 	close(): void;
 }
 
-/** Take an exclusive lock; undefined when another process holds it. */
 export function tryAcquireLock(lockPath: string, busyTimeoutMs = 0): Lock | undefined {
 	fs.mkdirSync(path.dirname(lockPath), { recursive: true });
 	const db = new DatabaseSync(lockPath);
@@ -27,7 +26,6 @@ export function tryAcquireLock(lockPath: string, busyTimeoutMs = 0): Lock | unde
 	}
 }
 
-/** True when some process holds the lock right now. */
 export function lockIsHeld(lockPath: string): boolean {
 	if (!fs.existsSync(lockPath)) return false;
 	const probe = tryAcquireLock(lockPath);
@@ -36,7 +34,6 @@ export function lockIsHeld(lockPath: string): boolean {
 	return false;
 }
 
-/** Synchronous so a signal handler can write it before the child is told to stop. */
 export function writeMarker(file: string, contents = ""): void {
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, contents);

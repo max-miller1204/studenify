@@ -1,4 +1,3 @@
-/** Real server children, health checks and per-version metadata for the supervisor. */
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -21,7 +20,7 @@ export function spawnServerChild(home: string, version: string, role: ChildRole,
 		exited = true;
 		for (const waiter of exitWaiters.splice(0)) waiter();
 	});
-	child.on("error", () => { /* surfaced through exit */ });
+	child.on("error", () => { });
 	const handle: ChildHandle = {
 		version,
 		role,
@@ -44,7 +43,6 @@ export function spawnServerChild(home: string, version: string, role: ChildRole,
 }
 
 export async function fetchHealth(port: number, timeoutMs = 5_000, authorization?: string): Promise<{ ok: boolean; idle?: boolean; version?: string; update?: unknown; selfhost?: boolean; feedSignatures?: number }> {
-	// With a session (`lh status`) the answer includes update error text.
 	const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(timeoutMs), ...(authorization ? { headers: { Authorization: authorization } } : {}) });
 	if (!response.ok) return { ok: false };
 	const body = (await response.json()) as { ok?: unknown; idle?: unknown; version?: unknown; update?: unknown; selfhost?: unknown; feedSignatures?: unknown };
@@ -58,13 +56,11 @@ export async function fetchHealth(port: number, timeoutMs = 5_000, authorization
 	};
 }
 
-/** PROTOCOL.json, written into every archive at package time. */
 export function readVersionProtocol(home: string, version: string): { launcherProtocol: number; minLauncherProtocol: number; feedSignatures: number } {
 	try {
 		const raw = JSON.parse(fs.readFileSync(path.join(versionPaths(home, version).dir, "PROTOCOL.json"), "utf8")) as Record<string, unknown>;
 		const launcherProtocol = Number.isInteger(raw.launcherProtocol) ? (raw.launcherProtocol as number) : 1;
 		const minLauncherProtocol = Number.isInteger(raw.minLauncherProtocol) ? (raw.minLauncherProtocol as number) : 1;
-		// Builds from before signed feeds have no feedSignatures: they check none.
 		const feedSignatures = Number.isInteger(raw.feedSignatures) ? (raw.feedSignatures as number) : 0;
 		return { launcherProtocol, minLauncherProtocol, feedSignatures };
 	} catch {
@@ -72,7 +68,6 @@ export function readVersionProtocol(home: string, version: string): { launcherPr
 	}
 }
 
-/** Run a version's own launcher in self-test mode (loads its code, reads state and locks, exits 0). */
 export function selftestLauncher(home: string, version: string): boolean {
 	const result = spawnSync(versionPaths(home, version).lh, ["__selftest-launcher"], {
 		env: { ...process.env, LH_HOME: home },

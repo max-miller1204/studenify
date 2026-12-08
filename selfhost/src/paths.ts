@@ -14,7 +14,6 @@ export function lhHome(env: NodeJS.ProcessEnv = process.env): string {
 	return fromEnv && fromEnv.length > 0 ? path.resolve(fromEnv) : path.join(os.homedir(), ".learnharness");
 }
 
-/** systemd unit name (without .service). LH_SERVICE_NAME lets tests use their own unit. */
 export function serviceName(env: NodeJS.ProcessEnv = process.env): string {
 	const fromEnv = env.LH_SERVICE_NAME;
 	return fromEnv && /^[A-Za-z0-9_.-]+$/.test(fromEnv) ? fromEnv : "learnharness";
@@ -34,11 +33,7 @@ export function layout(home: string) {
 		restartPending: path.join(runtime, ".restart-pending"),
 		updateRequest: path.join(runtime, "update-request.json"),
 		versions: path.join(runtime, "versions"),
-		/** One verification receipt per version (release.ts readProvenance), outside versions/ so
-		 *  no archive, unpacked by any updater, can supply one. */
 		receipts: path.join(runtime, "feed-receipts"),
-		/** Held while a version folder is replaced, and while the launcher checks a switch's target
-		 *  and records the switch as pending (release.ts withVersionsLock), so the two never interleave. */
 		versionsLock: path.join(runtime, "versions.lock"),
 		downloads: path.join(runtime, "downloads"),
 		userdata,
@@ -59,7 +54,6 @@ export function versionDir(home: string, version: string): string {
 	return path.join(layout(home).versions, version);
 }
 
-/** The verification receipt of `version` (release.ts readProvenance). */
 export function receiptPath(home: string, version: string): string {
 	return path.join(layout(home).receipts, `${version}.json`);
 }
@@ -69,10 +63,7 @@ export function versionPaths(home: string, version: string) {
 	return {
 		dir,
 		complete: path.join(dir, ".install-complete"),
-		/** The SHA-256 of the archive this version was staged from (versions staged before it was recorded have none). */
 		assetSha256: path.join(dir, ".asset-sha256"),
-		/** A random value written when the version's receipt is, and kept in the receipt too: the
-		 *  receipt vouches only for the folder holding the same value (release.ts readProvenance). */
 		receiptNonce: path.join(dir, ".receipt-nonce"),
 		node: path.join(dir, "node", "bin", "node"),
 		serverDir: path.join(dir, "server"),

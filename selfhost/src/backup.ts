@@ -1,20 +1,3 @@
-/**
- * Userdata snapshots taken before every version switch.
- *
- * FULL COPIES, never hard links: the app appends to some files in place
- * (graph ledgers, provider-event logs, usage.jsonl), so a hard-linked
- * snapshot would change along with the live data. On ext4 there are no
- * copy-on-write clones, so a copy costs the data's size; the launcher checks
- * free space before stopping anything (see spaceForSnapshot).
- *
- * A snapshot holds everything in userdata/ except backups/ and logs/:
- * data/, auth.json and the subscription credential files the app writes
- * beside auth.json. config.json comes along too, which is harmless.
- *
- * The login store (data/auth/) is never snapshotted, and a restore keeps the
- * live one: restoring old learning data must not bring back a revoked device
- * or sign out today's devices (docs/specs/login-pairing.md).
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { layout } from "./paths.ts";
@@ -22,9 +5,7 @@ import { layout } from "./paths.ts";
 export const KEEP_BACKUPS = 3;
 const AUTH_KEEP = ".auth-restore-keep";
 const EXCLUDED = new Set(["backups", "logs", AUTH_KEEP]);
-/** The login store, relative to userdata/. */
 export const AUTH_STORE = path.join("data", "auth");
-/** Extra headroom on top of the snapshot itself (trial writes, logs). */
 export const SNAPSHOT_HEADROOM_BYTES = 256 * 1024 * 1024;
 
 function entriesToCopy(userdata: string): string[] {
@@ -61,7 +42,6 @@ export function freeBytes(target: string): number {
 	return Number(stats.bavail) * Number(stats.bsize);
 }
 
-/** undefined when the snapshot fits; otherwise the reason it doesn't. */
 export function spaceForSnapshot(home: string, free: (dir: string) => number = freeBytes): string | undefined {
 	const needed = Math.ceil(snapshotSize(home) * 1.05) + SNAPSHOT_HEADROOM_BYTES;
 	const available = free(layout(home).userdata);
@@ -70,7 +50,6 @@ export function spaceForSnapshot(home: string, free: (dir: string) => number = f
 	return `Not enough disk space to back up your data before updating: ${mb(needed)} needed, ${mb(available)} free. The server was not stopped.`;
 }
 
-/** Copy userdata into backups/<name>/ and return its path. */
 export function snapshot(home: string, name: string): string {
 	const { userdata, backups } = layout(home);
 	const target = path.join(backups, name);
@@ -89,11 +68,9 @@ export function snapshot(home: string, name: string): string {
 	return target;
 }
 
-/** Replace live userdata (except backups/ and logs/) with a snapshot. The server must be stopped. */
 export function restore(home: string, backupDir: string): void {
 	const { userdata } = layout(home);
 	if (!fs.existsSync(backupDir)) throw new Error(`Backup not found: ${backupDir}`);
-	// Keep the live login store aside (a sibling, so rename never crosses filesystems).
 	const authStore = path.join(userdata, AUTH_STORE);
 	const kept = path.join(userdata, AUTH_KEEP);
 	if (!fs.existsSync(kept) && fs.existsSync(authStore)) fs.renameSync(authStore, kept);
@@ -120,7 +97,6 @@ export function listBackups(home: string): string[] {
 	}
 }
 
-/** Keep the newest `keep` snapshots (and any in `protect`). */
 export function pruneBackups(home: string, keep: number = KEEP_BACKUPS, protect: readonly string[] = []): void {
 	const all = listBackups(home);
 	const excess = all.slice(0, Math.max(0, all.length - keep));

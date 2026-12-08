@@ -1,12 +1,3 @@
-/**
- * `lh update` against a running server (docs/specs/t3-style-updates.md,
- * revision PR 5): without `--now` it only checks, and says how to download
- * an offered version; `--now` installs. A stand-in server answers health and
- * the update routes and records what was asked. With the server down, the
- * launcher reads the feed itself: a test build of it (trusting throwaway keys,
- * selfhost/scripts/test-keys.ts) refuses an unsigned feed and warns about a
- * stale one.
- */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
@@ -31,15 +22,11 @@ let home: string;
 let server: http.Server;
 let posts: string[];
 let answer: { status: string; version: string | null; message: string | null };
-/** The HTTP status of the update routes' answers, and whether /api/health answers. */
 let routeStatus = 200;
 let healthy = true;
-/** Whether the stand-in server says it checks update signatures (null: a server from before, which doesn't say). */
 let serverChecks: boolean | null = true;
-/** A refusal's body, as JSON text. */
 let refusal = JSON.stringify({ error: "Cross-site requests to LearnHarness are not allowed." });
 let feedFile: string;
-/** Write the feed the launcher reads: signed with the current test key unless `signature` is null. */
 const writeFeed = (feed: unknown, signature: string | null = signFeed(feed).signature) => {
 	fs.writeFileSync(feedFile, signFeed(feed).bytes);
 	fs.rmSync(`${feedFile}.sig`, { force: true });
@@ -65,7 +52,6 @@ beforeEach(async () => {
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	writeState(home, { protocol: 1, activeVersion: "0.6.1-nightly.20261120.1", badVersions: [] });
-	// A signed feed offering NEXT, with no build for any platform: staging it would fail.
 	feedFile = path.join(home, "latest.json");
 	writeFeed(nightlyFeed(NEXT, {}));
 	writeConfig(home, { port: (server.address() as AddressInfo).port, tailscale: { enabled: false, port: 8443 }, feedUrl: pathToFileURL(feedFile).href });
@@ -75,7 +61,6 @@ afterEach(async () => {
 	fs.rmSync(home, { recursive: true, force: true });
 });
 
-// Asynchronous, so the stand-in server in this process can answer.
 const run = (...args: string[]) => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
 	execFile(process.execPath, [LH, ...args], { encoding: "utf8", env: { ...process.env, LH_HOME: home, LH_SERVICE_NAME: "lh-test-update-command" }, timeout: 60_000 }, (error, stdout, stderr) => {
 		resolve({ code: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout, stderr });

@@ -1,10 +1,3 @@
-/**
- * The launcher state machine (selfhost/src/supervisor.ts) driven with a
- * fake server child and fake timers: request validation, trial, commit,
- * rollback, resume, exit-78 waiting, deliberate stop, the
- * launcher-protocol relaunch, and the verified-signature gate on every switch
- * (docs/invariants.md INV-UPDATE-1).
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -58,7 +51,6 @@ interface Harness {
 	setDataFolderFree: (free: boolean) => void;
 	setMinProtocol: (n: number) => void;
 	setSelftest: (ok: boolean) => void;
-	/** Versions with no verified-signature record (release.ts activationProblem). */
 	setUnverified: (versions: string[]) => void;
 }
 
@@ -127,7 +119,6 @@ function harness(initial: ServiceState, installed: string[] = [V1, V2, V3]): Har
 		now: () => 1_000_000,
 		setTimeout: (cb, ms) => {
 			const id = nextId++;
-			// The retry sleep inside the post-prepared health loop resolves at once.
 			if (ms === HEALTH_RETRY_MS) { queueMicrotask(cb); return id; }
 			h.timers.push({ cb, ms, id });
 			return id;
@@ -457,7 +448,6 @@ describe("launcher supervisor", () => {
 		await new Supervisor(onDisk(first)).start({ targetVersion: V1, allowBad: true, allowUnverified: true });
 		assert.equal(first.last().role, "trial");
 		assert.equal(readState(home)?.update?.allowUnverified, true, "written and read back");
-		// The service restarts mid-trial: a new launcher reads the pending update from disk.
 		const second = harness(readState(home)!);
 		second.setUnverified([V1]);
 		await new Supervisor(onDisk(second)).start();

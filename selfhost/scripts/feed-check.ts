@@ -1,17 +1,3 @@
-/**
- * feed-check.yml's decision (docs/decisions/0001-signed-self-host-updates.md):
- * which feed the `nightly` pointer should hold. Only a feed whose signature
- * verifies with this build's trusted keys is ever promoted, so a signed
- * pointer is never replaced by an unsigned one. Every candidate is checked,
- * in any order: the one promoted is the highest version named by a feed that
- * verifies, never one older than or the same as a pointer that verifies.
- *
- *   node selfhost/scripts/feed-check.ts --pointer <dir> [--candidate <tag>=<dir> ...]
- *
- * Each dir holds latest.json and, when there is one, latest.json.sig. Prints
- * one line, `promote <tag>` or `keep`, after the reasons; exits 1 when no
- * feed verifies at all.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
