@@ -22,7 +22,7 @@ A changed slot shows in the stats bar on `/chat/new` and in `GET /api/models`.
 
 ```
 settings-models|web|skeptic|Signed in (--session learner), starting at /settings, read every model and provider shown and compare each with the stats bar on /chat/new; report any that disagree
-settings-devices|web|default|Signed in (--session learner), starting at /settings, create a pairing link, then revoke other sessions; report a revoke that signs this browser out or a link that is not one-time
+settings-devices|web|default|Signed in (--session learner), starting at /settings, create a pairing link, then revoke other sessions; report a revoke that signs this browser out, and, only where a test or a runner keeps the code out of every artifact, a link that is not one-time (opening a link is NOT DRIVEN by hand)
 ```
 
 ## Gotchas

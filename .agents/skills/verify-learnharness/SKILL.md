@@ -93,8 +93,10 @@ container says why). A code in CI's artifact is a dead one (e2e, below). The
 secure fields only): anything that captures the screen while it holds the
 code captures the code.
 Never run `npm run pair` bare (it prints the code and a `/pair#token=`
-link), never type a code as a string, and never open `/pair#token=<code>`.
-The pairing screen, its locators and the signed-in landmark are in
+link) and never type a code as a string. A pairing link (`?token=` or
+`#token=` on any URL, and a `#chat=` handoff) carries a live code: a link flow
+is NOT DRIVEN by hand, and is driven only by a test or a runner that keeps the
+code out of every artifact (the URL redacted). The pairing screen, its locators and the signed-in landmark are in
 [features/pairing.md](features/pairing.md). Settings → Devices' "Create
 pairing link" shows a live link (`pair-url`), the code in plain text
 (`pair-code-display`) and a QR in `pair-link-panel` until Close: take no
@@ -232,46 +234,66 @@ A flow passes only when all five hold. Each is read, never made true.
    logs neither is not visible, so the handover names it unchecked.
 
    A failed request (any 4xx or 5xx, or no response received) is a defect
-   unless it is on the expected list below, matched on its method, its exact
-   path, its status and the step that sends it. A 3xx is judged by the flow's
-   spec. The lists are the ones below (pairing, stt, client protocol) plus any
-   the feature file of the flow being driven names in its Proof or Requests,
-   each still matched on method, path, status and step (for example
-   [features/session-list.md](features/session-list.md): `GET /api/chats/<id>`
-   answers 404 after that exact session is deleted). Nothing else is
-   expected: not a 401 or 404 on another path, not the same status on a listed
-   path at another step, and never a request to a route that does not exist
-   (find the route in `app/` or `src/server/` when a path is new to you). Any
-   401 that is not on the list is a defect.
+   unless it is expected, matched on its method, its exact path, its status
+   and the step that sends it. A 3xx is judged by the flow's spec. Only the
+   skill's own lists make one expected: the lists below (pairing, stt, client
+   protocol), the Requests sections of the feature files, and what the flow's
+   feature file or shipped spec names by method, path, status and step (for
+   example [features/session-list.md](features/session-list.md): the
+   verifier's own read of the deleted session's record answers 404). A refusal
+   the shipped spec names that way is expected at that step even when the
+   feature file does not repeat it (`DELETE /api/chats/<id>` of a running
+   session answers 409, per
+   [docs/specs/polish-first-load.md](../../../docs/specs/polish-first-load.md));
+   matching stays strict. Nothing else is expected: not a 401 or 404 on
+   another path, not the same status on a listed path at another step, and
+   never a request to a route that does not exist (find the route in `app/` or
+   `src/server/` when a path is new to you). Any 401 that is not on the list is
+   a defect.
+
+   A request the client itself cancelled (an `AbortController`, a navigation,
+   a closed stream; `components/session-deletion.ts` `beginDelete` aborts the
+   session's pending reads before the DELETE) is not a failed request when the
+   verifier can see at that step that the client cancelled it. A missing
+   response with no such explanation is a defect.
 
    - `POST /api/auth/browser-session` answering 401, sent by the pairing
      screen when it holds a wrong, expired or used code and only then, at one
      of three steps: the Pair button with a typed code; the automatic post on
-     load of a `/pair#token=<code>` link (signed out, so the session check
-     found no session); the confirm dialog's accept button, which posts with
-     `replace: true`. The refusal text on the screen goes with it
-     ([features/pairing.md](features/pairing.md)). The same request answering
-     200 is a valid code. A 409 on it is expected only in a flow that
-     deliberately signs the browser in from another tab between the session
-     check and the POST (the race), where the spec decides 200 or 409
+     load of a link (`?token=` or `#token=` on any URL, and a `#chat=`
+     handoff; signed out, so the session check found no session); the confirm
+     dialog's accept button, which posts with `replace: true`. The refusal text
+     on the screen goes with it ([features/pairing.md](features/pairing.md)).
+     The same request answering 200 is a valid code. A 409 on it is expected
+     only in a flow that deliberately signs the browser in from another tab
+     after the screen last looked, at the POST: between a link's session check
+     and its POST (the race), or before Pair is clicked on a signed-out tab
+     showing the pairing form that made no session check (`/chat/new`) or whose
+     check is stale. There the POST carries the new cookie, answers 409
+     `already_signed_in` and the screen asks before replacing; the spec decides
+     200 or 409
      ([docs/specs/login-pairing.md](../../../docs/specs/login-pairing.md)). In
      any other step it is a defect: a plain link in a signed-in browser stops
      at the confirm dialog and posts nothing, Cancel never posts, and accept
      sends `replace: true`, which skips the 409.
    - `GET /api/stt/token` answering 503 with no Deepgram key, sent by the
      dictation hook (`components/dictation.tsx`), not only by the dictation
-     button: on the mount of any composer that uses it (the home page, the
-     new-session page, a chat, a plugin composer), when a dictation starts
-     (the cached mint was cleared by the failed one), and again after a
-     dictation ends. Only at those steps: never on `/pair` or any signed-out
-     page, where no dictation hook is mounted.
-   - The client protocol's expected 401, 404, 409, 426 and 4xx on a reused
-     code, each listed by method, path, status and step in the Requests
-     section of [features/client-protocol.md](features/client-protocol.md).
+     button: one GET per mount of a component that uses it (the home page, the
+     new-session page, a chat, a plugin composer) in production, two under
+     `next dev` (StrictMode runs the mount effect twice); and at a dictation
+     start, up to two: the mint (the failed mount left none cached) and, when
+     the failed start ends, the cleanup's refresh. Only at those steps: never
+     on `/pair` or any signed-out page, where no dictation hook is mounted.
+   - The client protocol's expected 401, 404, 409, 426 and, on a reused code,
+     400 `invalid_grant`, each listed by method, path, status and step in the
+     Requests section of [features/client-protocol.md](features/client-protocol.md).
      They apply only to a flow that drives that API; no blanket exemption.
      Those drives use Node `fetch`, so neither the browser console nor a trace
-     shows them. Running `tests/e2e/client-protocol.e2e.ts` is the check: its
-     expects pin each status. A by-hand curl drive is judged against the spec
+     shows them. Running `tests/e2e/client-protocol.e2e.ts` checks the statuses
+     it asserts, the reused code only as a 4xx; the exact 400 is the server's
+     (`src/server/auth-routes.ts`), so it needs a redacted capture of that
+     exchange, otherwise the handover names it unchecked. A by-hand curl drive
+     is judged against the spec
      ([docs/specs/client-protocol.md](../../../docs/specs/client-protocol.md)),
      not this table.
 
@@ -279,20 +301,26 @@ A flow passes only when all five hold. Each is read, never made true.
    ([shims.md](shims.md), `e2e.config.ts`).
 
    The pairing screen sends exactly one `GET /api/auth/session` per load of
-   `/pair`, none after, and none on any other signed-out page (a link adds its
-   own, per [features/pairing.md](features/pairing.md)); it must answer 200, so
-   any other status is a defect. A by-hand run cannot see a successful request
+   `/pair`, a link's included (a token link on `/pair` returns early from the
+   load effect: still one GET in total), none after, and none on another
+   signed-out page unless a link is on it, which adds that one
+   ([features/pairing.md](features/pairing.md)); it must answer 200, so any
+   other status is a defect. A by-hand run cannot see a successful request
    through `act.mjs console` or the app log: unless a test or a request capture
    observed the pairing screen's traffic, the handover names successful
-   requests unchecked. The link rows above
-   can be driven only by an e2e test or a charter that opens a link: this
-   skill forbids opening `/pair#token=<code>` by hand (Sign in), and no test
-   does today. A link carries a live code, so a link flow is NOT DRIVEN
-   unless the runner keeps the code out of every artifact (the URL redacted).
+   requests unchecked. The link rows above apply only to a link drive: NOT
+   DRIVEN by hand (Sign in), and driven only by a test or a runner that keeps
+   the code out of every artifact.
 
-   Before you start a flow, write down the requests its steps should send. A
-   request in the console or log that is on neither your written list nor the
-   expected list above is a defect, even when it looks like noise.
+   A console line that lacks the method or the sending step cannot establish
+   an exact match: ask for a request capture, or name that match unchecked in
+   the handover; do not accept or reject from the partial line.
+
+   Before you start a flow, write down the requests its steps should send. The
+   written list covers requests that do not fail and exempts nothing: a failed
+   request on it but on no expected list above is a defect, and so is any
+   request in the console or log that is on neither, even when it looks like
+   noise.
 
 5. **No side effects.** Nothing changed that the flow should not touch: other
    sessions and their records, settings the flow does not own, files outside
@@ -524,9 +552,10 @@ spreads `e2e.config.ts` and gives its agents this context: "The local app has no
 scripted fake that only follows tests/e2e/support/scenarios/teach.json: a
 goal containing zz-e2e gets two file reads, one question and an
 acknowledgement; anything else gets 'zz-e2e fallback reply.' Not bugs: that
-fallback reply, and 'Updates unavailable' in the sidebar footer. A 503 from
-/api/stt/token (no dictation key) is expected only at the dictation-hook steps of
-layer 4, never on /pair or any signed-out page." Charters come from the feature
+fallback reply, and 'Updates unavailable' in the sidebar footer. A GET
+/api/stt/token 503 (no dictation key) is expected only when a composer that
+uses the dictation hook mounts or when dictation starts, never on /pair or a
+signed-out page." Charters come from the feature
 map (`features/`); every charter there starts signed in, so pass
 `--session learner` and raise `--max-steps` and `--timeout` (defaults 8 steps,
 10 minutes). Output goes to `.e2e/bugbash/<slug>` (gitignored). A finding is a

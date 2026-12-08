@@ -18,7 +18,7 @@ Arrange sessions through the composer (teaching-session.md) and drive the row wi
 
 ## Proof
 
-After a delete: no row, and no file in the data folder. `GET /api/chats/<id>` for that exact session answers 404: that request, with that status, is expected after the delete and only for that id. After a turn on an older session, it moves to the top.
+After a delete: no row, and no file in the data folder. The one expected failed request for that exact id is the verifier's own read-only `GET /api/chats/<id>`, made after the delete to check it, answering 404. A read the app sends for that id once Delete is confirmed (its record, `/stream`, `/side-chats`, the coverage ring, the model picker) is a defect: `docs/specs/polish-first-load.md` requires none. The charter's back-button step can land on `/chat/<id>`, which answers 404 (`app/chat/[id]/page.tsx` calls `notFound()`): expected there. Any other request for that id after a delete is a defect unless named here. After a turn on an older session, it moves to the top.
 
 ## Charters
 

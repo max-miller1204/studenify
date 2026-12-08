@@ -20,11 +20,11 @@ The status, headers and body of each answer against the spec: exact server-info 
 
 ## Requests
 
-These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. They use Node `fetch`, so the browser console and trace do not show them. Running `tests/e2e/client-protocol.e2e.ts` is the check: its expects pin each status. A by-hand curl drive is judged against the spec (`docs/specs/client-protocol.md`), not this table.
+These drives send the failed requests below on purpose (`tests/e2e/client-protocol.e2e.ts`, raw `fetch`, no cookie); each is expected only at its step, and any other failure is a defect. They use Node `fetch`, so the browser console and trace do not show them. Running `tests/e2e/client-protocol.e2e.ts` checks the statuses it asserts, and the reused code only as a 4xx (`>= 400`, below 500). The exact `400` with `invalid_grant` is the server's answer (`src/server/auth-routes.ts`), which the test does not assert: it needs a redacted capture of that exchange, otherwise the handover names it unchecked. A by-hand curl drive is judged against the spec (`docs/specs/client-protocol.md`), not this table.
 
 | Method and path | Status | Step |
 |---|---|---|
-| `POST /oauth/token` | 400 (`invalid_grant`) | `pair()`: the second exchange of the same one-time code, in each flow that calls `pair()` (not the server-info flow) |
+| `POST /oauth/token` | 400 (`invalid_grant`; the test asserts only a 4xx) | `pair()`: the second exchange of the same one-time code, sent in each flow that calls `pair()` (not the server-info flow) and asserted in the native client flow |
 | `GET /api/health`, `GET /api/auth/session`, `GET /api/chats`, `GET /pair`, `GET /chat/new`, `POST /oauth/token` | 426 | version matrix: header `X-LearnHarness-Protocol` of `2`, `0`, `1.0`, `abc` or empty, signed out and with the bearer |
 | `GET /api/chats` | 401 | no bearer, header absent or `1`; also `?protocol=2` (the query applies to the two streams only); also `Authorization: Bearer nope` with header `1` |
 | `GET /api/chats` | 426 | the bearer with header `2` |
