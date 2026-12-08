@@ -238,12 +238,12 @@ A flow passes only when all five hold. Each is read, never made true.
    and the step that sends it. A 3xx is judged by the flow's spec. Only the
    skill's own lists make one expected: the lists below (pairing, stt, client
    protocol), the Requests sections of the feature files, and what the flow's
-   feature file or shipped spec names by method, path, status and step (for
-   example [features/session-list.md](features/session-list.md): the
-   verifier's own read of the deleted session's record answers 404). A refusal
-   the shipped spec names that way is expected at that step even when the
-   feature file does not repeat it (`DELETE /api/chats/<id>` of a running
-   session answers 409, per
+   feature file, shipped spec or linked `Spec:` issue names by method, path,
+   status and step (for example [features/session-list.md](features/session-list.md):
+   the verifier's own read of the deleted session's record answers 404). A
+   refusal the shipped spec or the `Spec:` issue names that way is expected at
+   that step even when the feature file does not repeat it (`DELETE
+   /api/chats/<id>` of a running session answers 409, per
    [docs/specs/polish-first-load.md](../../../docs/specs/polish-first-load.md));
    matching stays strict. Nothing else is expected: not a 401 or 404 on
    another path, not the same status on a listed path at another step, and
@@ -252,10 +252,13 @@ A flow passes only when all five hold. Each is read, never made true.
    a defect.
 
    A request the client itself cancelled (an `AbortController`, a navigation,
-   a closed stream; `components/session-deletion.ts` `beginDelete` aborts the
-   session's pending reads before the DELETE) is not a failed request when the
-   verifier can see at that step that the client cancelled it. A missing
-   response with no such explanation is a defect.
+   a closed stream) is not a failed request when the verifier can see at that
+   step that the client cancelled it. The delete's abort is narrow:
+   `components/session-deletion.ts` `beginDelete` aborts only the session's
+   reads registered through `registerSessionRead`; its other reads wait on
+   `sessionReadHold` for the delete's outcome instead of being aborted by it,
+   so one of them that goes missing is a defect. A missing response with no
+   such explanation is a defect.
 
    - `POST /api/auth/browser-session` answering 401, sent by the pairing
      screen when it holds a wrong, expired or used code and only then, at one
@@ -269,13 +272,16 @@ A flow passes only when all five hold. Each is read, never made true.
      after the screen last looked, at the POST: between a link's session check
      and its POST (the race), or before Pair is clicked on a signed-out tab
      showing the pairing form that made no session check (`/chat/new`) or whose
-     check is stale. There the POST carries the new cookie, answers 409
-     `already_signed_in` and the screen asks before replacing; the spec decides
-     200 or 409
+     check is stale. There the POST carries the new cookie and answers 409
+     `already_signed_in`. On a plain link or a typed code the screen then asks
+     before replacing; on a `#chat=` handoff it opens the chat, with no dialog.
+     The spec decides 200 or 409
      ([docs/specs/login-pairing.md](../../../docs/specs/login-pairing.md)). In
-     any other step it is a defect: a plain link in a signed-in browser stops
-     at the confirm dialog and posts nothing, Cancel never posts, and accept
-     sends `replace: true`, which skips the 409.
+     any other step it is a defect: a plain link on `/pair` in a signed-in
+     browser stops at the confirm dialog and posts nothing, Cancel never posts,
+     and accept sends `replace: true`, which skips the 409. A signed-in browser
+     on any other URL mounts no pairing screen, so a token there sends no
+     session GET, shows no dialog and posts nothing.
    - `GET /api/stt/token` answering 503 with no Deepgram key, sent by the
      dictation hook (`components/dictation.tsx`), not only by the dictation
      button: one GET per mount of a component that uses it (the home page, the
@@ -303,7 +309,8 @@ A flow passes only when all five hold. Each is read, never made true.
    The pairing screen sends exactly one `GET /api/auth/session` per load of
    `/pair`, a link's included (a token link on `/pair` returns early from the
    load effect: still one GET in total), none after, and none on another
-   signed-out page unless a link is on it, which adds that one
+   signed-out page unless a link is on it, which adds that one; a signed-in
+   page other than `/pair` mounts no pairing screen, link or not
    ([features/pairing.md](features/pairing.md)); it must answer 200, so any
    other status is a defect. A by-hand run cannot see a successful request
    through `act.mjs console` or the app log: unless a test or a request capture
@@ -312,9 +319,12 @@ A flow passes only when all five hold. Each is read, never made true.
    DRIVEN by hand (Sign in), and driven only by a test or a runner that keeps
    the code out of every artifact.
 
-   A console line that lacks the method or the sending step cannot establish
-   an exact match: ask for a request capture, or name that match unchecked in
-   the handover; do not accept or reject from the partial line.
+   `act.mjs console` shows a request's status and URL but no method and no
+   sending step. A line whose path and status match no entry of the expected
+   lists above, at any method or step, is a defect: report it, no capture
+   needed. A line whose path and status match an entry but whose method or step
+   cannot be established is not accepted: ask for a request capture, or name it
+   unchecked in the handover.
 
    Before you start a flow, write down the requests its steps should send. The
    written list covers requests that do not fail and exempts nothing: a failed
@@ -342,31 +352,39 @@ change, becomes a plain issue in `max-miller1204/studenify` titled
 instance, expected, actual, and the evidence (screenshot links, the console
 or log lines). The Slack thread is told, with the issue's link.
 
-- Every defect gets exactly one issue, filed by one party: the verifier
-  writes it in its verdict's Defects section, and whoever posts the verdict
-  files the issue (or links the one already filed for the same defect) and
-  names it in the thread. A verifier that posts its own verdict does both. A
-  defect found while verifying, from the running app or from reading the
-  diff, goes into the same Defects section. A verify-only ask is no exception:
-  the user did not ask for an issue, and the issue is still filed. The only
-  exception is a defect the user says they already know and do not want
-  filed; say so in the thread.
+- Every defect gets exactly one issue, filed by one party, except a security
+  finding (below) and a defect the user names as already known and not wanted
+  filed, which is named in the thread instead. The verifier writes it in its
+  verdict's Defects section, and whoever posts the verdict files the issue (or
+  links the one already filed for the same defect) and names it in the thread.
+  A verifier that posts its own verdict does both. A defect found while
+  verifying, from the running app or from reading the diff, goes into the same
+  Defects section. A verify-only ask is not one of the exceptions: the user did
+  not ask for an issue, and the issue is still filed.
+- A security finding (what [SECURITY.md](../../../SECURITY.md) scopes: a way
+  to read, change or send the user's data or keys) never becomes a `Defect:`
+  issue, a PR comment or an attachment. Whoever posts the verdict reports it
+  through SECURITY.md's private reporting, and the handover, the PR and the
+  thread say only that one was reported privately, with no details. A finding
+  in the change still fails the flow.
 - A defect in the change fails the change's flow: the verdict for that flow is
   FAIL, never PASS with the defect listed beside it. A defect counts as in the
   change unless the verifier shows otherwise: it repeats the same drive at the
   base commit (a `main` worktree) and captures the same defect there, with
   that evidence in the verdict. The base instance is provisioned in Setup (a
   second port, a `main` worktree the builder built before the verifier
-  starts) when the run has any doubt: a by-hand verifier cannot set one up
-  after its first Act step. Anything it cannot show on `main` counts as in the
-  change, and so does a request the diff adds that the spec does not name; when
-  no base instance was run, the handover says the baseline was not run. Only a
-  defect shown on `main` is filed without failing the flow.
+  starts; Setup by hand, below) when the run has any doubt: a by-hand verifier
+  cannot set one up after its first Act step. Anything it cannot show on
+  `main` counts as in the change, and so does a request the diff adds that the
+  spec does not name; when no base instance was run, the handover says the
+  baseline was not run. Only a defect shown on `main` is filed without failing
+  the flow.
 - An empty Defects section says that every console line and log line the run
   observed, and every request a test or capture observed, was matched against
-  layer 4's lists. What the run could not observe (a by-hand run sees no failed
-  request that logs neither, and no successful request) is named as unchecked in
-  the handover.
+  layer 4's lists, and that a line matching no entry is a defect, so none is
+  left. What the run could not observe (a by-hand run sees no failed request
+  that logs neither, and no successful request) and a console line whose method
+  or step could not be established are named as unchecked in the handover.
 
 ## Evidence
 
@@ -476,6 +494,32 @@ for i in $(seq 240); do grep -q "^serve: " /tmp/lh-3100.log && break; kill -0 "$
 (umask 077; LH_DATA_DIR=${TMPDIR:-/tmp}/learnharness-e2e/3100/data node scripts/pair.ts | sed -n "s/^Code: \([^ ]*\) .*/\1/p" > /tmp/lh-pair-code-3100); test -s /tmp/lh-pair-code-3100
 ```
 
+**The base instance** (the `main` worktree for the baseline, Defects) is a
+second instance on port 3101. The builder makes and builds the worktree
+before the verifier starts, after the checkout's build and never beside it,
+from the checkout root:
+
+```bash
+# b1. a worktree of main under ~/work, never /tmp (a checkout under /tmp stops the verifier)
+git fetch origin main && git worktree add --detach ~/work/studenify-main origin/main
+# b2. build it as the checkout was built
+cd ~/work/studenify-main && npm ci && npm run plugins:setup && npm run build && node scripts/build-server.mjs
+```
+
+Setup then runs steps 1-4 for it, with the same `serve.ts` commands, from the
+worktree, and its own port, log, pid and pairing code file:
+
+```bash
+# 1. its port answers nothing
+curl -s -o /dev/null --max-time 5 http://127.0.0.1:3101/; test $? -eq 7
+# 2. start it in a session of its own, its output and pid to files of its own
+setsid env LH_E2E_SERVER=standalone node ~/work/studenify-main/tests/e2e/support/serve.ts 3101 > /tmp/lh-3101.log 2>&1 < /dev/null & echo $! > /tmp/lh-3101.pid
+# 3. wait for its "serve: ready"
+for i in $(seq 240); do grep -q "^serve: " /tmp/lh-3101.log && break; kill -0 "$(< /tmp/lh-3101.pid)" 2>/dev/null || break; sleep 1; done; grep -q "^serve: ready" /tmp/lh-3101.log
+# 4. mint its pairing code into its own file, last, printing nothing
+(umask 077; LH_DATA_DIR=${TMPDIR:-/tmp}/learnharness-e2e/3101/data node ~/work/studenify-main/scripts/pair.ts | sed -n "s/^Code: \([^ ]*\) .*/\1/p" > /tmp/lh-pair-code-3101); test -s /tmp/lh-pair-code-3101
+```
+
 If step 1 fails, something holds the port (a run stopped midway can leave
 its app, named `next-server`): use another port in every command and say so
 in the handover. If step 3 fails, read the whole log: a `serve: ` line says
@@ -483,13 +527,14 @@ why when there is one, but a throw before it (in `startFakeModel`, say)
 leaves only a stack trace. Mint every code last, one per sign-in: a code
 works once and expires in 5 minutes, and none can be minted once Setup ends,
 so with no usable code (spent, expired or never minted) a flow that needs
-sign-in is NOT DRIVEN, with the reason. A failing-model flow gets a second
-instance on another port, its fake model set to fail (The fake model, under
-Drive): run steps 1-3 for every instance, then the fail POST, then every
-instance's step 4. Sign in to every instance straight after Setup, before
-driving any flow. State is in
+sign-in is NOT DRIVEN, with the reason. A failing-model flow gets an
+instance of its own on another port, its fake model set to fail (The fake
+model, under Drive): run steps 1-3 for every instance, then the fail POST,
+then every instance's step 4. Sign in to every instance straight after Setup,
+before driving any flow. State is in
 `${TMPDIR:-/tmp}/learnharness-e2e/3100/state.json`, the app log in
-`/tmp/lh-3100.log`.
+`/tmp/lh-3100.log`; the base instance's are the same with 3101, and it signs in
+(Sign in, below) from `/tmp/lh-pair-code-3101`.
 
 **Sign in**, right after Setup, taking no screenshot between the fill and the
 signed-in landmark:
