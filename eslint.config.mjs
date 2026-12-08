@@ -5,22 +5,25 @@ import importPlugin from "eslint-plugin-import";
 import studenifyPlugin, { BROWSER_IMPORT_MESSAGE } from "./eslint-rules/index.mjs";
 
 const BROWSER_SOURCES = ["components", "lib", "app", "src/core", "src/client-protocol"].map(dir => `${dir}/**/*.{js,mjs,ts,tsx}`);
+const TEST_SOURCES = ["**/tests/**/*.{js,mjs,cjs,ts,tsx}", "**/*.test.{js,mjs,cjs,ts,tsx}"];
 
 export default defineConfig([
 	globalIgnores([".next/**", "node_modules/**", "data/**", "next-env.d.ts", "scripts/**", "electron/**", "dist/**"]),
+	{
+		plugins: { studenify: studenifyPlugin },
+	},
 	{
 		files: ["**/*.{js,mjs,ts,tsx}"],
 		languageOptions: {
 			parser: tsParser,
 			parserOptions: { ecmaVersion: "latest", sourceType: "module" },
 		},
-		plugins: { "@next/next": nextPlugin, import: importPlugin, studenify: studenifyPlugin },
+		plugins: { "@next/next": nextPlugin, import: importPlugin },
 		settings: {
 			"import/resolver": { typescript: { alwaysTryTypes: true } },
 		},
 		rules: {
 			...nextPlugin.configs.recommended.rules,
-			"studenify/exact-assertions": "error",
 			"studenify/no-json-cast": "error",
 			"import/no-restricted-paths": [
 				"error",
@@ -68,9 +71,11 @@ export default defineConfig([
 		rules: { "studenify/no-react-dom-client": "error" },
 	},
 	{
-		files: ["**/tests/**/*.cjs", "**/*.test.cjs", ".github/scripts/*.test.cjs"],
-		languageOptions: { ecmaVersion: "latest", sourceType: "commonjs" },
-		plugins: { studenify: studenifyPlugin },
+		files: TEST_SOURCES,
 		rules: { "studenify/exact-assertions": "error" },
+	},
+	{
+		files: ["**/tests/**/*.cjs", "**/*.test.cjs"],
+		languageOptions: { ecmaVersion: "latest", sourceType: "commonjs" },
 	},
 ]);

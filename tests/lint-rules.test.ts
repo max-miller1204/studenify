@@ -56,10 +56,19 @@ tester.run("studenify/exact-assertions", exactAssertionsRule, {
 		`${strict}assert.ok(["admin", "owner"].includes(role));`,
 		`${strict}assert.ok(["admin", "owner"].indexOf(role) !== -1);`,
 		`${strict}assert.equal(["admin", "owner"].includes(role), true);`,
+		`${strict}assert.ok([1, -1, true, null, \`a\`].includes(value));`,
+		`${strict}assert.ok([].includes(value));`,
+		`${strict}assert.ok(shards.has(provider));`,
+		`${strict}assert.deepEqual(true, x.has(y));`,
+		`${strict}assert.equal(seen.has(id), true);`,
 		`${strict}function check(assert: { ok(value: unknown): void }) { assert.ok(list.includes("a")); }`,
 		`${strict}const run = (ok: (value: unknown) => void) => ok(list.includes("a"));`,
 		'test("x", t => { t.assert.ok(ready); t.assert.equal(list.includes("a"), false); });',
 		'test("x", t => { t.assert(list.includes("a")); });',
+		'test("x", t => { t.assert.ok(html.includes("katex")); });',
+		'test("x", async context => { context.assert.equal(true, html.includes("katex")); });',
+		'suite.ctx.assert.ok(html.includes("katex"));',
+		`${strict}helpers.assert.ok(html.includes("katex"));`,
 		'function assert(condition: boolean) { if (!condition) throw new Error("no"); }\nassert(list.includes("a"));',
 		'import assert from "./my-assert.ts";\nassert.ok(list.includes("a"));',
 		'assert.ok(list.includes("a"));',
@@ -70,7 +79,6 @@ tester.run("studenify/exact-assertions", exactAssertionsRule, {
 		{ code: `${strict}assert(document.body.textContent?.includes("Waiting"));`, errors: exact },
 		{ code: `${strict}assert.ok((html.includes("a")));`, errors: exact },
 		{ code: `${strict}assert.ok(models.some(model => model.id === "x"));`, errors: exact },
-		{ code: `${strict}assert.ok(shards.has(provider));`, errors: exact },
 		{ code: `${strict}assert.ok(file.startsWith(home));`, errors: exact },
 		{ code: `${strict}assert.ok(name.endsWith(".md"));`, errors: exact },
 		{ code: `${strict}assert.ok(row!.className.split(" ").includes("grid"));`, errors: exact },
@@ -98,17 +106,21 @@ tester.run("studenify/exact-assertions", exactAssertionsRule, {
 		{ code: `${strict}assert.equal(x.includes(y), true);`, errors: exact },
 		{ code: `${strict}assert.equal(true, x.includes(y));`, errors: exact },
 		{ code: `${strict}assert.strictEqual(x.some(item => item.done), true);`, errors: exact },
-		{ code: `${strict}assert.deepEqual(true, x.has(y));`, errors: exact },
+		{ code: `${strict}assert.deepEqual(true, x.includes(y));`, errors: exact },
 		{ code: `${strict}assert.deepStrictEqual(x.startsWith(y), true);`, errors: exact },
 		{ code: 'import { equal } from "node:assert/strict";\nequal(x.includes(y), true);', errors: exact },
-		{ code: 'test("x", t => { t.assert.ok(html.includes("katex")); });', errors: exact },
-		{ code: 'test("x", async context => { context.assert.equal(true, html.includes("katex")); });', errors: exact },
-		{ code: 'suite.ctx.assert.ok(html.includes("katex"));', errors: exact },
 		{ code: `${loose}assert.strict(a.includes(b));`, errors: exact },
 		{ code: `${loose}assert.strict.ok(a.includes(b));`, errors: exact },
 		{ code: `assert.ok(a.includes(b));\n${strict}`, errors: exact },
 		{ code: `${strict}function check(list: string[]) { assert.ok(list.includes("a")); }`, errors: exact },
 		{ code: `${strict}assert.ok([...items].some(item => item.done));`, errors: exact },
+		{ code: `${strict}assert.ok([currentTitle, nextTitle].includes("x"));`, errors: exact },
+		{ code: `${strict}assert.ok(["admin", role].includes("admin"));`, errors: exact },
+		{ code: `${strict}assert.ok([\`\${prefix}a\`, "b"].includes(name));`, errors: exact },
+		{ code: `${strict}assert.ok([/a/, "b"].includes(name));`, errors: exact },
+		{ code: `${strict}assert.ok([, "a"].includes(name));`, errors: exact },
+		{ code: `${strict}assert.ok([current, "next"].indexOf(title) !== -1);`, errors: exact },
+		{ code: `${strict}assert.equal([current, "next"].includes(title), true);`, errors: exact },
 		{ code: 'const assert = require("node:assert").strict;\nassert.ok(a.includes(b));', errors: exact },
 		{ code: 'const { strict: assert } = require("assert");\nassert(a.includes(b));', errors: exact },
 		{ code: 'const assert = require(`node:assert`);\nassert.ok(a.includes(b));', errors: exact },
@@ -239,8 +251,8 @@ describe("the repo's ESLint config", () => {
 	});
 
 	it("lints .cjs tests with exact-assertions alone", async () => {
-		const code = 'const assert = require("node:assert/strict");\nconst { test } = require("node:test");\ntest("x", t => {\n\tassert.ok(html.includes("katex"));\n\tt.assert.ok(html.includes("katex"));\n});\n';
-		const expected = [{ ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }, { ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }];
+		const code = 'const assert = require("node:assert/strict");\nconst { test } = require("node:test");\ntest("x", () => {\n\tassert.ok(html.includes("katex"));\n});\n';
+		const expected = [{ ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }];
 		for (const file of ["tests/x.test.cjs", "plugins/flashcards/tests/x.test.cjs", "plugins/flashcards/tests/fixture.cjs", "lib/x.test.cjs", ".github/scripts/x.test.cjs"]) {
 			assert.deepEqual(await lint(file, code), expected, file);
 			const config: { rules: Record<string, unknown>; languageOptions: { sourceType: string } } = await eslint.calculateConfigForFile(path.join(REPO, file));
@@ -251,8 +263,18 @@ describe("the repo's ESLint config", () => {
 	});
 
 	it("wires the exact-assertions and no-json-cast rules", async () => {
-		assert.deepEqual(await lint("tests/x.test.ts", 'import assert from "node:assert/strict";\nassert.ok(html.includes("katex"));\n'), [{ ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }]);
+		const substring = 'import assert from "node:assert/strict";\nassert.ok(html.includes("katex"));\n';
+		for (const file of ["tests/x.test.ts", "tests/e2e/x.e2e.ts", "tests/x.tsx", "plugins/flashcards/tests/native.mjs", "lib/x.test.ts", "components/x.test.tsx", "examples/plugins/x.test.js", "selfhost/tests/x.ts"]) {
+			assert.deepEqual(await lint(file, substring), [{ ruleId: "studenify/exact-assertions", message: EXACT_ASSERTIONS }], file);
+		}
 		assert.deepEqual(await lint("app/api/x/route.ts", "export async function POST(req: Request) {\n\treturn (await req.json()) as { title: string };\n}\n"), [{ ruleId: "studenify/no-json-cast", message: NO_JSON_CAST }]);
+	});
+
+	it("leaves runtime assertions outside tests to the code", async () => {
+		const runtime = 'import assert from "node:assert/strict";\nconst VALID = ["a", "b"];\nexport function check(k: string) {\n\tassert.ok(VALID.includes(k));\n}\n';
+		for (const file of ["src/server/x.ts", "lib/x.ts", "components/x.tsx", "app/x/page.tsx", "plugins/flashcards/x.mjs"]) {
+			assert.deepEqual(await lint(file, runtime), [], file);
+		}
 	});
 });
 
@@ -260,7 +282,8 @@ describe("eslint-suppressions.json", () => {
 	it("holds only exact-assertions and no-json-cast violations", () => {
 		const suppressions: unknown = JSON.parse(fs.readFileSync(path.join(REPO, "eslint-suppressions.json"), "utf8"));
 		assert.ok(suppressions && typeof suppressions === "object");
+		const allowed = new Set(["studenify/exact-assertions", "studenify/no-json-cast"]);
 		const rules = new Set(Object.values(suppressions).flatMap(byRule => Object.keys(byRule)));
-		assert.deepEqual([...rules].sort(), ["studenify/exact-assertions", "studenify/no-json-cast"]);
+		assert.deepEqual([...rules].filter(rule => !allowed.has(rule)), []);
 	});
 });

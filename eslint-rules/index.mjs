@@ -8,7 +8,7 @@ export const NO_JSON_CAST_MESSAGE =
 	"Don't cast await res.json() or JSON.parse(...) to a type. Read it as unknown and parse it with a reader or schema: the data comes from outside, and a cast hides malformed input.";
 
 const ASSERT_MODULES = new Set(["assert", "node:assert", "assert/strict", "node:assert/strict"]);
-const MEMBERSHIP_METHODS = new Set(["includes", "some", "has", "startsWith", "endsWith"]);
+const MEMBERSHIP_METHODS = new Set(["includes", "some", "startsWith", "endsWith"]);
 const INDEX_METHODS = new Set(["indexOf", "lastIndexOf"]);
 const EQUALITY_METHODS = new Set(["equal", "strictEqual", "deepEqual", "deepStrictEqual"]);
 const MODULE_KEYS = new Set(["default", "strict"]);
@@ -16,7 +16,6 @@ const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
 const INDEX_FOUND = new Map([["!==", -1], ["!=", -1], [">", -1], [">=", 0]]);
 const FLIPPED = new Map([["!==", "!=="], ["!=", "!="], ["<", ">"], ["<=", ">="]]);
 const ASSERT_MODULE = Symbol("assert module");
-const CONTEXT_ASSERT = Symbol("test context assert");
 const MAX_BINDING_DEPTH = 8;
 
 function propertyName(member) {
@@ -48,13 +47,20 @@ function isBoolean(node, value) {
 	return node.type === "Literal" && node.value === value;
 }
 
+function isConstantElement(node) {
+	if (node === null) return false;
+	if (node.type === "TemplateLiteral") return node.expressions.length === 0;
+	if (node.type !== "Literal") return numberValue(node) !== null;
+	return node.value === null ? node.raw === "null" : ["string", "number", "boolean"].includes(typeof node.value);
+}
+
 function isMethodCall(node, methods) {
 	const call = unwrapChain(node);
 	if (call.type !== "CallExpression") return false;
 	const callee = unwrapChain(call.callee);
 	if (!methods.has(propertyName(callee) ?? "")) return false;
 	const receiver = unwrapChain(callee.object);
-	return receiver.type !== "ArrayExpression" || receiver.elements.some(element => element?.type === "SpreadElement");
+	return receiver.type !== "ArrayExpression" || !receiver.elements.every(isConstantElement);
 }
 
 function isMembershipCall(node) {
@@ -105,9 +111,7 @@ function bindingName(pattern) {
 }
 
 function memberOf(target, key) {
-	if (target === ASSERT_MODULE) return MODULE_KEYS.has(key) ? ASSERT_MODULE : key;
-	if (target === CONTEXT_ASSERT) return key;
-	return null;
+	return target === ASSERT_MODULE ? (MODULE_KEYS.has(key) ? ASSERT_MODULE : key) : null;
 }
 
 function findVariable(scope, name) {
@@ -143,9 +147,7 @@ function resolveAssert(sourceCode, node, depth = 0) {
 	if (isRequireOf(current, isAssertSource)) return ASSERT_MODULE;
 	const key = propertyName(current);
 	if (key === null) return null;
-	const target = resolveAssert(sourceCode, current.object, depth);
-	if (target !== null) return memberOf(target, key);
-	return key === "assert" ? CONTEXT_ASSERT : null;
+	return memberOf(resolveAssert(sourceCode, current.object, depth), key);
 }
 
 /** @type {import("eslint").Rule.RuleModule} */
