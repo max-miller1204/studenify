@@ -28,9 +28,12 @@ updates:
         patterns:
           - "@earendil-works/*"
           - "typebox"
-      # The e2e test framework packages move together, and a bump also means
-      # refreshing the checked-in skill (.agents/skills/e2e/), so every update
-      # of them, minor, patch or major, comes in one PR of its own.
+      # The e2e test framework packages move together, so every version
+      # update of them, minor, patch or major, comes in one PR of its own. A
+      # security update of them goes into the grouped npm-security PR instead
+      # (version-update groups never apply to security updates). A bump of
+      # them also needs the checked-in skill (.agents/skills/e2e/) refreshed
+      # with `npx e2e upgrade` by whoever finishes the PR.
       e2e:
         patterns:
           - "e2e"
