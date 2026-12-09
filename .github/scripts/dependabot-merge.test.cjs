@@ -248,6 +248,56 @@ test("a major, Pi or typebox waits for an agent, even with Check green", () => {
 	}
 });
 
+const E2E_GROUP = `chore(deps): bump the e2e group with 2 updates
+
+Bumps the e2e group with 2 updates: [e2e](https://example.test/e2e) and [@e2e-dev/web](https://example.test/web).
+
+Updates \`e2e\` from 0.26.1 to 0.27.0
+- [Release notes](https://example.test/e2e/releases)
+
+Updates \`@e2e-dev/web\` from 0.17.2 to 0.18.0
+- [Release notes](https://example.test/web/releases)
+
+---
+updated-dependencies:
+- dependency-name: e2e
+  dependency-version: 0.27.0
+  dependency-type: direct:development
+  dependency-group: e2e
+- dependency-name: "@e2e-dev/web"
+  dependency-version: 0.18.0
+  dependency-type: direct:development
+  dependency-group: e2e
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>`;
+
+test("an e2e group PR waits for an agent, even minor with Check green", () => {
+	assert.deepEqual(parseUpdates(E2E_GROUP), [
+		{ name: "e2e", updateType: "version-update:semver-minor" },
+		{ name: "@e2e-dev/web", updateType: "version-update:semver-minor" },
+	]);
+	assert.deepEqual(decide(input({ commits: [commit(E2E_GROUP)] })), {
+		action: "none",
+		reason: "waits for an agent: it touches e2e (e2e, @e2e-dev/web)",
+	});
+	assert.equal(decide(input({ commits: [commit(message("0.26.1", "0.26.2", "e2e"))] })).action, "none");
+	assert.equal(decide(input({ commits: [commit(message("0.17.2", "0.17.3", "@e2e-dev/cli"))] })).action, "none");
+});
+
+test("Pi or typebox keeps its own reason", () => {
+	assert.deepEqual(decide(input({ commits: [commit(message("1.3.27", "1.3.28", "typebox"))] })), {
+		action: "none",
+		reason: "waits for an agent: it touches Pi or typebox (typebox)",
+	});
+});
+
+test("other packages with e2e in the name are not e2e", () => {
+	for (const name of ["e2e-utils", "@foo/e2e", "@e2e-devtools/web", "my-e2e"]) {
+		assert.equal(decide(input({ commits: [commit(message("1.2.0", "1.3.0", name))] })).action, "merge", name);
+	}
+});
+
 test("a grouped PR with one dependency of unknown type waits", () => {
 	const msg = GROUPED.replace("Updates `puppeteer-core` from 25.8.0 to 25.18.1\n", "").replace("  dependency-version: 25.18.1\n", "");
 	const d = decide(input({ commits: [commit(msg)] }));

@@ -13,8 +13,12 @@
 //
 // Eligible means: Dependabot's own PR into the default branch, one verified
 // commit by Dependabot that is the PR's head and the commit CI ran on, every
-// updated dependency a minor or patch update, and no Pi (`@earendil-works/*`)
-// or typebox entry changed anywhere in the PR's package.json or lockfiles.
+// updated dependency a minor or patch update, none of them Pi
+// (`@earendil-works/*`), typebox, `e2e` or `@e2e-dev/*`, and no Pi or typebox
+// entry changed anywhere in the PR's package.json or lockfiles. An e2e update
+// waits for an agent, who refreshes the checked-in skill (.agents/skills/e2e/)
+// with `npx e2e upgrade`, checks the release for breaking 0.x changes and runs
+// the e2e suite, then merges under .agents/merge-gate.md.
 // Everything comes from the signed commit and the PR's files, never from the
 // PR title or body, which anyone with write access can edit. The update types
 // follow dependabot/fetch-metadata v3.1.0 (src/dependabot/update_metadata.ts)
@@ -28,7 +32,10 @@ const ACTIONS_APP_ID = 15368;
 const CHECK = "Check";
 const CI_PATH = ".github/workflows/ci.yml";
 const SMALL = new Set(["version-update:semver-minor", "version-update:semver-patch"]);
-const NEEDS_AGENT = (name) => /^@earendil-works\//.test(name) || name === "typebox";
+const NEEDS_AGENT = [
+	{ what: "Pi or typebox", matches: (name) => /^@earendil-works\//.test(name) || name === "typebox" },
+	{ what: "e2e", matches: (name) => name === "e2e" || /^@e2e-dev\//.test(name) },
+];
 
 // fetch-metadata's calculateUpdateType: "" when it can't tell.
 function updateTypeFor(from, to) {
@@ -297,8 +304,8 @@ function ineligibility({ run, pr, commits, files = [], filesComplete = false }) 
 	if (changed) return changed;
 	const updates = parseUpdates(commit.commit.message ?? "");
 	if (!updates) return "its commit message has no readable updated-dependencies block";
-	const pi = updates.filter((u) => NEEDS_AGENT(u.name)).map((u) => u.name);
-	if (pi.length) return `it touches Pi or typebox (${pi.join(", ")})`;
+	const agentWork = NEEDS_AGENT.map(({ what, matches }) => ({ what, names: updates.filter((u) => matches(u.name)).map((u) => u.name) })).filter((w) => w.names.length);
+	if (agentWork.length) return `it touches ${agentWork.map((w) => `${w.what} (${w.names.join(", ")})`).join(" and ")}`;
 	const big = updates.filter((u) => !SMALL.has(u.updateType));
 	if (big.length) {
 		return `not every update is minor or patch (${big.map((u) => `${u.name}: ${u.updateType || "unknown"}`).join(", ")})`;

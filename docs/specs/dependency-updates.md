@@ -13,7 +13,7 @@ Goal: keep the fork's dependencies current on its own (upstream is mostly inacti
 5. Plugins: commit each SDK plugin's generated `.sdk/package.json`, plus a CI check that it matches the generator (see "Plugins").
 6. Pi and typebox get their own group, and an agent finishes those PRs (see "Pi").
 7. Minor/patch PRs (weekly batches and security PRs) merge when `Check` is green, merged by a workflow using the fork bot App token.
-8. Only majors (and the Pi group) wait for an agent: one review round plus a `verify-learnharness` run, then the merge gate (`.agents/merge-gate.md`) like any other PR. A minor or patch `e2e` PR merges as in item 7 (on 0.x nearly every bump counts as minor), and `.agents/skills/e2e/` then needs refreshing with `npx e2e upgrade` in a follow-up PR.
+8. Only majors, the Pi group and e2e updates wait for an agent: one review round plus a `verify-learnharness` run, then the merge gate (`.agents/merge-gate.md`) like any other PR. For an `e2e` PR, whatever its update types (decided 2026-12-09), the agent first refreshes `.agents/skills/e2e/` with `npx e2e upgrade` until `diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints nothing, checks the release for breaking 0.x changes (matcher semantics, say) and runs the e2e suite.
 9. The PR-Agent Docker image stays manual, with a note (Dependabot can't update `docker://` refs).
 10. The two security settings are turned on with `gh api` right after this PR merges, and read back to confirm.
 
@@ -42,7 +42,7 @@ Groups, in order (a dependency joins the first group it matches):
 | Group | Matches | PRs |
 |---|---|---|
 | `pi` | `@earendil-works/*`, `typebox`, all update types | One a week |
-| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together. A security update of them goes into `npm-security` instead, since version-update groups never apply to security updates. The fork bot merges a minor or patch one on a green `Check` like the weekly batch (on 0.x nearly every bump counts as minor); the checked-in skill `.agents/skills/e2e/` then needs refreshing with `npx e2e upgrade` in a follow-up PR |
+| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together. A security update of them goes into `npm-security` instead, since version-update groups never apply to security updates. An agent finishes it whatever its update types: refreshes the checked-in skill `.agents/skills/e2e/` with `npx e2e upgrade` (`diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints nothing), checks the release for breaking 0.x changes and runs the e2e suite, then merges it under the merge gate |
 | `npm-minor-patch` | everything else, `update-types: [minor, patch]` | One a week, across all six directories |
 | `npm-major` | everything else, `update-types: [major]`, `group-by: dependency-name` | One per package, across all directories (TypeScript 7 is one PR, not five) |
 | `npm-security` | `*`, `applies-to: security-updates` | One per ecosystem when an advisory needs a fix |
@@ -81,13 +81,14 @@ The `pi` PR arrives red by design. An agent finishes it: after `npm install` at 
 
 Bot PRs get full CI and the required `Check` (CI uses no secrets, so Dependabot's restricted runs are enough).
 
-The gate goes by update type, whatever the group (a weekly batch of npm or Actions, `e2e`, a major, a security PR), with `pi` the one exception:
+The gate goes by update type, whatever the group (a weekly batch of npm or Actions, a major, a security PR), with `pi` and `e2e` the two exceptions:
 
 | PR | Gate |
 |---|---|
 | Every update in it is minor or patch | The fork bot merges it (squash) when `Check` is green |
 | An update in it is a major | Agent: review round, `verify-learnharness`, then the merge gate (`.agents/merge-gate.md`) like any other PR, as `docs/fork-workflow.md` describes |
 | `pi` group, or any PR that touches Pi or typebox, whatever its update types | Agent finishes it (see "Pi"), then the same as a major |
+| `e2e` group, or any PR updating `e2e` or `@e2e-dev/*`, whatever its update types | Agent refreshes `.agents/skills/e2e/` (`npx e2e upgrade`), checks the release for breaking 0.x changes and runs the e2e suite, then the same as a major |
 
 ### `.github/workflows/dependabot-merge.yml`
 
@@ -101,7 +102,7 @@ Replaced `.github/workflows/dependabot-auto-merge.yml` on 2026-12-04 (see "Histo
   - **Nothing**, unless the PR is Dependabot's, into the default branch, and still at the commit CI ran on (a newer push is left to its own CI run).
   - **Eligible** when all of these hold:
     - The PR has exactly one commit, by `dependabot[bot]`, with a verified signature, and that commit is both the PR's head and the commit CI ran on.
-    - Every dependency in that commit's `updated-dependencies` block is a minor or patch update and none is `@earendil-works/*` or `typebox`. Update types follow `dependabot/fetch-metadata` v3.1.0: the block's `update-type`, else the versions from the `Bumps ... from A to B.` or ``Updates `name` from A to B`` lines. Unlike fetch-metadata, it never falls back to the PR title, and a dependency whose type can't be worked out (or an unreadable block) makes the PR ineligible instead of being skipped.
+    - Every dependency in that commit's `updated-dependencies` block is a minor or patch update and none is `@earendil-works/*`, `typebox`, `e2e` or `@e2e-dev/*`. Update types follow `dependabot/fetch-metadata` v3.1.0: the block's `update-type`, else the versions from the `Bumps ... from A to B.` or ``Updates `name` from A to B`` lines. Unlike fetch-metadata, it never falls back to the PR title, and a dependency whose type can't be worked out (or an unreadable block) makes the PR ineligible instead of being skipped.
     - No Pi or typebox record changes anywhere in the PR, since a bump can move other lockfile entries than the ones it names (#462 names only `terser` but drops a nested TypeScript install). The changed files are the diff between the PR's merge base and its head, from the compare API pinned to those two SHAs; both versions of every `package.json`, `package-lock.json` or `npm-shrinkwrap.json` among them (old and new path for a rename) are read at those SHAs. A record names Pi or typebox when `@earendil-works`, or `typebox` as a whole unscoped package name, appears in its install path or name, its `name`, its version (an `npm:` alias) or its resolved URL; such records are compared whole, at any depth, in `packages` (lockfile versions 2 and 3) and in the `dependencies` tree (versions 1 and 2). Every name Pi or typebox is installed under, aliases included (`node_modules/tb` installing typebox, `"tb": "npm:typebox@^1.3.0"`), is collected from all those files at both SHAs. In every other record, and in a `package.json`'s dependency fields, `overrides` (nested ones leaf by leaf) and `resolutions`, the requirement entries that name Pi, typebox or one of those names, by key or by value, are compared one by one, so a parent's changed range on typebox or on an alias of it counts but a bump of something else beside it doesn't. Any difference between merge base and head makes the PR ineligible. So do: a path containing `@earendil-works` or `typebox`; a lockfile format the check doesn't read (yarn, pnpm, bun); a `package.json` or lockfile renamed or moved away; a file it can't parse; a file the diff says exists that can't be fetched; a list of 300 or more files, or one whose count differs from the PR's; and a PR whose head, base branch or merge base changed while it was read.
   - **Merge** when it is eligible, the CI run succeeded, and every latest `Check` from GitHub Actions (app 15368) on that commit passed. Otherwise it waits for the next CI run (a re-run counts).
   - **Hold** when it is ineligible and auto-merge is on (a rebase made it ineligible): turn auto-merge off.
