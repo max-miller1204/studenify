@@ -3,7 +3,7 @@
 - Starts as: paired, with data (sessions)
 - Surface: `/`
 - Reader: browser
-- Code folders: `app/page.tsx`, `components/home.tsx`, `components/graph-view.tsx`, `components/graph-canvas.ts`, `components/chain-table.tsx`, `app/api/graph/`, `src/server/graph.ts`, `src/store/graph.ts`, `src/core/graph.ts`, `src/core/chains.ts`, `src/core/source-organization.ts`, `src/server/source-organization.ts`
+- Code folders: `app/page.tsx`, `components/home.tsx`, `components/graph-view.tsx`, `components/graph-canvas.ts`, `components/chain-table.tsx`, `components/source-folder-tree.tsx`, `components/tree-presentation.tsx`, `app/api/graph/`, `src/server/graph.ts`, `src/store/graph.ts`, `src/core/graph.ts`, `src/core/chains.ts`, `src/core/source-organization.ts`, `src/server/source-organization.ts`
 - Steps:
   1. Open `/` and press Chains (`open-chain-table`).
   2. Type in its search (`chain-table-search`, "Search nodes").
