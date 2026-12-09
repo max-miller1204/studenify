@@ -7,5 +7,6 @@
 - Steps:
   1. Press Flashcards in the sidebar.
   2. Press Pick nodes, pick some and press Generate; or press Generate from file… and pick a file.
-  3. Wait for the generation job.
+  3. In the "Generate flashcards" confirmation, press Start.
+  4. Wait for the generation job.
 - Done when: the generation job finishes and the cues are listed

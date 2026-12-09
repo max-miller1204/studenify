@@ -8,4 +8,4 @@
   1. Press Teaching in the sidebar (`new-session`), or open `/chat/new`.
   2. Type a goal in the composer (`composer`) that holds `zz-e2e` and is a goal text not used before in this instance (the fake model fires each `times: 1` scenario rule once per goal text), then press Enter.
   3. Wait for `/chat/chat_` in the URL.
-- Done when: the URL is `/chat/chat_…`; two read cards; the question dock (`question-dock`) offers Red, Blue and "I don't know"; a row in the sidebar (`session-row`); `data/chats/<id>.json` holds the goal; the model log shows `probe-reads-fixture` then `probe-asks-question`
+- Done when: the URL is `/chat/chat_…`; a read card for each fixture file the scenario reads; the question dock (`question-dock`) offers Red, Blue and "I don't know"; a row in the sidebar (`session-row`); `data/chats/<id>.json` holds the goal; the model log shows `probe-reads-fixture` then `probe-asks-question`

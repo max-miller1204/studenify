@@ -9,4 +9,4 @@
   2. Type a goal in "What do you want to learn?" that holds `zz-e2e` and is a goal text not used before in this instance.
   3. Press Start session.
   4. Wait for `/chat/chat_` in the URL.
-- Done when: the URL is `/chat/chat_…`; two read cards; the question dock (`question-dock`) offers Red, Blue and "I don't know"; a row in the sidebar; `data/chats/<id>.json` holds the goal; the model log shows `probe-reads-fixture` then `probe-asks-question`
+- Done when: the URL is `/chat/chat_…`; a read card for each fixture file the scenario reads; the question dock (`question-dock`) offers Red, Blue and "I don't know"; a row in the sidebar; `data/chats/<id>.json` holds the goal; the model log shows `probe-reads-fixture` then `probe-asks-question`

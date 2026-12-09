@@ -74,7 +74,7 @@ Feature file: [Settings](../skills/verify-learnharness/features/settings.md).
 - [settings.dictation-language](settings.dictation-language.md): Pick the dictation language
 - [settings.slot-models](settings.slot-models.md): Set the Strong, Cheap and Vision models
 - [settings.agent-options](settings.agent-options.md): Change the agent options
-- [settings.prompt-override](settings.prompt-override.md): Override the Teacher's system prompt
+- [settings.prompt-override](settings.prompt-override.md): Override the Prober's system prompt
 - [settings.appearance](settings.appearance.md): Change the theme, font size and width
 - [settings.graph-options](settings.graph-options.md): Turn graph rendering off and on
 - [settings.keyboard](settings.keyboard.md): Rebind a shortcut

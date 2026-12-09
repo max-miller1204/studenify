@@ -25,7 +25,7 @@ it("links every flow file exactly once from the index, and every index link reso
 
 for (const name of flowFiles) {
 	it(`${name} follows the flow map format`, () => {
-		const [heading = "", blank, ...body] = fs.readFileSync(path.join(dir, name), "utf8").trimEnd().split("\n");
+		const [heading = "", blank, ...body] = fs.readFileSync(path.join(dir, name), "utf8").trimEnd().split(/\r?\n/);
 		const id = name.slice(0, -".md".length);
 		assert.match(id, /^[a-z0-9-]+\.[a-z0-9-]+$/);
 		assert.match(heading, new RegExp(`^## ${id.replace(".", "\\.")}: \\S`));

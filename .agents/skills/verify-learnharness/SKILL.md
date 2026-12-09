@@ -100,24 +100,31 @@ is NOT DRIVEN by hand, and is driven only by a test or a runner that keeps the
 code out of every artifact (the URL redacted). The pairing screen, its locators and the signed-in landmark are in
 [features/pairing.md](features/pairing.md). Settings → Devices' "Create
 pairing link" shows a live link (`pair-url`), the code in plain text
-(`pair-code-display`) and a QR in `pair-link-panel` until Close: take no
-unmasked capture while it shows. Its evidence is a masked screenshot, a text
-read that leaves them out (`pair-countdown`, the device list), or a
-screenshot after Close.
+(`pair-code-display`) and a QR in `pair-link-panel` until Close. By hand
+(act.mjs has no mask) take no screenshot while that panel is open: the
+evidence is a text read of `pair-countdown` and the device list, or a
+screenshot after Close. A masked capture of the open panel is for a runner
+that can mask only.
 
 **Masking.** No image may show a pairing code: not a screenshot, a video
-frame, a trace's screen or an Atlas page. Every capture taken while a code
-can be on screen masks it before the file is written anywhere: an opaque box
-over the "Pairing code" field on the pairing screen (`label=Pairing code`)
-whenever it holds text, and in Settings → Devices over `pair-url`,
-`pair-code-display` and the QR in `pair-link-panel`. Mask at capture
-(Playwright's screenshot `mask` option with those locators), or black out
-those boxes from their bounding boxes before the image is saved or posted;
-never keep or post an unmasked original. A capture that cannot mask is not
-taken while a code is on screen: act.mjs by hand has no mask, e2e's
-`app.screenshot(label)` takes no mask option and masks secure fields only,
-and `--video` masks nothing. The pairing screen is still shot, its code box
-masked, where a masked capture is available.
+frame, a trace's screen or an Atlas page (one exception below). Every
+capture taken while a code can be on screen masks it before the file is
+written anywhere: an opaque box over the "Pairing code" field on the pairing
+screen (`label=Pairing code`) whenever it holds text, and in Settings →
+Devices over `pair-url`, `pair-code-display` and the QR in
+`pair-link-panel`. Mask at capture (Playwright's screenshot `mask` option
+with those locators), or black out those boxes from their bounding boxes
+before the image is saved or posted; never keep or post an unmasked
+original. A capture that cannot mask is not taken while a code is on screen:
+act.mjs by hand has no mask, e2e's `app.screenshot(label)` takes no mask
+option and masks secure fields only, and `--video` masks nothing. The one
+case where an unmasked capture can exist is the e2e runner's own: its
+automatic screenshot (and a `--video` recording) of a pairing attempt that
+fails after the fill, and CI's `e2e-report` artifact, which uploads
+`.e2e/results`. Such a capture holds only a dead code from a throwaway
+instance, and is never posted, uploaded, re-shared or used for the Atlas.
+The pairing screen is still shot, its code box masked, where a masked
+capture is available.
 
 - **e2e.** `tests/e2e/auth.setup.e2e.ts` fills the `pairing-code` secret
   (`secrets.get("pairing-code")`) into the field and saves the session
