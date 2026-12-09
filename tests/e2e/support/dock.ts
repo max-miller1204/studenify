@@ -25,13 +25,18 @@ export async function answerQuestion(screen: Screen, label: RegExp, answered: ()
 	let presses = 0;
 	let pressAgainAt = 0;
 	let hiddenSince: number | undefined;
+	let hiddenAfterPress = false;
 	for (;;) {
 		if (answered()) return;
 		const open = await dock.isVisible();
 		const now = Date.now();
 		if (!open) {
+			if (presses > 0) hiddenAfterPress = true;
 			hiddenSince ??= now;
 			if (now - hiddenSince > 30_000) throw new Error("the question dock closed, but the answer never reached the model and the dock did not come back");
+		} else if (hiddenAfterPress) {
+			if (answered()) return;
+			throw new Error("the question dock came back after the answer was submitted: the app refused the answer");
 		} else {
 			hiddenSince = undefined;
 			if (now >= pressAgainAt) {
