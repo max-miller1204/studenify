@@ -66,4 +66,9 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: node .github/scripts/e2e-comment.cjs
+        run: |
+          if [ ! -f .github/scripts/e2e-comment.cjs ]; then
+            echo "::warning::the e2e comment was not posted"
+            exit 0
+          fi
+          node .github/scripts/e2e-comment.cjs

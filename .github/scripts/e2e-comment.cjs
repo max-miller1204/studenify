@@ -45,7 +45,7 @@ const NOTES_BYTES = 500;
 const PLATFORM_BYTES = Math.floor((LIMIT - HEADER_BYTES - FLAKY_BYTES - NOTES_BYTES) / PLATFORMS.length);
 const SUMMARY_READ_BYTES = 256 << 10;
 const CTRF_BYTES = 16 << 20;
-const ARTIFACT_BYTES = 64 << 20;
+const ARTIFACT_BYTES = 4 << 20;
 const NAME_CHARS = 200;
 // More open <details> than this and the summary's own tags are escaped.
 const MAX_CLOSERS = 20;
@@ -270,12 +270,16 @@ function legAttempts(jobsFor, runAttempt, platforms = PLATFORMS) {
 }
 
 // The artifact to read for a platform at an attempt, from the run's artifact
-// names, or null. A run on the ci.yml from before the per-platform legs
-// uploaded one Linux summary, e2e-summary-<attempt>.
+// names, or null: that attempt's, or else the newest from an earlier attempt
+// (when the jobs list could not be read, or the leg uploaded nothing). Returns
+// { name, report, attempt }. A run on the ci.yml from before the per-platform
+// legs uploaded one Linux summary, e2e-summary-<attempt>.
 function pickArtifact(available, platform, attempt) {
-	const name = `e2e-summary-${attempt}-${platform}`;
-	if (available.has(name)) return { name, report: `e2e-report-${attempt}-${platform}` };
-	if (platform === "linux-x64" && available.has(`e2e-summary-${attempt}`)) return { name: `e2e-summary-${attempt}`, report: "e2e-report" };
+	for (let n = attempt; n >= 1; n--) {
+		const name = `e2e-summary-${n}-${platform}`;
+		if (available.has(name)) return { name, report: `e2e-report-${n}-${platform}`, attempt: n };
+		if (platform === "linux-x64" && available.has(`e2e-summary-${n}`)) return { name: `e2e-summary-${n}`, report: "e2e-report", attempt: n };
+	}
 	return null;
 }
 
@@ -310,8 +314,8 @@ function post({ env, gh = runGh }) {
 	const root = fs.mkdtempSync(path.join(env.RUNNER_TEMP, "e2e-summary-"));
 	const legs = {};
 	for (const platform of PLATFORMS) {
-		const attempt = attempts[platform];
-		const artifact = pickArtifact(available, platform, attempt);
+		const artifact = pickArtifact(available, platform, attempts[platform]);
+		const attempt = artifact?.attempt ?? attempts[platform];
 		legs[platform] = { attempt, report: artifact?.report ?? `e2e-report-${attempt}-${platform}`, summary: null, ctrf: null };
 		if (!artifact) continue;
 		const dir = path.join(root, platform);

@@ -279,7 +279,7 @@ jobs:
             .e2e/ctrf.json
           include-hidden-files: true
           if-no-files-found: ignore
-          retention-days: 1
+          retention-days: 7
 
   # The required status check for main. It fails when any other job fails, is
   # cancelled, or is skipped although `changes` said it was needed, so splitting

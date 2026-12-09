@@ -19,8 +19,9 @@ const HEADER = "**e2e** for commit `abc1234`, [CI run](https://example.test/run/
 // legs: { "<platform>": { summary, ctrf, ctrfLink, attempt } }, each uploaded
 // as e2e-summary-<attempt>-<platform> (attempt 2 unless given). jobs: the
 // Standalone jobs' run_attempt per platform for attempt 2. artifacts: extra
-// artifact names. Runs post() and returns the gh calls and the posted body.
-function run({ legs = {}, head = HEAD, commentId = "", pr = "444", fail = false, jobs, artifacts = [], oldLinux } = {}) {
+// artifact names. jobsFail: every jobs list fails. Runs post() and returns the
+// gh calls and the posted body.
+function run({ legs = {}, head = HEAD, commentId = "", pr = "444", fail = false, jobs, jobsFail = false, artifacts = [], oldLinux } = {}) {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-comment-"));
 	const uploads = new Map();
 	for (const [platform, leg] of Object.entries(legs)) uploads.set(`e2e-summary-${leg.attempt ?? 2}-${platform}`, leg);
@@ -34,6 +35,7 @@ function run({ legs = {}, head = HEAD, commentId = "", pr = "444", fail = false,
 		const [first, second, third] = args;
 		if (first === "api" && /\/pulls\/\d+$/.test(second)) return `${head}\n`;
 		if (first === "api" && second === "--paginate" && /\/attempts\/\d+\/jobs/.test(third)) {
+			if (jobsFail) throw new Error("gh: HTTP 502");
 			const attempt = Number(/attempts\/(\d+)/.exec(third)[1]);
 			const ran = jobs ?? {};
 			return PLATFORMS.map((platform) => JSON.stringify([`Standalone (${platform})`, attempt === 2 ? (ran[platform] ?? 2) : attempt])).join("\n");
@@ -139,11 +141,30 @@ test("legAttempts looks back through earlier attempts for a leg the latest attem
 	assert.deepEqual(legAttempts(() => [{ name: "Standalone (linux-x64)", run_attempt: 9 }], 2)["linux-x64"], 2, "never an attempt after the run's");
 });
 
+test("when the jobs list fails or the chosen attempt has no artifact, a leg falls back to its newest earlier summary", () => {
+	const r = run({
+		jobsFail: true,
+		legs: {
+			"linux-x64": { attempt: 1, summary: "linux from 1\n" },
+			"mac-arm64": { summary: "mac from 2\n" },
+		},
+		artifacts: ["e2e-summary-1-mac-arm64"],
+	});
+	assert.equal(r.error, undefined);
+	assert.deepEqual(downloads(r), ["e2e-summary-1-linux-x64", "e2e-summary-2-mac-arm64"]);
+	assert.equal(section(r.posted, "linux-x64"), "_From attempt 1: this leg did not run again in attempt 2._\n\nlinux from 1");
+	assert.equal(section(r.posted, "mac-arm64"), "mac from 2");
+	assert.equal(section(r.posted, "windows-x64"), "No e2e summary for windows-x64.");
+	const available = new Set(["e2e-summary-1-windows-x64", "e2e-summary-2-windows-x64", "e2e-summary-4-windows-x64"]);
+	assert.deepEqual(pickArtifact(available, "windows-x64", 3), { name: "e2e-summary-2-windows-x64", report: "e2e-report-2-windows-x64", attempt: 2 }, "the newest below the chosen attempt, never a later one");
+	assert.equal(pickArtifact(available, "mac-arm64", 3), null);
+});
+
 test("a run on the ci.yml from before the per-platform legs falls back to its one Linux summary", () => {
 	const r = run({ oldLinux: { summary: "### old e2e\n" } });
 	assert.deepEqual(downloads(r), ["e2e-summary-2"]);
 	assert.equal(section(r.posted, "linux-x64"), "### old e2e");
-	assert.deepEqual(pickArtifact(new Set(["e2e-summary-2", "e2e-summary-2-linux-x64"]), "linux-x64", 2), { name: "e2e-summary-2-linux-x64", report: "e2e-report-2-linux-x64" });
+	assert.deepEqual(pickArtifact(new Set(["e2e-summary-2", "e2e-summary-2-linux-x64"]), "linux-x64", 2), { name: "e2e-summary-2-linux-x64", report: "e2e-report-2-linux-x64", attempt: 2 });
 	assert.equal(pickArtifact(new Set(["e2e-summary-2"]), "mac-arm64", 2), null);
 });
 
@@ -334,7 +355,7 @@ test("the workflow checks out only the default branch's scripts, skips what it s
 	assert.deepEqual(job.steps[0].with, { ref: "${{ github.event.repository.default_branch }}", "persist-credentials": false, "sparse-checkout": ".github/scripts" });
 	const postStep = job.steps.find((step) => step.name === "Post the comment");
 	assert.equal(postStep["continue-on-error"], true);
-	assert.equal(postStep.run, "node .github/scripts/e2e-comment.cjs");
+	assert.equal(postStep.run, 'if [ ! -f .github/scripts/e2e-comment.cjs ]; then\n  echo "::warning::the e2e comment was not posted"\n  exit 0\nfi\nnode .github/scripts/e2e-comment.cjs\n', "a failed checkout warns instead of crashing");
 	assert.equal(postStep.env.RUN_ATTEMPT, "${{ github.event.workflow_run.run_attempt }}");
 	assert.equal(postStep.env.RUN_ID, "${{ github.event.workflow_run.id }}");
 	assert.equal(ci.permissions["pull-requests"], undefined, "CI itself never holds a write token");
@@ -374,5 +395,6 @@ test("each leg uploads its own report and summary under the attempt, as the scri
 	assert.equal(report.with.path, ".e2e/report.json\n.e2e/junit.xml\n.e2e/ctrf.json\n.e2e/results\n", "never the app log, which holds a pairing link");
 	assert.equal(summary.with.path, ".e2e/summary.md\n.e2e/ctrf.json\n");
 	assert.equal(summary["continue-on-error"], true);
-	assert.deepEqual(pickArtifact(new Set(["e2e-summary-3-mac-arm64"]), "mac-arm64", 3), { name: "e2e-summary-3-mac-arm64", report: "e2e-report-3-mac-arm64" });
+	assert.equal(summary.with["retention-days"], report.with["retention-days"], "a later attempt's comment reads an earlier attempt's summary");
+	assert.deepEqual(pickArtifact(new Set(["e2e-summary-3-mac-arm64"]), "mac-arm64", 3), { name: "e2e-summary-3-mac-arm64", report: "e2e-report-3-mac-arm64", attempt: 3 });
 });
