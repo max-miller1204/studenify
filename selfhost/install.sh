@@ -7,7 +7,7 @@
 # feed's Ed25519 signature against the trusted keys below and the archive's
 # SHA-256 against the signed feed, unpacks it into
 # ~/.learnharness/runtime/versions/<version>/, registers it and runs `lh up`
-# (docs/decisions/0001-signed-self-host-updates.md). Running it again
+# (docs/invariants.md#inv-update-1). Running it again
 # installs the newest version and never touches your data.
 #
 # The signature check needs OpenSSL 3 (on macOS: `brew install openssl@3`,
