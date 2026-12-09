@@ -29,7 +29,7 @@ export default {
 					executable: "node",
 					args: ["tests/e2e/support/serve.ts", "{port}"],
 					env: { [LAUNCH_ID_ENV]: launchId },
-					inheritEnv: ["LH_E2E_SERVER", "LH_E2E_SCENARIO"],
+					inheritEnv: ["LH_E2E_SERVER", "LH_E2E_SCENARIO", "PATHEXT", "windir"],
 					startupTimeout: 240_000,
 					shutdownTimeout: 20_000,
 					log: ".e2e/logs/app.log",
