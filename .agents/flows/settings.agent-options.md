@@ -1,6 +1,6 @@
 ## settings.agent-options: Change the agent options
 
-- Starts as: paired, empty
+- Starts as: paired, empty; an instance of its own (it changes settings and puts none back)
 - Surface: Settings → Agent
 - Reader: browser
 - Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `components/settings/agent-section.tsx`, `components/settings/search-menu-list.tsx`, `src/server/file-access.ts`, `src/server/search.ts`, `components/sidebar.tsx`, `components/keyboard-shortcuts.tsx`, `src/core/keyboard.ts`

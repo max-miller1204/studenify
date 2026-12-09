@@ -169,25 +169,24 @@ failing model) is planned in Setup: none can start after the first Act step.
   "Knowledge graph" and "Start a session to begin learning."; the sidebar
   "No sessions yet.". A folder an earlier flow used still counts as empty
   when no earlier flow made a record of the kind this flow reads; otherwise
-  start a fresh instance. A teaching session from teach.json adds no graph
-  nodes (extraction starts only past 4096 uncovered tokens,
-  `src/server/turn-service.ts`, `src/core/settings.ts`), so it does not spoil
-  graph.empty-home; a practice session does spoil an empty Practice list.
+  start a fresh instance.
 - **with data**: at least one teaching session, made through the UI: open
-  `/chat/new`, send a fresh goal (Targets) `zz-e2e <words of its own>` (not
-  `zz-e2e hang`, `slow` or `math`, which have rules of their own), wait for
+  `/chat/new`, send a fresh goal (Targets) with no rule word in it (not
+  `hang`, `slow` or `math`, which have rules of their own), wait for
   `/chat/chat_` in the URL and the question "zz-e2e: which colour of sunlight
   scatters most in air?" in `question-dock` (teach.json `probe-reads-fixture`,
-  then `probe-asks-question`). Each `times: 1` rule fires once per goal text,
-  so every session needs a goal text of its own
-  (features/teaching-session.md). The session ends with that question open,
+  then `probe-asks-question`). The session ends with that question open,
   and the question dock takes the composer's place while it is open
   (`components/chat.tsx`): a flow's next turn in that session is its answer.
 - **Shared state** carries over too: the shared browser keeps localStorage
   (`lh:keymap`, `lh:session-kind-filter` and the like), and the instance
   keeps its settings (Free recall in Agent, a model pin, a switch). A flow
-  that changes state a later flow reads puts it back before it ends, or the
-  next flow starts on a fresh instance planned in Setup.
+  that changes state a later flow reads puts it back before it ends, or its
+  "Starts as" says **an instance of its own**: Setup starts one more instance
+  on a port of its own (Setup by hand, steps 1-4, with that port), the browser
+  signs in to it, and only that flow runs there. localStorage is per origin
+  and the session cookie per port (`lh_session_<port>`), so nothing it
+  changes reaches another flow.
 
 ## Doctor
 
@@ -213,8 +212,7 @@ when the change reaches what they drive). Stable handles here are
 named with their letter badge ("A Blue"), so match them with a RegExp. The
 composer's text box is a contenteditable `role="textbox"` inside the
 `composer` form: `getByTestId("composer").getByRole("textbox")` in a test,
-`[data-testid="composer"] >> role=textbox` with act.mjs; `placeholder=`
-never matches it.
+the composer (Targets) with act.mjs; `placeholder=` never matches it.
 
 **Live.** `npx e2e mcp` is registered in `.mcp.json` and `.codex/config.toml`.
 `open_session` starts the same isolated instance; `observe`, `locate` before
@@ -273,30 +271,37 @@ WHOLE rest of the target as its value. A shorthand cannot be chained:
 `testid=composer >> role=textbox` looks for a test id named
 "composer >> role=textbox"; chain from a test id with
 `[data-testid="composer"] >> role=textbox`. act.mjs uses the first match, so
-an ambiguous target silently hits the first one. In a flow file a bare id
-in a code span, `x`, means `testid=x`; anything else in a code span is a full
-act.mjs target.
+an ambiguous target silently hits the first one. In a flow file, a bare id
+in a code span inside the parentheses right after a UI element, as in
+"Graph in its nav (`settings-nav-graph`)", means `testid=` that id; a code
+span that holds a selector or a shorthand is a full act.mjs target. Any other
+code span (a goal word such as `zz-e2e`, a model id such as `e2e-cheap`, a
+storage key such as `lh:keymap`) is not a target.
 
 Named targets the flow files use:
 
 - **the composer**: `[data-testid="composer"] >> role=textbox`, the text box
   on `/chat/new` and in a session.
-- **send a fresh goal**: type in the composer a goal that holds `zz-e2e`
-  (plus the word the flow names, such as `hang`) and is a goal text not used
-  before in this instance, then press Enter. The fake model fires each
-  `times: 1` scenario rule once per goal text.
+- **a fresh goal**: a goal text that holds `zz-e2e` (plus the word the flow
+  names, such as `hang`) and that no earlier step has sent to this instance
+  (why: the Gotchas of [features/teaching-session.md](features/teaching-session.md)).
+- **send a fresh goal**: type a fresh goal in the composer, then press Enter.
 - **a row's menu**: click the row so it has focus, then press Shift+F10. A
   session row is `[data-testid="session-rows"] [data-session-id="<id>"]`; a
-  folder row is `role=button[name="Collapse folder <name>"]` ("Expand
-  folder <name>" when it is shut).
+  folder row is `[data-testid="session-rows"] >> role=button[name="Collapse folder <name>"]`
+  ("Expand folder <name>" when it is shut); the prefix keeps it off the
+  chain table's folder buttons, which share the name.
 - **close Settings**: press `settings-close`. Esc in a field only blurs it,
   so Settings stays open; Enter commits a field.
 
 **Wait after open.** `open` and `reload` return at domcontentloaded, before
 React hydrates, and a page shows no sign when it is ready. A fill before
-hydration leaves React's state empty (on `/pair`, Pair stays disabled), and
-the same value filled again is no change to React. On any page, `wait 3000`
-after `open` or `reload` before the first fill.
+hydration leaves React's state empty (on `/pair`, Pair stays disabled), the
+same value filled again is no change to React, and state a page applies in
+an effect (a stored filter, say) is not on screen yet. On any page, `wait 3000`
+after every `open` or `reload` before any other act or check (a fill, a
+click, a screenshot, a text read); when a flow names a text to wait for,
+wait for that text as well.
 
 **What act.mjs cannot do**: drag, right-click, a positioned click (a node on
 the graph canvas), a directory upload, or run page JavaScript. A context menu
@@ -671,6 +676,28 @@ field: it appends, and a too-long code is a 401. If the Pair click times out
 One pairing signs the shared browser in to that instance for the whole run
 (the session cookie is named after the port).
 
+### Sign-in retry
+
+When the Pair click times out (Pair stays disabled) or `pair-error` shows
+(any 401: invalid, used and expired codes look the same):
+
+1. `fill 'label=Pairing code' ''`, fill again from the same file and press
+   Pair once more. A failed claim does not spend the code (only a success
+   marks it used, `selfhost/src/auth-store.ts`), and it lives 5 minutes;
+   codes are minted only in Setup, so a retry reuses the same file.
+2. If that fails too, `reload`, `wait 3000` and retry once
+   (`tests/e2e/support/pair.ts` refills up to 5 times).
+3. If that fails too, clear the field before any screenshot. If the code was
+   fresh, pairing was driven and failed: report it FAIL, and the flows it
+   blocks NOT DRIVEN, with the reason.
+
+A retry that succeeds only unblocks the later flows. In `pairing.enter-code`,
+where pairing is the flow under test, a first try that fails is a FAIL even
+when the retry signs in. A failed try whose request layer 4 does not expect
+(a 5xx, say) is still a defect, reported as layer 4 says.
+
+### Act and stop
+
 **Act and screenshots.** Drive each flow as a learner would (Setup, Act,
 Check). Screenshots go by full path into the attempt's `shots/` folder
 (`<shots>` above), named `NN-<flow>-<step>.png`; a relative path lands in the
@@ -692,25 +719,6 @@ out. Check reads the console with `act.mjs console`.
 takes the app's process group and the fake model down with it. The app
 takes a moment to exit: before a new run on that port, step 1 must pass
 again. The instance folder stays until the next start on that port wipes it.
-
-### Sign-in retry
-
-When the Pair click times out (Pair stays disabled) or `pair-error` shows
-(any 401: invalid, used and expired codes look the same):
-
-1. `fill 'label=Pairing code' ''`, fill again from the same file and press
-   Pair once more. A failed claim does not spend the code (only a success
-   marks it used, `selfhost/src/auth-store.ts`), and it lives 5 minutes;
-   codes are minted only in Setup, so a retry reuses the same file.
-2. If that fails too, `reload`, `wait 3000` and retry once
-   (`tests/e2e/support/pair.ts` refills up to 5 times).
-3. If that fails too, clear the field before any screenshot. If the code was
-   fresh, pairing was driven and failed: report it FAIL, and the flows it
-   blocks NOT DRIVEN, with the reason.
-
-A retry that succeeds only unblocks the later flows. A failed try whose
-request layer 4 does not expect (a 5xx, say) is still a defect, reported as
-layer 4 says.
 
 ## Bug bash
 

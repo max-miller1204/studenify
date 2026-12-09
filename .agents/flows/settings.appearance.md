@@ -1,6 +1,6 @@
 ## settings.appearance: Change the theme, font size and width
 
-- Starts as: paired, empty; a theme file written in Setup, `{"name": "zz-e2e theme", "mode": "dark", "colors": {...}}` with every key of `THEME_COLOR_KEYS` in `src/core/themes.ts` as a #hex colour, so it imports as `zz-e2e-theme`
+- Starts as: paired, empty; a theme file written in Setup, `{"name": "zz-e2e theme", "mode": "dark", "colors": {...}}` with every key of `THEME_COLOR_KEYS` in `src/core/themes.ts` as a #hex colour, so it imports as `zz-e2e-theme`; an instance of its own (it changes settings and puts none back)
 - Surface: Settings → Appearance
 - Reader: browser
 - Code folders: `components/settings/settings-dialog.tsx`, `app/api/settings/`, `src/server/settings-body.ts`, `src/store/settings.ts`, `src/core/settings.ts`, `components/settings/appearance-section.tsx`, `components/settings/appearance.tsx`, `components/settings/theme-cards.tsx`, `app/api/themes/`, `src/store/themes.ts`, `src/core/themes.ts`, `src/server/theme-boot.ts`, `components/sidebar.tsx`, `components/keyboard-shortcuts.tsx`, `src/core/keyboard.ts`
