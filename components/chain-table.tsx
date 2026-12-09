@@ -23,7 +23,7 @@ import { DeleteSourceDialog } from "@/components/delete-source-dialog";
 import { beginSessionDeletes, notifySessionsDeleted } from "@/components/session-deletion";
 import { LatexGlyph } from "@/components/latex-glyph";
 import { ToolContentResponse } from "@/components/ai-elements/message";
-import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeSelectionSpacer, TreeSeparator, treeBranchLayout, treeColumnLayout, treeRowLayout } from "./tree-presentation";
+import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeSelectionSpacer, TreeSeparator, disclosureLabel, treeBranchLayout, treeColumnLayout, treeRowLayout } from "./tree-presentation";
 
 export type ChainSortCol = "name" | "props" | "created";
 export interface ChainSort {
@@ -326,8 +326,8 @@ export function ChainTableBody({
 									testid={`cluster-checkbox-${group.key}`}
 									label={selectMode ? `Select everything born in ${group.label ?? "unlabeled"}` : `Select source ${group.label ?? "unlabeled"}`}
 								/>
-								<Expander open={open} onClick={() => toggleCluster(group.key)} testid={`cluster-toggle-${group.key}`} label={`Expand cluster ${group.label ?? "unlabeled"}`} />
-								<button type="button" data-source-icon data-testid={`source-icon-${group.key}`} aria-expanded={open} aria-label={`Expand source ${group.label ?? "unlabeled"}`}
+								<Expander open={open} onClick={() => toggleCluster(group.key)} testid={`cluster-toggle-${group.key}`} subject={`cluster ${group.label ?? "unlabeled"}`} />
+								<button type="button" data-source-icon data-testid={`source-icon-${group.key}`} aria-expanded={open} aria-label={disclosureLabel(open, `source ${group.label ?? "unlabeled"}`)}
 									onClick={() => toggleCluster(group.key)} className={`flex h-5 w-3.5 shrink-0 items-center justify-center rounded ${empty ? "text-muted-foreground/60" : "text-muted-foreground"} transition-colors hover:bg-accent hover:text-foreground`}>
 									{open ? <BookOpenIcon className="size-3.5 shrink-0" /> : <BookIcon className="size-3.5 shrink-0" />}
 								</button>
@@ -366,7 +366,7 @@ export function ChainTableBody({
 													testid={`chain-checkbox-${chain.id}`}
 													label={`Select chain ${nameOf(chain.conclusion)}`}
 												/> : <TreeSelectionSpacer />}
-												<Expander open={chainOpen} onClick={() => onToggleChain(chain.id)} testid={`chain-toggle-${chain.id}`} label={`Expand chain ${nameOf(chain.conclusion)}`} />
+												<Expander open={chainOpen} onClick={() => onToggleChain(chain.id)} testid={`chain-toggle-${chain.id}`} subject={`chain ${nameOf(chain.conclusion)}`} />
 												<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 gap-y-1 text-[13px] leading-tight">
 													{memberIds.map((id, i) => {
 														const isConclusion = i === memberIds.length - 1;
@@ -491,8 +491,8 @@ export function ChainTableBody({
 	);
 }
 
-function Expander({ open, onClick, testid, label }: { open: boolean; onClick: () => void; testid: string; label: string }) {
-	return <TreeDisclosure open={open} onClick={onClick} data-testid={testid} aria-label={label} />;
+function Expander({ open, onClick, testid, subject }: { open: boolean; onClick: () => void; testid: string; subject: string }) {
+	return <TreeDisclosure open={open} onClick={onClick} data-testid={testid} aria-label={disclosureLabel(open, subject)} />;
 }
 
 function RowCheckbox({

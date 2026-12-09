@@ -125,6 +125,26 @@ it("source and folder names are searchable without needing any extracted nodes",
 	assert.equal(sourceNameMatches(directory, "notes", "Named book", "xyzxyz"), false);
 	assert.match(render({ query: "Not yet" }), /Not yet extracted/);
 });
+it("disclosures are named by the action they take, so a source a search opened offers Collapse, never Expand", () => {
+	const disclosures = (html: string) => [...parseHTML(html).document.querySelectorAll("button[aria-expanded]")]
+		.map((button) => [button.getAttribute("data-testid"), button.getAttribute("aria-label"), button.getAttribute("aria-expanded")]);
+	const chains = [{ id: "c1", premises: ["a"], conclusion: "b", provenance: [{ chatId: "notes", messageId: "m" }], createdAt: "2026-10-29" }];
+	const searched = render({ nodes, chains, query: "Named", expandedChains: new Set(["c1"]) });
+	assert.deepEqual(disclosures(searched), [
+		["folder-toggle-f1", "Collapse folder Course", "true"], ["folder-icon-f1", "Collapse folder Course", "true"],
+		["folder-toggle-f2", "Collapse folder Week", "true"], ["folder-icon-f2", "Collapse folder Week", "true"],
+		["cluster-toggle-notes", "Collapse cluster Named book", "true"], ["source-icon-notes", "Collapse source Named book", "true"],
+		["chain-toggle-c1", "Collapse chain b", "true"],
+	]);
+	assert.doesNotMatch(searched, /aria-label="Expand source Named book"/);
+	assert.deepEqual(disclosures(render({ nodes, chains, expandedClusters: new Set(["f1", "f2"]) })), [
+		["folder-toggle-f1", "Collapse folder Course", "true"], ["folder-icon-f1", "Collapse folder Course", "true"],
+		["folder-toggle-f2", "Collapse folder Week", "true"], ["folder-icon-f2", "Collapse folder Week", "true"],
+		["cluster-toggle-notes", "Expand cluster Named book", "false"], ["source-icon-notes", "Expand source Named book", "false"],
+		["folder-toggle-empty", "Expand folder Empty", "false"], ["folder-icon-empty", "Expand folder Empty", "false"],
+		["cluster-toggle-chat", "Expand cluster Not yet extracted", "false"], ["source-icon-chat", "Expand source Not yet extracted", "false"],
+	]);
+});
 it("both trees hide empty and graph-backed practice sources without suppressing their shared premises in visible sources", () => {
 	const withPractice: SourceDirectory = { ...directory, sources: [...directory.sources,
 		{ id: "practice", kind: "chat", chatKind: "practice", label: "Hidden practice", createdAt: "2026-10-29" },
