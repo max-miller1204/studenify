@@ -1,8 +1,8 @@
 # Dependency updates: weekly grouped minor/patch PRs, one PR per major, Pi and
 # typebox in their own group, the e2e test packages in theirs, security fixes
 # right away (grouped). The fork bot merges minor/patch PRs once `Check` passes
-# (.github/workflows/dependabot-merge.yml); majors and the Pi group wait for an
-# agent. See docs/specs/dependency-updates.md.
+# (.github/workflows/dependabot-merge.yml), e2e ones included; majors and the
+# Pi group wait for an agent. See docs/specs/dependency-updates.md.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -31,9 +31,11 @@ updates:
       # The e2e test framework packages move together, so every version
       # update of them, minor, patch or major, comes in one PR of its own. A
       # security update of them goes into the grouped npm-security PR instead
-      # (version-update groups never apply to security updates). A bump of
-      # them also needs the checked-in skill (.agents/skills/e2e/) refreshed
-      # with `npx e2e upgrade` by whoever finishes the PR.
+      # (version-update groups never apply to security updates). Like the
+      # weekly batch, the fork bot merges a minor or patch one once `Check`
+      # passes (on 0.x nearly every bump counts as minor). The checked-in
+      # skill (.agents/skills/e2e/) then needs refreshing with
+      # `npx e2e upgrade` in a follow-up PR.
       e2e:
         patterns:
           - "e2e"

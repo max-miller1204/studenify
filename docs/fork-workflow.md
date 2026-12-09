@@ -56,11 +56,11 @@ Dependabot keeps npm (the root and every `plugins/*` package) and GitHub Actions
 - **One minor/patch PR per ecosystem** with everything that has a minor or patch update (`npm-minor-patch`, `actions-minor-patch`).
 - **One PR per major**, across all directories (`npm-major`, `actions-major`). A backlog trickles in five open PRs at a time.
 - **A `pi` PR** (npm only) for `@earendil-works/*` (Pi) and `typebox`, kept out of the minor/patch batch.
-- **An `e2e` PR** (npm only) for the e2e test framework (`e2e` and `@e2e-dev/*`), with every update type, majors included, kept out of the minor/patch batch and the per-major PRs. The packages move together. A security update of them goes into the grouped security PR instead, since version-update groups never apply to security updates. A bump of them also needs the checked-in skill `.agents/skills/e2e/` refreshed (`npx e2e upgrade`) by whoever finishes the PR.
+- **An `e2e` PR** (npm only) for the e2e test framework (`e2e` and `@e2e-dev/*`), with every update type, majors included, kept out of the minor/patch batch and the per-major PRs. The packages move together. A security update of them goes into the grouped security PR instead, since version-update groups never apply to security updates. The fork bot merges a minor or patch `e2e` PR on a green `Check` like the weekly batch (on 0.x nearly every bump counts as minor); the checked-in skill `.agents/skills/e2e/` then needs refreshing with `npx e2e upgrade` in a follow-up PR.
 
 Security fixes don't wait for Monday. They arrive as one grouped PR per ecosystem as soon as an advisory needs one.
 
-How a PR merges goes by its update types, whatever its group (a batch, `e2e`, a major, a security PR), with `pi` the one exception:
+How a PR merges goes by its update types, whatever its group (a batch, `e2e`, a major, a security PR), with `pi` the one exception. So a minor or patch `e2e` PR merges with nobody refreshing `.agents/skills/e2e/` first; that comes after, in a follow-up PR:
 
 | PR | How it merges |
 |---|---|

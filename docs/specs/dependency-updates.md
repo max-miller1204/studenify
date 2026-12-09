@@ -13,7 +13,7 @@ Goal: keep the fork's dependencies current on its own (upstream is mostly inacti
 5. Plugins: commit each SDK plugin's generated `.sdk/package.json`, plus a CI check that it matches the generator (see "Plugins").
 6. Pi and typebox get their own group, and an agent finishes those PRs (see "Pi").
 7. Minor/patch PRs (weekly batches and security PRs) merge when `Check` is green, merged by a workflow using the fork bot App token.
-8. Only majors (and the Pi group) wait for an agent: one review round plus a `prove-learnharness` run, then the agent queues `gh pr merge <N> --auto --squash`.
+8. Only majors (and the Pi group) wait for an agent: one review round plus a `verify-learnharness` run, then the merge gate (`.agents/merge-gate.md`) like any other PR. A minor or patch `e2e` PR merges as in item 7 (on 0.x nearly every bump counts as minor), and `.agents/skills/e2e/` then needs refreshing with `npx e2e upgrade` in a follow-up PR.
 9. The PR-Agent Docker image stays manual, with a note (Dependabot can't update `docker://` refs).
 10. The two security settings are turned on with `gh api` right after this PR merges, and read back to confirm.
 
@@ -42,7 +42,7 @@ Groups, in order (a dependency joins the first group it matches):
 | Group | Matches | PRs |
 |---|---|---|
 | `pi` | `@earendil-works/*`, `typebox`, all update types | One a week |
-| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together. A security update of them goes into `npm-security` instead, since version-update groups never apply to security updates. A bump of them also needs the checked-in skill `.agents/skills/e2e/` refreshed (`npx e2e upgrade`) by whoever finishes the PR |
+| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together. A security update of them goes into `npm-security` instead, since version-update groups never apply to security updates. The fork bot merges a minor or patch one on a green `Check` like the weekly batch (on 0.x nearly every bump counts as minor); the checked-in skill `.agents/skills/e2e/` then needs refreshing with `npx e2e upgrade` in a follow-up PR |
 | `npm-minor-patch` | everything else, `update-types: [minor, patch]` | One a week, across all six directories |
 | `npm-major` | everything else, `update-types: [major]`, `group-by: dependency-name` | One per package, across all directories (TypeScript 7 is one PR, not five) |
 | `npm-security` | `*`, `applies-to: security-updates` | One per ecosystem when an advisory needs a fix |
@@ -73,7 +73,7 @@ coding-questions, drawing-pad, rich-code-blocks and ui-showcase depend on `"lear
 
 Root pins `@earendil-works/pi-ai` and `@earendil-works/pi-agent-core` exactly (1.4.0; 1.5.2 is out) and `typebox` at `^1.3.27`. The generated `.sdk/package.json` declares the root's values as peer dependencies, so the four SDK plugins' lockfiles pin Pi and typebox too. A root-only bump, which is what Dependabot makes, breaks the plugins' `npm ci`. Tested: Pi 1.5.2 fails with "lock file's @earendil-works/pi-ai@1.4.0 does not satisfy 1.5.2", and typebox `^1.4.7` fails the same way. So the `pi` group comes first, which keeps Pi and typebox out of the weekly batch so the batch stays green.
 
-The `pi` PR arrives red by design. An agent finishes it: after `npm install` at the root, run `npm run sdk && npm install` in each SDK plugin to regenerate the four `.sdk/package.json` files and refresh the plugin lockfiles, adapt code to Pi's changes, push to the Dependabot branch, then do one review round, a `prove-learnharness` run, and queue the merge. Once someone else pushes to its branch, Dependabot stops rebasing that PR. Comment `@dependabot recreate` to start over.
+The `pi` PR arrives red by design. An agent finishes it: after `npm install` at the root, run `npm run sdk && npm install` in each SDK plugin to regenerate the four `.sdk/package.json` files and refresh the plugin lockfiles, adapt code to Pi's changes, push to the Dependabot branch, then do one review round, a `verify-learnharness` run, and queue the merge. Once someone else pushes to its branch, Dependabot stops rebasing that PR. Comment `@dependabot recreate` to start over.
 
 **Interim**, like the plugins section: once the plugin API is a versioned package, plugins can accept a Pi peer range, and the `pi` group can probably go green on its own.
 
@@ -86,7 +86,7 @@ The gate goes by update type, whatever the group (a weekly batch of npm or Actio
 | PR | Gate |
 |---|---|
 | Every update in it is minor or patch | The fork bot merges it (squash) when `Check` is green |
-| An update in it is a major | Agent: review round, `prove-learnharness`, then the merge gate (`.agents/merge-gate.md`) like any other PR, as `docs/fork-workflow.md` describes |
+| An update in it is a major | Agent: review round, `verify-learnharness`, then the merge gate (`.agents/merge-gate.md`) like any other PR, as `docs/fork-workflow.md` describes |
 | `pi` group, or any PR that touches Pi or typebox, whatever its update types | Agent finishes it (see "Pi"), then the same as a major |
 
 ### `.github/workflows/dependabot-merge.yml`
@@ -147,7 +147,7 @@ Nothing new for the owner: the merge workflow uses the existing `FORK_BOT_CLIENT
 1. Validate `.github/dependabot.yml` against the SchemaStore `dependabot-2.0` JSON schema.
 2. Dependabot CLI (v1.97.0, local Docker): a plugin directory fails at file fetching without the committed `.sdk/package.json` and gets past it with one. (Full local update runs couldn't finish on this machine: the updater can't reach the CLI's local API, an environment limit. So the live run in step 5 is the end-to-end proof.)
 3. The new `Lint` check passes on this PR and fails on a scratch branch where a committed `.sdk/package.json` is changed (then the branch is deleted).
-4. CI `Check` green, one independent review round, and a `prove-learnharness` run (the change reaches no app surface; the `.sdk/package.json` files are build inputs, and plugin typecheck and tests run in CI).
+4. CI `Check` green, one independent review round, and a `verify-learnharness` run (the change reaches no app surface; the `.sdk/package.json` files are build inputs, and plugin typecheck and tests run in CI).
 5. After merge: Dependabot runs on `main` (Insights → Dependency graph → Dependabot shows each directory as checked, with no errors), and the first PRs open: a `npm-minor-patch` batch, a `pi` PR (red, as designed), and up to five majors. Both security settings read back as enabled. Since 2026-12-04: once CI is green on the batch PR, the Dependabot merge run merges it directly (squash) as the fork bot, which starts CI and the nightly on `main`; check the PR's merged-by (the fork bot App), the squash commit on `main`, and that commit's CI and nightly runs.
 
 ## Out of scope
