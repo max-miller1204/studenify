@@ -3,7 +3,7 @@ name: Feed check
 # Modeled on T3 Code's update_feed job. Confirms the `nightly` release's
 # latest.json and latest.json.sig (what installs read) point at the newest
 # published nightly whose feed signature verifies with the trusted keys
-# (docs/decisions/0001-signed-self-host-updates.md). Repairs the pointer when
+# (docs/invariants.md#inv-update-1). Repairs the pointer when
 # it lags; never replaces a signed pointer with an unsigned or invalid feed;
 # fails when no feed verifies at all. Runs after each nightly and once a day,
 # so it also heals a publish that died halfway.
