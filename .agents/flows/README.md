@@ -23,7 +23,6 @@ Feature file: [Pairing and sign-in](../skills/verify-learnharness/features/pairi
 
 Feature file: [Teaching session](../skills/verify-learnharness/features/teaching-session.md).
 
-- [session.start-teaching](session.start-teaching.md): Start a teaching session
 - [session.start-from-home](session.start-from-home.md): Start a session from Home
 - [session.answer-question](session.answer-question.md): Answer the tutor's question
 - [session.answer-dont-know](session.answer-dont-know.md): Answer "I don't know"
