@@ -11,4 +11,4 @@
   4. Open Settings → Graph again; change Extraction (`role=switch[name="extraction enabled"]`) and the chunk budget (`input-chunk-tokens`, then Enter to commit).
   5. Close Settings (`settings-close`), open it again and press Graph (`settings-nav-graph`).
   6. Put the defaults back (`src/core/settings.ts`), which `empty` and the graph flows rely on: turn Extraction on and set the chunk budget to 4096 (`input-chunk-tokens`, then Enter); close Settings (`settings-close`).
-- Done when: Home shows the text summary (`knowledge-summary`) with rendering off and the graph with it on; the values are kept after reopening; after step 6 Extraction is on and the chunk budget 4096
+- Done when: Home shows the text summary (`knowledge-summary`) with rendering off, reading "Start a session to grow your knowledge graph.", and the graph with it on; the values are kept after reopening; after step 6 Extraction is on and the chunk budget 4096
