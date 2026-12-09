@@ -226,14 +226,13 @@ cannot be opened this way (`NO_TESTS`).
 native client would: see jeb's container. The e2e suite is the builder's
 scripted proof and CI's net, not that verifier's Act.
 
-**Agent steps.** `agent.act` and `agent.assert` run on your signed-in coding
-agent over ACP: Claude Code (`sonnet`) by default, Codex with
-`--agent codex`. They need that CLI signed in (`claude`, `codex login`).
-`agent.waitFor`, `agent.extract` and `e2e explore` run e2e's own agent on the
-owner's ChatGPT plan (`chatgpt("gpt-6-luna")`), which needs
-`npx e2e login openai` once per machine (`--device` prints a code to enter
-in a browser; only the user can do it). Prefer a locator wait over
-`agent.waitFor` in tests: CI has neither login. Tests with agent steps carry
+**Agent steps.** `agent.act`, `agent.assert`, `agent.waitFor`,
+`agent.extract` and `e2e explore` run on Codex over ACP, on Codex's own
+default model; `agent.waitFor` and `agent.extract` are answered in a second
+Codex session with no tools. Codex needs `codex login` once per machine
+(only the user can do it). `--agent claude` runs them on Claude Code
+(`sonnet`) instead, signed in with `claude`. Prefer a locator wait over
+`agent.waitFor` in tests: CI has no agent login. Tests with agent steps carry
 the tag `agent`. Pair every `agent.act`
 with a `screen` check so its recording can replay from `.e2e/cache/`, which
 stays on this machine.
@@ -553,8 +552,11 @@ does not load there: the verifier reads this file.
 - On Ubuntu 26.04 the `visual` test matches CI's baseline. A thread on an
   older container (Debian 12 and Node 22; `node --version` tells) fails it:
   there, exclude `agent,visual` and say so in the handover.
-- The `agent` tests need a signed-in ACP agent, which the container does not
-  have: they are not driven there.
+- The `agent` tests run on Codex, the default agent in `e2e.config.ts`, which
+  the container has signed in when `~/.codex/auth.json` exists: run them there
+  (`--tag agent`) when the change reaches what they drive. CI is where they
+  never run. Without that file they are not driven, and the handover says so
+  (shims.md).
 
 **The cold sequence**: CI's, plus `--retries 0`, with the `list` reporter
 only (CI adds `junit,markdown`):
@@ -712,10 +714,19 @@ layer 4 says.
 
 ## Bug bash
 
-Follow topic `bug-bash`. Explorers run on ChatGPT: pass `--agent chatgpt`
-(the config's agent with `maxSteps: 40, maxModelCalls: 40`), or give each
-posture in the bug-bash config the same `chatgpt("gpt-6-luna")` model. It uses
-the owner's plan, so ask before a large fan-out. Here: explore a standalone build
+Follow topic `bug-bash`. Explorers run on Codex: pass `--agent explore`
+(the config's Codex agent with the fake model's notes and `maxSteps: 40,
+maxModelCalls: 40`), or give each posture an agents entry of its own in the
+bug-bash config. An entry with an `executor` rejects `system`
+(`INVALID_CONFIG`), so the posture's prompt goes in the executor, not beside
+it as the topic's config shows:
+
+```ts
+skeptic: { ...base.agents.explore, executor: codex({ system: "Distrust every number, date, count and claim on screen; cross-check each against every other place it appears." }) },
+```
+
+Each explorer is a Codex session on the owner's login, so ask before a large
+fan-out. Here: explore a standalone build
 (`LH_E2E_SERVER=standalone`); port `0` already gives each explorer its own
 app, so no `reuseExisting`. Write an untracked `e2e.bugbash.config.ts` that
 spreads `e2e.config.ts` and gives its agents this context: "The local app has no provider key and its model is a
