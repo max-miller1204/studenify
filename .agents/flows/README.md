@@ -26,6 +26,7 @@ Feature file: [Teaching session](../skills/verify-learnharness/features/teaching
 - [session.start-teaching](session.start-teaching.md): Start a teaching session
 - [session.start-from-home](session.start-from-home.md): Start a session from Home
 - [session.answer-question](session.answer-question.md): Answer the tutor's question
+- [session.answer-dont-know](session.answer-dont-know.md): Answer "I don't know"
 - [session.reload-transcript](session.reload-transcript.md): Reload and go back and forward
 - [session.dismiss-question](session.dismiss-question.md): Dismiss an open question
 - [session.stop-turn](session.stop-turn.md): Stop a running turn
