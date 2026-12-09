@@ -151,12 +151,18 @@ capture is available.
 
 ## Starting states
 
-A flow file's "Starts as" uses these words; a qualifier after ";" names
-anything more the flow needs.
+A flow file's "Starts as" uses these words. A qualifier after them, after
+";" or in parentheses, narrows the data and names its own Setup step or
+scenario rule. Every instance a flow needs (a fresh one, a second port, a
+failing model) is planned in Setup: none can start after the first Act step.
 
-- **paired**: the shared browser is signed in to this instance (Sign in,
-  above): it holds the cookie `lh_session_<port>` (`src/server/auth.ts`).
-- **not paired**: no session cookie for this instance in the browser.
+- **paired**: on a browser flow, the shared browser is signed in to this
+  instance (Sign in, above): it holds the cookie `lh_session_<port>`
+  (`src/server/auth.ts`). On a native (curl) flow, the client holds a bearer
+  from `POST /oauth/token`, kept in a file (Act and screenshots, in jeb's
+  container).
+- **not paired**: no session cookie for this instance in the browser, and no
+  bearer.
 - **empty**: the data folder as `tests/e2e/support/serve.ts` leaves it: the
   fake model connected as the custom endpoint and the strong, cheap and vision
   slots set, and no sessions, folders, sources or graph nodes. Home shows
@@ -168,16 +174,20 @@ anything more the flow needs.
   `src/server/turn-service.ts`, `src/core/settings.ts`), so it does not spoil
   graph.empty-home; a practice session does spoil an empty Practice list.
 - **with data**: at least one teaching session, made through the UI: open
-  `/chat/new`, fill `[data-testid="composer"] >> role=textbox` with a goal
-  `zz-e2e <words of its own>` (not `zz-e2e hang`, `slow` or `math`, which have
-  rules of their own), press Enter, wait for `/chat/chat_` in the URL and the
-  question "zz-e2e: which colour of sunlight scatters most in air?" in
-  `question-dock` (teach.json `probe-reads-fixture`, then
-  `probe-asks-question`). Each `times: 1` rule fires once per goal text, so
-  every session needs a goal text of its own (features/teaching-session.md).
-- **Browser state** carries over too: the shared browser keeps localStorage
-  (`lh:keymap`, `lh:session-kind-filter`). A flow that changes one puts it
-  back before it ends.
+  `/chat/new`, send a fresh goal (Targets) `zz-e2e <words of its own>` (not
+  `zz-e2e hang`, `slow` or `math`, which have rules of their own), wait for
+  `/chat/chat_` in the URL and the question "zz-e2e: which colour of sunlight
+  scatters most in air?" in `question-dock` (teach.json `probe-reads-fixture`,
+  then `probe-asks-question`). Each `times: 1` rule fires once per goal text,
+  so every session needs a goal text of its own
+  (features/teaching-session.md). The session ends with that question open,
+  and the question dock takes the composer's place while it is open
+  (`components/chat.tsx`): a flow's next turn in that session is its answer.
+- **Shared state** carries over too: the shared browser keeps localStorage
+  (`lh:keymap`, `lh:session-kind-filter` and the like), and the instance
+  keeps its settings (Free recall in Agent, a model pin, a switch). A flow
+  that changes state a later flow reads puts it back before it ends, or the
+  next flow starts on a fresh instance planned in Setup.
 
 ## Doctor
 
@@ -205,19 +215,6 @@ composer's text box is a contenteditable `role="textbox"` inside the
 `composer` form: `getByTestId("composer").getByRole("textbox")` in a test,
 `[data-testid="composer"] >> role=textbox` with act.mjs; `placeholder=`
 never matches it.
-
-**Targets** (act.mjs, and the flow files). A target is a Playwright selector
-(`role=button[name="Save"]`, `text=...`, CSS, chained with ` >> `), or a
-shorthand `label=`, `placeholder=`, `alt=`, `testid=` that takes the WHOLE
-rest of the target as its value. A shorthand cannot be chained:
-`testid=composer >> role=textbox` looks for a test id named
-"composer >> role=textbox". Chain from a test id with
-`[data-testid="composer"] >> role=textbox`. act.mjs uses the first match, so
-an ambiguous target silently hits the first one. Flow files write a bare
-test id (`settings-entry`) when it is unambiguous, and a full act.mjs target
-in a code span otherwise. There is no drag, right-click or positioned click:
-a context menu opens with Shift+F10 on the focused element (click the row
-first).
 
 **Live.** `npx e2e mcp` is registered in `.mcp.json` and `.codex/config.toml`.
 `open_session` starts the same isolated instance; `observe`, `locate` before
@@ -267,6 +264,46 @@ feed fixture (`mise run feed:keys`, `selfhost:test-build`, `feed:publish`,
 on a throwaway `LH_HOME` and `LH_SERVICE_NAME`. In the browser, a refused
 update shows in Settings → General as `update-problem` and a stale feed as
 `update-feed-warning`.
+
+### Targets
+
+The targets of act.mjs and of the flow files. A target is a Playwright
+selector (`role=button[name="Save"]`, `text=...`, CSS, chained with ` >> `),
+or a shorthand `label=`, `placeholder=`, `alt=`, `testid=` that takes the
+WHOLE rest of the target as its value. A shorthand cannot be chained:
+`testid=composer >> role=textbox` looks for a test id named
+"composer >> role=textbox"; chain from a test id with
+`[data-testid="composer"] >> role=textbox`. act.mjs uses the first match, so
+an ambiguous target silently hits the first one. In a flow file a bare id
+in a code span, `x`, means `testid=x`; anything else in a code span is a full
+act.mjs target.
+
+Named targets the flow files use:
+
+- **the composer**: `[data-testid="composer"] >> role=textbox`, the text box
+  on `/chat/new` and in a session.
+- **send a fresh goal**: type in the composer a goal that holds `zz-e2e`
+  (plus the word the flow names, such as `hang`) and is a goal text not used
+  before in this instance, then press Enter. The fake model fires each
+  `times: 1` scenario rule once per goal text.
+- **a row's menu**: click the row so it has focus, then press Shift+F10. A
+  session row is `[data-testid="session-rows"] [data-session-id="<id>"]`; a
+  folder row is `role=button[name="Collapse folder <name>"]` ("Expand
+  folder <name>" when it is shut).
+- **close Settings**: press `settings-close`. Esc in a field only blurs it,
+  so Settings stays open; Enter commits a field.
+
+**Wait after open.** `open` and `reload` return at domcontentloaded, before
+React hydrates, and a page shows no sign when it is ready. A fill before
+hydration leaves React's state empty (on `/pair`, Pair stays disabled), and
+the same value filled again is no change to React. On any page, `wait 3000`
+after `open` or `reload` before the first fill.
+
+**What act.mjs cannot do**: drag, right-click, a positioned click (a node on
+the graph canvas), a directory upload, or run page JavaScript. A context menu
+opens with Shift+F10 on the focused element. A button that opens a native
+file picker means `upload` into its file input. A step that needs anything
+else on this list cannot be driven by hand; the registry records that.
 
 ## A pass has five layers
 
@@ -626,23 +663,11 @@ and the verifier runs in its own sandbox. The fill and the Pair click carry
 no `--shot`; the screenshot after the signed-in landmark is their evidence.
 The field is `label=Pairing code` (`pair-code`), the button
 `role=button[name="Pair"]` (`pair-submit`; `components/pair-screen.tsx`).
-`open` returns at domcontentloaded, before React hydrates, and the screen
-shows no sign when it is ready: a fill before hydration leaves React's state
-empty, so Pair stays disabled, and the same value filled again is no change
-to React. Hence the `wait 3000` before the fill. Never `type` into the code
+The `wait 3000` is Wait after open (Targets). Never `type` into the code
 field: it appends, and a too-long code is a 401. If the Pair click times out
-(Pair stays disabled) or `pair-error` shows (any 401: invalid, used and
-expired codes look the same), `fill 'label=Pairing code' ''`, fill again from
-the same file and press Pair once more. A failed claim does not spend the
-code (only a success marks it used, `selfhost/src/auth-store.ts`), and it
-lives 5 minutes; codes are minted only in Setup, so a retry reuses the same
-file. If that fails too, `reload`, `wait 3000` and retry once
-(`tests/e2e/support/pair.ts` refills up to 5 times). Only then report it:
-clear the field before any screenshot; if the code was fresh, pairing was
-driven and failed: report it FAIL, and the flows it blocks NOT DRIVEN, with
-the reason. One pairing
-signs the shared browser in to that instance for the whole run (the session
-cookie is named after the port).
+(Pair stays disabled) or `pair-error` shows, follow Sign-in retry, below.
+One pairing signs the shared browser in to that instance for the whole run
+(the session cookie is named after the port).
 
 **Act and screenshots.** Drive each flow as a learner would (Setup, Act,
 Check). Screenshots go by full path into the attempt's `shots/` folder
@@ -665,6 +690,25 @@ out. Check reads the console with `act.mjs console`.
 takes the app's process group and the fake model down with it. The app
 takes a moment to exit: before a new run on that port, step 1 must pass
 again. The instance folder stays until the next start on that port wipes it.
+
+### Sign-in retry
+
+When the Pair click times out (Pair stays disabled) or `pair-error` shows
+(any 401: invalid, used and expired codes look the same):
+
+1. `fill 'label=Pairing code' ''`, fill again from the same file and press
+   Pair once more. A failed claim does not spend the code (only a success
+   marks it used, `selfhost/src/auth-store.ts`), and it lives 5 minutes;
+   codes are minted only in Setup, so a retry reuses the same file.
+2. If that fails too, `reload`, `wait 3000` and retry once
+   (`tests/e2e/support/pair.ts` refills up to 5 times).
+3. If that fails too, clear the field before any screenshot. If the code was
+   fresh, pairing was driven and failed: report it FAIL, and the flows it
+   blocks NOT DRIVEN, with the reason.
+
+A retry that succeeds only unblocks the later flows. A failed try whose
+request layer 4 does not expect (a 5xx, say) is still a defect, reported as
+layer 4 says.
 
 ## Bug bash
 

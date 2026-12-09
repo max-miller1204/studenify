@@ -12,7 +12,7 @@ The sidebar on any signed-in page.
 
 ## Driving it with e2e
 
-Arrange sessions through the composer (teaching-session.md) and drive the row with `getByTestId("session-row")` filtered by its goal text; the menu opens on right-click.
+Arrange sessions through the composer (teaching-session.md) and drive the row with `getByTestId("session-row")` filtered by its goal text; the menu opens on right-click (by hand, Shift+F10 on the focused row: Targets in SKILL.md).
 
 `tests/e2e/session-kind-filter.e2e.ts` (deterministic, fake model) starts one teaching session, waits for its row, picks Practice and checks the empty list names the hidden kind ("No practice sessions yet."), then picks All and sees the row again. Locators: `kind-filter-teach`, `kind-filter-practice`, `kind-filter-all`, `session-list`. The filter is kept in localStorage `lh:session-kind-filter`; the test picks All again in a `finally`, so a failed check still leaves it on All.
 
@@ -29,4 +29,4 @@ sessions-delete|web|default|Signed in (--session learner), delete the session yo
 
 ## Gotchas
 
-- Rows render before they are interactive: wait for the row, then right-click.
+- Rows render before they are interactive: wait for the row, then right-click it (by hand, click it and press Shift+F10).

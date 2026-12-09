@@ -9,5 +9,5 @@
   2. Open Custom endpoint (`custom-endpoint-row-btn`), change a model limit (`custom-pin-context-<model>` or `custom-pin-maxtokens-<model>`) and press Save limits (`custom-pins-save`).
   3. Press Disconnect (`custom-delete`); the Custom endpoint row is gone.
   4. Reconnect: press + Add a provider (`add-provider`), pick Custom endpoint (`provider-option-custom`), fill the base URL (`custom-baseurl-input`) with the fake model's URL (`fakeModel` in the instance's state.json), keep authentication Keyless (`custom-auth-mode`) and press Connect (`custom-save`).
-  5. Close Settings (`settings-close`), open `/chat/new`, fill `[data-testid="composer"] >> role=textbox` with a goal that holds `zz-e2e` and is a goal text not used before in this instance, and press Enter.
+  5. Close Settings (`settings-close`), open `/chat/new` and send a fresh goal (Targets).
 - Done when: the row reads as it did before Disconnect ("<url> · <n> models · keyless", <n> the fake model's model count) and `/chat/new` still answers

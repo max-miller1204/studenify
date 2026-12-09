@@ -1,6 +1,6 @@
 ## sessions.kind-filter: Filter sessions by kind
 
-- Starts as: paired, with data (one teaching session)
+- Starts as: paired, with data (one teaching session, no folders: an empty folder still shows under the Practice filter)
 - Surface: the sidebar
 - Reader: browser
 - Code folders: `components/sidebar.tsx`, `components/sidebar-folders.tsx`, `src/core/session-folders.ts`, `src/server/source-organization.ts`, `src/store/source-organization.ts`, `app/api/graph/sources/`

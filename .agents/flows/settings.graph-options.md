@@ -9,5 +9,5 @@
   2. Turn Graph rendering off (`role=switch[name="graph rendering enabled"]`), close Settings (`settings-close`) and go Home (`/`).
   3. Open Settings → Graph again and turn Graph rendering on; close Settings and go Home.
   4. Open Settings → Graph again; change Extraction (`role=switch[name="extraction enabled"]`) and the chunk budget (`input-chunk-tokens`, then Enter to commit).
-  5. Close Settings with `settings-close` (Esc in a just-filled number field only blurs it), open it again and press Graph (`settings-nav-graph`).
+  5. Close Settings (`settings-close`), open it again and press Graph (`settings-nav-graph`).
 - Done when: Home shows the text summary (`knowledge-summary`) with rendering off and the graph with it on; the values are kept after reopening

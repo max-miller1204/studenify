@@ -7,5 +7,5 @@
 - Steps:
   1. Open `/` and press Chains (`open-chain-table`).
   2. Tick a session source (`role=checkbox[name="Select source <title>"]`) and press Delete (`chain-delete`).
-  3. In "Delete sources", tick or leave "Also delete the selected session" (`delete-source-sessions`) and press Delete (`source-delete-confirm`).
+  3. In "Delete sources", tick or leave "Also delete the N selected session(s)" (`delete-source-sessions`) and press Delete (`source-delete-confirm`).
 - Done when: the source is gone; with its sessions ticked, their sidebar rows and records are gone too

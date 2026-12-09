@@ -7,7 +7,7 @@
 - Steps:
   1. Open Settings (the sidebar footer's Settings button, `settings-entry`, or Ctrl+,) and press Core plugins in its nav (`settings-nav-core-plugins`).
   2. Enable each core plugin and open its page from the nav (`settings-nav-plugin:<id>`).
-  3. Close Settings (`settings-close`), open `/chat/new`, fill `[data-testid="composer"] >> role=textbox` with a goal that holds `zz-e2e` and is a goal text not used before in this instance, press Enter and wait for `/chat/chat_` in the URL; read the session's top bar for Draw.
+  3. Close Settings (`settings-close`), open `/chat/new`, send a fresh goal (Targets) and wait for `/chat/chat_` in the URL; read the session's top bar for Draw.
   4. Open Settings → Core plugins again and disable Flashcards.
   5. Open `/plugins/flashcards/library`.
 - Done when: each shows Enabled with its own nav item, Flashcards appears in the sidebar and Draw in the session's top bar; once disabled, `/plugins/flashcards/library` says "This plugin is disabled."
