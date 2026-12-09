@@ -31,10 +31,12 @@ const fs = require("node:fs");
 // AUTHORING_DOCS in scripts/build-plugin-authoring.mjs, the generated API
 // reference, and the license notice electron-builder.yml packages.
 // Also files the build or the tests read: LICENSE goes into the plugin-authoring
-// bundle, and tests/plugin-setup.test.ts checks docs/development.md.
+// bundle, tests/plugin-setup.test.ts checks docs/development.md, and
+// tests/invariants.test.ts checks docs/invariants.md.
 const SHIPPED_DOCS = [
 	/^LICENSE$/,
 	/^docs\/development\.md$/,
+	/^docs\/invariants\.md$/,
 	/^docs\/(plugin-authoring|plugin-architecture|plugin-question-contract|plugin-problem-contract|plugin-session-extension-contract|plugin-tree-contract|plugin-view-context|dialog-overlay-contract|plugin-examples)\.md$/,
 	/^docs\/plugin-api\//,
 	/^docs\/compaction-accounting\.md$/,

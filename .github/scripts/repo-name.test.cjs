@@ -64,11 +64,6 @@ const ALLOWLIST = [
 		pattern: old("OLD"),
 		reason: "Specs of shipped work are history: they name the repo and the issues of their time.",
 	},
-	{
-		prefix: "docs/decisions/",
-		pattern: old("OLD"),
-		reason: "Decision records are history: they link the specs they were decided in.",
-	},
 ];
 
 const covers = (entry, file) => (entry.path ? file === entry.path : file.startsWith(entry.prefix));
