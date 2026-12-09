@@ -14,7 +14,7 @@ test("docs-only and other inert changes skip every gated job", () => {
 });
 
 test("docs the app or plugin-authoring bundle ships run everything", () => {
-	for (const file of ["docs/plugin-authoring.md", "docs/dialog-overlay-contract.md", "docs/plugin-api/README.md", "docs/compaction-accounting.md", "LICENSE", "docs/development.md"]) {
+	for (const file of ["docs/plugin-authoring.md", "docs/dialog-overlay-contract.md", "docs/plugin-api/README.md", "docs/compaction-accounting.md", "LICENSE", "docs/development.md", "docs/invariants.md"]) {
 		assert.deepEqual(decide([file]), all, file);
 	}
 });

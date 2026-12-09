@@ -32,5 +32,6 @@ teach-edge|web|fuzzer|Signed in (--session learner), starting at /chat/new, subm
 ## Gotchas
 
 - A goal without `zz-e2e` gets "zz-e2e fallback reply." from the fake model: not a bug.
+- The fake model fires each `times: 1` scenario rule once per goal text (`firedKey` in `tests/e2e/support/fake-model.ts`: the first user message plus the rule id), so each session in one instance needs a goal text of its own.
 - `GET /api/stt/token 503` is expected only at the dictation-hook steps in SKILL.md layer 4, on pages that mount a composer using it: dictation has no key in the isolated instance.
 - The fake model never judges content; prompt or provider changes need a real model.
