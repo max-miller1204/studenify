@@ -6,6 +6,6 @@
 - Code folders: `app/page.tsx`, `components/home.tsx`, `components/graph-view.tsx`, `components/graph-canvas.ts`, `components/chain-table.tsx`, `app/api/graph/`, `src/server/graph.ts`, `src/store/graph.ts`, `src/core/graph.ts`, `src/core/chains.ts`, `components/notes-import.tsx`
 - Steps:
   1. Open `/`.
-  2. Press Chains (`open-chain-table`), then close it.
+  2. Press Chains (`open-chain-table`), then Close chains (`chain-table-close`).
   3. Press Extract files… (`import-notes`).
 - Done when: "Knowledge graph", "Start a session to begin learning."; Chains reads "0 chains · 0 nodes"; Extract files… offers Files and Folder

@@ -8,6 +8,6 @@
   1. Open `/chat/new?mode=practice` (Practice mode).
   2. Press Pick nodes.
   3. Tick some propositions and press Done.
-  4. Type a practice goal in the composer, a text not used before in this instance (picking nodes leaves the composer empty, and Send stays off while it is blank).
+  4. Type a practice goal in `[data-testid="composer"] >> role=textbox`, a text not used before in this instance (picking nodes leaves the composer empty, and Send stays off while it is blank).
   5. Send.
 - Done when: the new session shows a graph context card with the picked nodes
