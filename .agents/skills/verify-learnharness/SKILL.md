@@ -16,7 +16,8 @@ It drives `e2e.config.ts` and the tests under `tests/e2e/**/*.e2e.ts`. The
 node unit tests (`npm test`, `tests/*.test.ts`) are a separate suite.
 [shims.md](shims.md) lists every outside service and what its fake (or the
 lack of one) leaves undriveable. [features/](features/README.md) maps each
-feature to its route, tests and charters.
+feature to its route, tests and charters. The [flow map](../../flows/README.md)
+lists every learner flow, one file per flow.
 
 ## Setup, Act, Check
 
@@ -94,14 +95,36 @@ secure fields only): anything that captures the screen while it holds the
 code captures the code.
 Never run `npm run pair` bare (it prints the code and a `/pair#token=`
 link) and never type a code as a string. A pairing link (`?token=` or
-`#token=` on any URL, and a `#chat=` handoff) carries a live code: a link flow
+`#token=` on any URL, and a `#chat=` handoff on `/pair`) carries a live code: a link flow
 is NOT DRIVEN by hand, and is driven only by a test or a runner that keeps the
 code out of every artifact (the URL redacted). The pairing screen, its locators and the signed-in landmark are in
 [features/pairing.md](features/pairing.md). Settings → Devices' "Create
 pairing link" shows a live link (`pair-url`), the code in plain text
-(`pair-code-display`) and a QR in `pair-link-panel` until Close: take no
-screenshot while it shows. Its evidence is a text read that leaves them out
-(`pair-countdown`, the device list) or a screenshot after Close.
+(`pair-code-display`) and a QR in `pair-link-panel` until Close. By hand
+(act.mjs has no mask) take no screenshot while that panel is open: the
+evidence is a text read of `pair-countdown` and the device list, or a
+screenshot after Close. A masked capture of the open panel is for a runner
+that can mask only.
+
+**Masking.** No image may show a pairing code: not a screenshot, a video
+frame, a trace's screen or an Atlas page (one exception below). Every
+capture taken while a code can be on screen masks it before the file is
+written anywhere: an opaque box over the "Pairing code" field on the pairing
+screen (`label=Pairing code`) whenever it holds text, and in Settings →
+Devices over `pair-url`, `pair-code-display` and the QR in
+`pair-link-panel`. Mask at capture (Playwright's screenshot `mask` option
+with those locators), or black out those boxes from their bounding boxes
+before the image is saved or posted; never keep or post an unmasked
+original. A capture that cannot mask is not taken while a code is on screen:
+act.mjs by hand has no mask, e2e's `app.screenshot(label)` takes no mask
+option and masks secure fields only, and `--video` masks nothing. The one
+case where an unmasked capture can exist is the e2e runner's own: its
+automatic screenshot (and a `--video` recording) of a pairing attempt that
+fails after the fill, and CI's `e2e-report` artifact, which uploads
+`.e2e/results`. Such a capture holds only a dead code from a throwaway
+instance, and is never posted, uploaded, re-shared or used for the Atlas.
+The pairing screen is still shot, its code box masked, where a masked
+capture is available.
 
 - **e2e.** `tests/e2e/auth.setup.e2e.ts` fills the `pairing-code` secret
   (`secrets.get("pairing-code")`) into the field and saves the session
@@ -212,8 +235,8 @@ A flow passes only when all five hold. Each is read, never made true.
    trace is not a screenshot per step). An HTTP API flow has instead the
    request and response (status, headers, body), or the stream's frames,
    captured exactly apart from redacted values (a code, a token; jeb's
-   container says how). No capture of the pairing screen while it
-   holds a code.
+   container says how). No unmasked capture of a pairing code (Sign in,
+   Masking).
 3. **State.** The stored records and the fake model's request log, in the
    instance's folder, `$TMPDIR/learnharness-e2e/<port>/`, whose `state.json`
    names them: `data/chats/<id>.json` (the id is in the `/chat/<id>` URL;
@@ -264,7 +287,7 @@ A flow passes only when all five hold. Each is read, never made true.
      screen when it holds a wrong, expired or used code and only then, at one
      of three steps: the Pair button with a typed code; the automatic post on
      load of a link (`?token=` or `#token=` on any URL, and a `#chat=`
-     handoff; signed out, so the session check found no session); the confirm
+     handoff on `/pair`; signed out, so the session check found no session); the confirm
      dialog's accept button, which posts with `replace: true`. The refusal text
      on the screen goes with it ([features/pairing.md](features/pairing.md)).
      The same request answering 200 is a valid code. A 409 on it is expected

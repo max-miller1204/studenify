@@ -17,7 +17,7 @@
 		"build": "npm run plugins:build-core && npm run plugins:build-authoring && next build",
 		"start": "next start -H localhost",
 		"test": "NODE_ENV=test tsx --test tests/*.test.ts tests/*.test.tsx",
-		"lint": "eslint . && node scripts/check-comments.mjs",
+		"lint": "eslint . && node scripts/check-comments.mjs && tsx --test tests/flow-map.test.ts",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tests/e2e",
 		"plugins:setup": "node scripts/setup-plugins.mjs",
 		"plugins:build-authoring": "node scripts/build-plugin-authoring.mjs",

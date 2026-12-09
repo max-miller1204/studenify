@@ -3,14 +3,15 @@
 One file per user-facing feature: how a learner reaches it, how e2e drives
 it, what proves it works, and the bug-bash charters for it. Each feature file
 names the tests that drive it. When a route or label changes and a test fails,
-the feature file changes in the same commit.
+the feature file changes in the same commit. The steps of each flow, one file
+per flow, are in the [flow map](../../../flows/README.md).
 
 | Feature | Route |
 | --- | --- |
 | [Pairing and sign-in](pairing.md) | `/pair` |
 | [Teaching session](teaching-session.md) | `/chat/new`, `/chat/<id>` |
 | [Session list](session-list.md) | sidebar on every signed-in page |
-| [Settings](settings.md) | `/settings` |
+| [Settings](settings.md) | a dialog: the sidebar's Settings button (`settings-entry`) or Ctrl+, |
 | [Knowledge graph and notes import](graph.md) | `/` |
 | [Sidebar update pill and capsule](update-pill.md) | sidebar footer on every signed-in page |
 | [Client protocol](client-protocol.md) | `/.well-known/learnharness/server`, `/oauth/token`, `/api/*` |
