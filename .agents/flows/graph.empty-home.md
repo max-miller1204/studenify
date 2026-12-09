@@ -8,4 +8,4 @@
   1. Open `/`.
   2. Press Chains (`open-chain-table`), then Close chains (`chain-table-close`).
   3. Press Extract files… (`import-notes`).
-- Done when: "Knowledge graph", "Start your first session to begin learning."; Chains reads "0 chains · 0 nodes"; Extract files… offers Files and Folder
+- Done when: "Knowledge graph", "Nothing mapped yet. Start a session to begin learning."; Chains reads "0 chains · 0 nodes"; Extract files… offers Files and Folder
