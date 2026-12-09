@@ -89,7 +89,15 @@ export type ModelRequest = {
 
 export function modelRequests(state: InstanceState): ModelRequest[] {
 	if (!fs.existsSync(state.modelLog)) return [];
-	return fs.readFileSync(state.modelLog, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as ModelRequest);
+	const lines = fs.readFileSync(state.modelLog, "utf8").split("\n").filter(Boolean);
+	return lines.flatMap((line, i) => {
+		try {
+			return [JSON.parse(line) as ModelRequest];
+		} catch (error) {
+			if (i < lines.length - 1) throw error;
+			return [];
+		}
+	});
 }
 
 export function sessionRequests(state: InstanceState, goal: string): ModelRequest[] {

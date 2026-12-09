@@ -53,14 +53,8 @@ if (mode === "standalone") {
 	}
 	server = [process.execPath, entry];
 } else {
-	const nodeDir = path.dirname(process.execPath);
-	const npmCli = process.env.npm_execpath ?? [path.join(nodeDir, "node_modules/npm/bin/npm-cli.js"), path.join(nodeDir, "../lib/node_modules/npm/bin/npm-cli.js")].find((file) => fs.existsSync(file));
-	if (!npmCli) {
-		console.error(`serve: no npm-cli.js beside ${process.execPath}, which scripts/build-core-plugins.mjs runs; set npm_execpath to it`);
-		process.exit(1);
-	}
-	for (const script of ["scripts/build-core-plugins.mjs", "scripts/build-plugin-authoring.mjs"]) {
-		const built = spawnSync(process.execPath, [path.join(root, script)], { cwd: root, stdio: "inherit", env: { ...process.env, npm_execpath: npmCli } });
+	for (const script of ["plugins:build-core", "plugins:build-authoring"]) {
+		const built = spawnSync("npm", ["run", "--silent", script], { cwd: root, stdio: "inherit", shell: windows });
 		if (built.status !== 0) process.exit(built.status ?? 1);
 	}
 	server = [process.execPath, path.join(root, "node_modules/next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", port];
