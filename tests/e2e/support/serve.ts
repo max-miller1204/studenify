@@ -14,6 +14,7 @@ if (!port || !/^\d+$/.test(port)) {
 	process.exit(2);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const windows = process.platform === "win32";
 const mode = process.env.LH_E2E_SERVER === "standalone" ? "standalone" : "dev";
 const scenario = path.resolve(root, process.env.LH_E2E_SCENARIO ?? "tests/e2e/support/scenarios/teach.json");
 const launchId = process.env[LAUNCH_ID_ENV];
@@ -52,7 +53,9 @@ if (mode === "standalone") {
 	server = [process.execPath, entry];
 } else {
 	for (const script of ["plugins:build-core", "plugins:build-authoring"]) {
-		const built = spawnSync("npm", ["run", "--silent", script], { cwd: root, stdio: "inherit" });
+		const built = windows
+			? spawnSync(`npm run --silent ${script}`, { cwd: root, stdio: "inherit", shell: true })
+			: spawnSync("npm", ["run", "--silent", script], { cwd: root, stdio: "inherit" });
 		if (built.status !== 0) process.exit(built.status ?? 1);
 	}
 	server = [process.execPath, path.join(root, "node_modules/next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", port];
@@ -97,15 +100,26 @@ const isolatedEnv: Record<string, string> = {
 	NODE_OPTIONS: "",
 	CHROME_PATH: "",
 };
+const windowsEnv: Record<string, string> = {};
+if (windows) {
+	for (const key of ["SystemRoot", "windir", "COMSPEC", "PATHEXT", "TEMP", "TMP"]) {
+		const value = process.env[key];
+		if (value !== undefined) windowsEnv[key] = value;
+	}
+	Object.assign(windowsEnv, { USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local") });
+	fs.mkdirSync(windowsEnv.APPDATA!, { recursive: true });
+	fs.mkdirSync(windowsEnv.LOCALAPPDATA!, { recursive: true });
+}
 
 const app: ChildProcess = spawn(server[0], server.slice(1), {
 	cwd: mode === "standalone" ? path.join(root, ".next/standalone") : root,
-	detached: true,
+	detached: !windows,
 	stdio: ["ignore", "pipe", "pipe"],
 	env: {
 		...blankedEnv,
 		PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
 		HOME: home,
+		...windowsEnv,
 		LANG: "C.UTF-8",
 		TMPDIR: process.env.TMPDIR ?? os.tmpdir(),
 		...(mode === "standalone" ? { NODE_ENV: "production" } : {}),
@@ -132,18 +146,36 @@ function passThrough(from: NodeJS.ReadableStream, to: NodeJS.WritableStream) {
 passThrough(app.stdout!, process.stdout);
 passThrough(app.stderr!, process.stderr);
 
+const appRunning = () => app.exitCode === null && app.signalCode === null;
+function signalApp(pid: number, signal: NodeJS.Signals) {
+	if (!windows) process.kill(-pid, signal);
+	else if (appRunning()) spawnSync("taskkill", ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
+}
+const watchdog = windows && app.pid ? spawn(process.execPath, ["-e", [
+	"let gone = false;",
+	"process.stdin.on('data', () => { gone = true; });",
+	"process.stdin.on('error', () => {});",
+	"process.stdin.on('close', () => {",
+	"\tif (!gone) require('node:child_process').spawnSync('taskkill', ['/T', '/F', '/PID', process.argv[1]], { stdio: 'ignore', windowsHide: true });",
+	"\tprocess.exit(0);",
+	"});",
+].join("\n"), String(app.pid)], { detached: true, stdio: ["pipe", "ignore", "ignore"], windowsHide: true }) : undefined;
+watchdog?.stdin?.on("error", () => {});
+watchdog?.unref();
+
 let stopping = false;
 async function stop(code: number) {
 	if (stopping) return;
 	stopping = true;
 	if (app.pid && app.exitCode === null) {
-		try { process.kill(-app.pid, "SIGTERM"); } catch { }
+		try { signalApp(app.pid, "SIGTERM"); } catch { }
 		const deadline = Date.now() + 10_000;
 		while (app.exitCode === null && app.signalCode === null && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
-		try { process.kill(-app.pid, "SIGKILL"); } catch { }
+		try { signalApp(app.pid, "SIGKILL"); } catch { }
 	}
 	if (launchId) unpublishLaunch(launchId);
 	await fake.close();
+	if (watchdog?.stdin && !appRunning()) await new Promise<void>((resolve) => watchdog.stdin!.end("gone", () => resolve()));
 	process.exit(code);
 }
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => void stop(0));

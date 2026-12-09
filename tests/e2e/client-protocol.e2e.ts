@@ -110,68 +110,82 @@ describe("client protocol", () => {
 
 	test("a native client pairs, lists, creates, sends and watches a turn", async ({ app }) => {
 		const base = app.baseUrl;
-		const { first, second, bearer } = await pair(base, "zz-e2e native client");
+		const { bearer } = await test.step("pair with a one-time code, which pays out once", async () => {
+			const paired = await pair(base, "zz-e2e native client");
+			const { first, second } = paired;
+			expect(first.status).toBe(200);
+			expect(first.headers.get("cache-control")).toContain("no-store");
+			expect(first.json.issued_token_type).toBe("urn:ietf:params:oauth:token-type:access_token");
+			expect(typeof first.json.access_token).toBe("string");
+			expect(second.status).toBeGreaterThanOrEqual(400);
+			expect(second.status).toBeLessThan(500);
+			expect(second.json?.access_token).toBeUndefined();
+			return paired;
+		});
 
-		expect(first.status).toBe(200);
-		expect(first.headers.get("cache-control")).toContain("no-store");
-		expect(first.json.issued_token_type).toBe("urn:ietf:params:oauth:token-type:access_token");
-		expect(typeof first.json.access_token).toBe("string");
-		expect(second.status).toBeGreaterThanOrEqual(400);
-		expect(second.status).toBeLessThan(500);
-		expect(second.json?.access_token).toBeUndefined();
-
-		expect((await call(base, "GET", "/api/auth/session", { headers: bearer })).status).toBe(200);
-		expect((await call(base, "GET", "/api/chats", { headers: { [PROTOCOL]: "1", authorization: "Bearer nope" } })).status).toBe(401);
-		expect((await call(base, "GET", "/api/chats", { headers: { ...bearer, [PROTOCOL]: "2" } })).status).toBe(426);
+		await test.step("the token signs requests in, a wrong token or version does not", async () => {
+			expect((await call(base, "GET", "/api/auth/session", { headers: bearer })).status).toBe(200);
+			expect((await call(base, "GET", "/api/chats", { headers: { [PROTOCOL]: "1", authorization: "Bearer nope" } })).status).toBe(401);
+			expect((await call(base, "GET", "/api/chats", { headers: { ...bearer, [PROTOCOL]: "2" } })).status).toBe(426);
+		});
 
 		const streams = new StreamBag();
 		try {
-			const created = await call(base, "POST", "/api/chats", { headers: { ...bearer, "content-type": "application/json" }, body: JSON.stringify({ title: "zz-e2e protocol client" }) });
-			expect(created.status).toBeLessThan(300);
-			const chatId = created.json.id as string;
-			expect(chatId).toMatch(/^chat_/);
+			const { chatId, events } = await test.step("create a chat, list it and open the events stream", async () => {
+				const created = await call(base, "POST", "/api/chats", { headers: { ...bearer, "content-type": "application/json" }, body: JSON.stringify({ title: "zz-e2e protocol client" }) });
+				expect(created.status).toBeLessThan(300);
+				const chatId = created.json.id as string;
+				expect(chatId).toMatch(/^chat_/);
 
-			const eventsOpening = streams.add(base, "/api/events?protocol=1", { authorization: bearer.authorization! });
-			let headSeen = false;
-			eventsOpening.then(() => { headSeen = true; }, () => { headSeen = true; });
-			for (let poke = 0; !headSeen && poke < 150; poke++) {
-				await call(base, "PUT", `/api/chats/${chatId}`, { headers: { ...bearer, "content-type": "application/json" }, body: JSON.stringify({ title: "zz-e2e protocol client" }) });
-				await new Promise((resolve) => setTimeout(resolve, 200));
-			}
-			const list = await call(base, "GET", "/api/chats", { headers: bearer });
-			expect(list.json.chats.find((c: { id: string }) => c.id === chatId)).toBeTruthy();
-			const opened = await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer });
-			expect(opened.status).toBe(200);
-			expect(opened.json.turnInFlight).toBeFalsy();
+				const eventsOpening = streams.add(base, "/api/events?protocol=1", { authorization: bearer.authorization! });
+				let headSeen = false;
+				eventsOpening.then(() => { headSeen = true; }, () => { headSeen = true; });
+				for (let poke = 0; !headSeen && poke < 150; poke++) {
+					await call(base, "PUT", `/api/chats/${chatId}`, { headers: { ...bearer, "content-type": "application/json" }, body: JSON.stringify({ title: "zz-e2e protocol client" }) });
+					await new Promise((resolve) => setTimeout(resolve, 200));
+				}
+				const list = await call(base, "GET", "/api/chats", { headers: bearer });
+				expect(list.json.chats.find((c: { id: string }) => c.id === chatId)).toBeTruthy();
+				const opened = await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer });
+				expect(opened.status).toBe(200);
+				expect(opened.json.turnInFlight).toBeFalsy();
 
-			const events = await eventsOpening;
-			expect(events.status).toBe(200);
-			expect(events.contentType).toContain("text/event-stream");
-			expect(events.frames.some((f) => f.event === "chats-changed")).toBe(true);
-			const goal = `zz-e2e slow ${Date.now().toString(36)} why is the sky blue`;
-			const sent = await call(base, "POST", "/api/chat", { headers: { ...bearer, "content-type": "application/json" }, body: JSON.stringify({ chatId, input: { type: "text", text: goal } }) });
-			expect(sent.status).toBeLessThan(300);
-			const turn = await streams.add(base, `/api/chats/${chatId}/stream`, bearer);
-			expect(turn.status).toBe(200);
-			expect(turn.contentType).toContain("text/event-stream");
-			const turnFrames = await turn.drain();
-			const seen = turnTypes(turnFrames);
-			expect(seen.at(-1)).toBe("[DONE]");
-			expect(seen.slice(0, 2)).toEqual(["agent_start", "turn_start"]);
-			expect(seen).toContain("agent_end");
-			expect(JSON.stringify(turnFrames)).toContain("zz-e2e slow: this reply comes after a short wait.");
-			const named = await events.until((frames) => frames.some((f) => f.event === "turn-settled" && parse(f.data)?.chatId === chatId), `turn-settled for ${chatId}`);
-			const ours = named.filter((f) => parse(f.data)?.chatId === chatId).map((f) => f.event);
-			expect(ours.indexOf("turn-started")).toBeGreaterThanOrEqual(0);
-			expect(ours.indexOf("turn-settled")).toBeGreaterThan(ours.indexOf("turn-started"));
+				const events = await eventsOpening;
+				expect(events.status).toBe(200);
+				expect(events.contentType).toContain("text/event-stream");
+				expect(events.frames.some((f) => f.event === "chats-changed")).toBe(true);
+				return { chatId, events };
+			});
 
-			await expect.poll(async () => JSON.stringify((await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json?.messages ?? []), { timeout: 10_000 }).toContain("zz-e2e slow: this reply comes after a short wait.");
-			const record = (await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json;
-			expect(JSON.stringify(record.messages)).toContain(goal);
-			expect(record.turnInFlight).toBeFalsy();
+			const goal = await test.step("send a goal and watch the turn stream to its end", async () => {
+				const goal = `zz-e2e slow ${Date.now().toString(36)} why is the sky blue`;
+				const sent = await call(base, "POST", "/api/chat", { headers: { ...bearer, "content-type": "application/json" }, body: JSON.stringify({ chatId, input: { type: "text", text: goal } }) });
+				expect(sent.status).toBeLessThan(300);
+				const turn = await streams.add(base, `/api/chats/${chatId}/stream`, bearer);
+				expect(turn.status).toBe(200);
+				expect(turn.contentType).toContain("text/event-stream");
+				const turnFrames = await turn.drain();
+				const seen = turnTypes(turnFrames);
+				expect(seen.at(-1)).toBe("[DONE]");
+				expect(seen.slice(0, 2)).toEqual(["agent_start", "turn_start"]);
+				expect(seen).toContain("agent_end");
+				expect(JSON.stringify(turnFrames)).toContain("zz-e2e slow: this reply comes after a short wait.");
+				const named = await events.until((frames) => frames.some((f) => f.event === "turn-settled" && parse(f.data)?.chatId === chatId), `turn-settled for ${chatId}`);
+				const ours = named.filter((f) => parse(f.data)?.chatId === chatId).map((f) => f.event);
+				expect(ours.indexOf("turn-started")).toBeGreaterThanOrEqual(0);
+				expect(ours.indexOf("turn-settled")).toBeGreaterThan(ours.indexOf("turn-started"));
+				return goal;
+			});
 
-			const late = await streams.add(base, `/api/chats/${chatId}/stream`, bearer);
-			expect(turnTypes(await late.drain())).toEqual(["turn-settled", "[DONE]"]);
+			await test.step("the stored record holds the turn, and a late stream sees it settled", async () => {
+				await expect.poll(async () => JSON.stringify((await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json?.messages ?? []), { timeout: 10_000 }).toContain("zz-e2e slow: this reply comes after a short wait.");
+				const record = (await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json;
+				expect(JSON.stringify(record.messages)).toContain(goal);
+				expect(record.turnInFlight).toBeFalsy();
+
+				const late = await streams.add(base, `/api/chats/${chatId}/stream`, bearer);
+				expect(turnTypes(await late.drain())).toEqual(["turn-settled", "[DONE]"]);
+			});
 		} finally {
 			streams.closeAll();
 		}
@@ -204,31 +218,38 @@ describe("client protocol", () => {
 
 	test("a running turn stops when the client aborts it", async ({ app }) => {
 		const base = app.baseUrl;
-		const { bearer } = await pair(base, "zz-e2e abort client");
-		const json = { ...bearer, "content-type": "application/json" };
-		const created = await call(base, "POST", "/api/chats", { headers: json, body: JSON.stringify({ title: "zz-e2e protocol abort" }) });
-		const chatId = created.json.id as string;
+		const { bearer, json, chatId } = await test.step("start a turn whose reply hangs", async () => {
+			const { bearer } = await pair(base, "zz-e2e abort client");
+			const json = { ...bearer, "content-type": "application/json" };
+			const created = await call(base, "POST", "/api/chats", { headers: json, body: JSON.stringify({ title: "zz-e2e protocol abort" }) });
+			const chatId = created.json.id as string;
 
-		await call(base, "POST", "/api/chat", { headers: json, body: JSON.stringify({ chatId, input: { type: "text", text: `zz-e2e hang ${Date.now().toString(36)}` } }) });
+			await call(base, "POST", "/api/chat", { headers: json, body: JSON.stringify({ chatId, input: { type: "text", text: `zz-e2e hang ${Date.now().toString(36)}` } }) });
+			return { bearer, json, chatId };
+		});
 		const streams = new StreamBag();
 		try {
-			const turn = await streams.add(base, `/api/chats/${chatId}/stream`, bearer);
-			expect(turn.status).toBe(200);
-			await expect.poll(async () => (await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json?.turnInFlight, { timeout: 15_000 }).toBeTruthy();
+			await test.step("abort the running turn, and its stream ends", async () => {
+				const turn = await streams.add(base, `/api/chats/${chatId}/stream`, bearer);
+				expect(turn.status).toBe(200);
+				await expect.poll(async () => (await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json?.turnInFlight, { timeout: 15_000 }).toBeTruthy();
 
-			const aborted = await call(base, "POST", "/api/activity/abort", { headers: json, body: JSON.stringify({ kind: "turn", id: chatId }) });
-			expect(aborted.status).toBe(200);
-			expect(aborted.json).toEqual({ ok: true });
+				const aborted = await call(base, "POST", "/api/activity/abort", { headers: json, body: JSON.stringify({ kind: "turn", id: chatId }) });
+				expect(aborted.status).toBe(200);
+				expect(aborted.json).toEqual({ ok: true });
 
-			const ended = await turn.drain();
-			expect(turnTypes(ended).at(-1)).toBe("[DONE]");
-			expect(turnTypes(ended)).toContain("agent_end");
+				const ended = await turn.drain();
+				expect(turnTypes(ended).at(-1)).toBe("[DONE]");
+				expect(turnTypes(ended)).toContain("agent_end");
+			});
 		} finally {
 			streams.closeAll();
 		}
-		await expect.poll(async () => (await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json?.turnInFlight, { timeout: 15_000 }).toBeFalsy();
-		const again = await call(base, "POST", "/api/activity/abort", { headers: json, body: JSON.stringify({ kind: "turn", id: chatId }) });
-		expect(again.status).toBe(409);
-		expect(again.json).toMatchObject({ ok: false, reason: "not_running" });
+		await test.step("the turn settles, and a second abort finds nothing running", async () => {
+			await expect.poll(async () => (await call(base, "GET", `/api/chats/${chatId}`, { headers: bearer })).json?.turnInFlight, { timeout: 15_000 }).toBeFalsy();
+			const again = await call(base, "POST", "/api/activity/abort", { headers: json, body: JSON.stringify({ kind: "turn", id: chatId }) });
+			expect(again.status).toBe(409);
+			expect(again.json).toMatchObject({ ok: false, reason: "not_running" });
+		});
 	});
 });

@@ -45,70 +45,85 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 	const countdown = { phase: "countdown", localVersion: "1.0.0", restartAt: Date.now() + 600_000, machines: [], awaitingPage: false, keyboard: false };
 
 	test("keyboard focus stays in the footer through the pill, the capsule and its details", async ({ app, screen, browser }) => {
-		await app.open("/chat/new");
-		await expect(screen.getByTestId("update-pill")).toBeVisible({ timeout: 60_000 });
-		await expect(screen.getByTestId("update-pill")).toHaveAttribute("data-action", "everything");
-
-		await screen.getByTestId("session-search").click();
-		expect(await focused(browser)).toBe("session-search");
-		await browser.keyboard.type("zz-no-sessions");
-		await browser.keyboard.press("Tab");
-		expect(await focused(browser)).toBe("settings-entry");
-		await browser.keyboard.press("Shift+Tab");
-		expect(await focused(browser)).toBe("session-search");
-		await browser.keyboard.press("Tab");
-		await browser.keyboard.press("Tab");
-		expect(await focused(browser)).toBe("update-pill");
-
-		await toggleSidebar(browser);
-		await expect.poll(() => browser.evaluate(() => !!document.querySelector("aside")?.inert)).toBe(true);
-		await browser.keyboard.press("Space");
-		expect(await calls(browser)).toEqual([]);
-		expect(await focused(browser)).not.toBe("update-pill");
-
-		await toggleSidebar(browser);
-		await expect.poll(() => browser.evaluate(() => !document.querySelector("aside")?.inert)).toBe(true);
-		await tabToFooter(screen, browser);
-		expect(await focused(browser)).toBe("update-pill");
-		await setRun(browser, countdown);
-		await expect.poll(() => focused(browser)).toBe("update-capsule-button");
-
-		await browser.keyboard.press("Enter");
-		await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
-		await expect(screen.getByTestId("update-capsule-details-action")).toHaveText("Later");
-		await toggleSidebar(browser);
-		await expect.poll(() => browser.evaluate(() => !!document.querySelector("aside")?.inert && !document.querySelector('[data-testid="update-capsule-details"]'))).toBe(true);
-		await browser.keyboard.press("Space");
-		expect(await calls(browser)).toEqual([]);
-		expect(await focused(browser)).not.toBe("update-capsule-details-action");
-
-		await toggleSidebar(browser);
-		await expect.poll(() => browser.evaluate(() => !document.querySelector("aside")?.inert)).toBe(true);
-		await setRun(browser, { phase: "servers", localVersion: null, restartAt: null, machines: [{ label: "Server", status: "failed", startedAt: Date.now(), failure: "failed" }], awaitingPage: false, keyboard: false });
-		await expect(screen.getByTestId("update-capsule-action")).toHaveText("Retry");
-		await tabToFooter(screen, browser);
-		await browser.keyboard.press("Enter");
-		await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
-		await browser.evaluate(() => {
-			const w = window as unknown as { leaks: string[] };
-			w.leaks = [];
-			document.body.addEventListener("keydown", (event) => w.leaks.push(event.key));
-			return null;
+		await test.step("open a chat with an update on offer", async () => {
+			await app.open("/chat/new");
+			await expect(screen.getByTestId("update-pill")).toBeVisible({ timeout: 60_000 });
+			await expect(screen.getByTestId("update-pill")).toHaveAttribute("data-action", "everything");
 		});
-		await browser.keyboard.press("Tab");
-		expect(await focused(browser)).toBe("update-capsule-dismiss");
-		await browser.keyboard.press("ArrowDown");
-		expect(await browser.evaluate(() => (window as unknown as { leaks: string[] }).leaks)).toEqual([]);
 
-		await browser.keyboard.press("Escape");
-		await expect.poll(() => focused(browser)).toBe("update-capsule-button");
-		await setRun(browser, { ...countdown, restartAt: Date.now() + 600_000 });
-		await expect(screen.getByTestId("update-capsule-button")).toHaveAttribute("aria-label", /countdown/);
-		await browser.keyboard.press("Enter");
-		await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
-		await browser.keyboard.press("Space");
-		await expect.poll(() => focused(browser)).toBe("update-pill");
-		expect(await calls(browser)).toEqual(["later"]);
+		await test.step("Tab from the session search reaches the pill", async () => {
+			await screen.getByTestId("session-search").click();
+			expect(await focused(browser)).toBe("session-search");
+			await browser.keyboard.type("zz-no-sessions");
+			await browser.keyboard.press("Tab");
+			expect(await focused(browser)).toBe("settings-entry");
+			await browser.keyboard.press("Shift+Tab");
+			expect(await focused(browser)).toBe("session-search");
+			await browser.keyboard.press("Tab");
+			await browser.keyboard.press("Tab");
+			expect(await focused(browser)).toBe("update-pill");
+		});
+
+		await test.step("a collapsed sidebar takes no key on the pill", async () => {
+			await toggleSidebar(browser);
+			await expect.poll(() => browser.evaluate(() => !!document.querySelector("aside")?.inert)).toBe(true);
+			await browser.keyboard.press("Space");
+			expect(await calls(browser)).toEqual([]);
+			expect(await focused(browser)).not.toBe("update-pill");
+		});
+
+		await test.step("a countdown moves focus to the capsule, and Enter to its details", async () => {
+			await toggleSidebar(browser);
+			await expect.poll(() => browser.evaluate(() => !document.querySelector("aside")?.inert)).toBe(true);
+			await tabToFooter(screen, browser);
+			expect(await focused(browser)).toBe("update-pill");
+			await setRun(browser, countdown);
+			await expect.poll(() => focused(browser)).toBe("update-capsule-button");
+
+			await browser.keyboard.press("Enter");
+			await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
+			await expect(screen.getByTestId("update-capsule-details-action")).toHaveText("Later");
+		});
+
+		await test.step("a collapsed sidebar closes the details and takes no key", async () => {
+			await toggleSidebar(browser);
+			await expect.poll(() => browser.evaluate(() => !!document.querySelector("aside")?.inert && !document.querySelector('[data-testid="update-capsule-details"]'))).toBe(true);
+			await browser.keyboard.press("Space");
+			expect(await calls(browser)).toEqual([]);
+			expect(await focused(browser)).not.toBe("update-capsule-details-action");
+		});
+
+		await test.step("a failed run offers Retry, and keys stay in its details", async () => {
+			await toggleSidebar(browser);
+			await expect.poll(() => browser.evaluate(() => !document.querySelector("aside")?.inert)).toBe(true);
+			await setRun(browser, { phase: "servers", localVersion: null, restartAt: null, machines: [{ label: "Server", status: "failed", startedAt: Date.now(), failure: "failed" }], awaitingPage: false, keyboard: false });
+			await expect(screen.getByTestId("update-capsule-action")).toHaveText("Retry");
+			await tabToFooter(screen, browser);
+			await browser.keyboard.press("Enter");
+			await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
+			await browser.evaluate(() => {
+				const w = window as unknown as { leaks: string[] };
+				w.leaks = [];
+				document.body.addEventListener("keydown", (event) => w.leaks.push(event.key));
+				return null;
+			});
+			await browser.keyboard.press("Tab");
+			expect(await focused(browser)).toBe("update-capsule-dismiss");
+			await browser.keyboard.press("ArrowDown");
+			expect(await browser.evaluate(() => (window as unknown as { leaks: string[] }).leaks)).toEqual([]);
+		});
+
+		await test.step("Escape returns to the capsule, and Later returns focus to the pill", async () => {
+			await browser.keyboard.press("Escape");
+			await expect.poll(() => focused(browser)).toBe("update-capsule-button");
+			await setRun(browser, { ...countdown, restartAt: Date.now() + 600_000 });
+			await expect(screen.getByTestId("update-capsule-button")).toHaveAttribute("aria-label", /countdown/);
+			await browser.keyboard.press("Enter");
+			await expect.poll(() => focused(browser)).toBe("update-capsule-details-action");
+			await browser.keyboard.press("Space");
+			await expect.poll(() => focused(browser)).toBe("update-pill");
+			expect(await calls(browser)).toEqual(["later"]);
+		});
 	});
 
 	test("Enter on the question dock after a click on the pill submits the answer, not the pill", async ({ app, screen, browser }) => {
@@ -116,34 +131,44 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 		await expect(screen.getByTestId("update-pill")).toBeVisible({ timeout: 60_000 });
 		const state = await instance(app.baseUrl);
 		const goal = `zz-e2e ${Date.now().toString(36)} why is the sky blue`;
-		const input = screen.getByTestId("composer").getByRole("textbox");
-		await input.fill(goal);
-		await input.press("Enter");
 		const dock = screen.getByTestId("question-dock");
-		await dock.getByRole("radio").first().waitFor({ timeout: 90_000 });
-		await dockAcceptsAnswers(browser);
-		await dock.getByRole("radio", /Blue$/).check();
-		await expect(dock.getByRole("button", "Submit answer")).toBeEnabled();
+		await test.step("start a session and pick an answer in the dock", async () => {
+			const input = screen.getByTestId("composer").getByRole("textbox");
+			await input.fill(goal);
+			await input.press("Enter");
+			await dock.getByRole("radio").first().waitFor({ timeout: 90_000 });
+			await dockAcceptsAnswers(browser);
+			await dock.getByRole("radio", /Blue$/).check();
+			await expect(dock.getByRole("button", "Submit answer")).toBeEnabled();
+		});
 
-		await screen.getByTestId("update-pill").click();
-		await expect.poll(async () => (await calls(browser)).includes("everything")).toBe(true);
-		const before = (await calls(browser)).filter((c) => c === "everything").length;
-		const answered = async () => (await browser.evaluate(() => document.body.innerText.includes("zz-e2e acknowledged your answer")));
-		for (let press = 0; press < 5 && !(await answered()); press++) {
-			expect(await focused(browser), "focus is on the pill").toBe("update-pill");
-			await browser.keyboard.press("Enter");
-			await expect.poll(async () => (await answered()) || (await calls(browser)).filter((c) => c === "everything").length !== before, { timeout: 4000 }).toBe(true).catch(() => {});
-			expect((await calls(browser)).filter((c) => c === "everything").length, "Enter activated the pill").toBe(before);
-		}
+		const before = await test.step("click the pill", async () => {
+			await screen.getByTestId("update-pill").click();
+			await expect.poll(async () => (await calls(browser)).includes("everything")).toBe(true);
+			return (await calls(browser)).filter((c) => c === "everything").length;
+		});
+		await test.step("press Enter until the answer goes in, never on the pill", async () => {
+			const answered = async () => (await browser.evaluate(() => document.body.innerText.includes("zz-e2e acknowledged your answer")));
+			for (let press = 0; press < 5 && !(await answered()); press++) {
+				expect(await focused(browser), "focus is on the pill").toBe("update-pill");
+				await browser.keyboard.press("Enter");
+				await expect.poll(async () => (await answered()) || (await calls(browser)).filter((c) => c === "everything").length !== before, { timeout: 4000 }).toBe(true).catch(() => {});
+				expect((await calls(browser)).filter((c) => c === "everything").length, "Enter activated the pill").toBe(before);
+			}
+		});
 
-		await expect(screen.getByText(/zz-e2e acknowledged your answer/, { visible: true })).toBeVisible({ timeout: 60_000 });
-		await expect(dock).not.toBeVisible();
-		expect((await calls(browser)).filter((c) => c === "everything").length).toBe(before);
-		const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
-		await turnSettled(browser, chatId);
-		await expect.poll(() => JSON.stringify(storedChat(state, chatId)), { timeout: 10_000 }).toContain("acknowledged your answer");
-		const stored = probeResults(state, chatId);
-		expect(stored.toolCallId).toMatch(/^call_/);
-		expect(stored.results).toHaveLength(1);
+		await test.step("the tutor replies and the answer is stored once", async () => {
+			await expect(screen.getByText(/zz-e2e acknowledged your answer/, { visible: true })).toBeVisible({ timeout: 60_000 });
+			await expect(dock).not.toBeVisible();
+			expect((await calls(browser)).filter((c) => c === "everything").length).toBe(before);
+			const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
+			await turnSettled(browser, chatId);
+			await expect.poll(() => JSON.stringify(storedChat(state, chatId)), { timeout: 10_000 }).toContain("acknowledged your answer");
+			const stored = probeResults(state, chatId);
+			expect(stored.toolCallId).toMatch(/^call_/);
+			expect(stored.results).toHaveLength(1);
+			await expect(screen.getByTestId("composer").getByRole("button", "Send")).toBeVisible({ timeout: 30_000 });
+			await expect(dock).not.toBeVisible();
+		});
 	});
 });

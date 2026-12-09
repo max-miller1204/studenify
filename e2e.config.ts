@@ -2,7 +2,6 @@ import type { E2EConfig } from "e2e";
 import { web } from "@e2e-dev/web";
 import { claudeCode, codex } from "@e2e-dev/acp";
 import { github } from "@e2e-dev/github";
-import { chatgpt } from "e2e/oauth/chatgpt";
 import { LAUNCH_ID_ENV, launchIdForConfig, pairingCode } from "./tests/e2e/support/instance.ts";
 
 const launchId = launchIdForConfig();
@@ -30,7 +29,7 @@ export default {
 					executable: "node",
 					args: ["tests/e2e/support/serve.ts", "{port}"],
 					env: { [LAUNCH_ID_ENV]: launchId },
-					inheritEnv: ["LH_E2E_SERVER", "LH_E2E_SCENARIO"],
+					inheritEnv: ["LH_E2E_SERVER", "LH_E2E_SCENARIO", "PATHEXT", "windir"],
 					startupTimeout: 240_000,
 					shutdownTimeout: 20_000,
 					log: ".e2e/logs/app.log",
@@ -39,10 +38,10 @@ export default {
 		},
 	],
 	agents: {
-		default: { executor: claudeCode({ model: "sonnet" }), model: chatgpt("gpt-6-luna"), context },
-		codex: { executor: codex(), model: chatgpt("gpt-6-luna"), context },
-		chatgpt: { model: chatgpt("gpt-6-luna"), context: `${context} ${fakeModel}`, maxSteps: 40, maxModelCalls: 40 },
+		default: { executor: codex(), context },
+		explore: { executor: codex(), context: `${context} ${fakeModel}`, maxSteps: 40, maxModelCalls: 40 },
+		claude: { executor: claudeCode({ model: "sonnet" }), context },
 	},
 	secrets: { "pairing-code": () => pairingCode(launchId) },
-	reporters: ["list", github()],
+	reporters: ["list", "ctrf", github()],
 } satisfies E2EConfig;
