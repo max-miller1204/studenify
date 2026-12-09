@@ -1,3 +1,4 @@
+import "./helpers/fresh-auth-data-dir.ts";
 import "./helpers/auth-data-dir.ts";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

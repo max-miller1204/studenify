@@ -26,7 +26,7 @@ const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 function parseInvariants(markdown: string): Invariant[] {
 	const sections = markdown.split(/^## /m).slice(1);
 	return sections.map((section) => {
-		const [heading = "", ...body] = section.split("\n");
+		const [heading = "", ...body] = section.split(/\r?\n/);
 		const invariant: Invariant = { id: heading.trim(), lists: { npm: [], launcher: [], hand: [] }, problems: [] };
 		const start = body.findIndex((line) => line === "Guarded by:");
 		if (start < 0) {
@@ -87,6 +87,9 @@ function ciTestGlobs(): string[] {
 const TEST_CALLS = new Set(["it", "test", "describe", "suite"]);
 const SKIPPING = new Set(["skip", "todo"]);
 
+const isStaticSkip = (value: ts.Expression) =>
+	value.kind === ts.SyntaxKind.TrueKeyword || (ts.isStringLiteralLike(value) && value.text !== "");
+
 function isSkippedTest(node: ts.Node): boolean {
 	if (!ts.isCallExpression(node)) return false;
 	const callee = node.expression;
@@ -96,7 +99,7 @@ function isSkippedTest(node: ts.Node): boolean {
 	return ts.isIdentifier(callee) && TEST_CALLS.has(callee.text) && node.arguments.some((argument) =>
 		ts.isObjectLiteralExpression(argument) && argument.properties.some((property) =>
 			ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && SKIPPING.has(property.name.text)
-			&& property.initializer.kind !== ts.SyntaxKind.FalseKeyword));
+			&& isStaticSkip(property.initializer)));
 }
 
 const isNumber = (node: ts.Expression) =>
@@ -179,8 +182,18 @@ describe(`the invariants in ${DOC}`, () => {
 	});
 });
 
+describe("the invariants parser", () => {
+	it("reads the doc the same with CRLF line endings", () => {
+		const lf = read(DOC).replace(/\r\n/g, "\n");
+		const crlf = parseInvariants(lf.replace(/\n/g, "\r\n"));
+		assert.deepEqual(crlf.map((invariant) => invariant.id), IDS);
+		assert.deepEqual(crlf.flatMap((invariant) => invariant.problems), []);
+		assert.deepEqual(crlf, parseInvariants(lf));
+	});
+});
+
 describe("the seed check", () => {
-	it("counts only a numeric seed in fc.assert's options, never one in a generator, a string or a skipped test", () => {
+	it("counts only a numeric seed in fc.assert's options, never one in a generator, a string or a statically skipped test", () => {
 		const header = 'import fc from "fast-check";\n';
 		const cases: [string, boolean][] = [
 			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 4601, numRuns: 10 });\n`, true],
@@ -196,6 +209,11 @@ describe("the seed check", () => {
 			[`${header}it("x", { skip: "later" }, () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, false],
 			[`${header}describe("x", { todo: true }, () => { it("y", () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 })); });\n`, false],
 			[`${header}it("x", { skip: false }, () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, true],
+			[`${header}it("x", { skip: \`later\` }, () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, false],
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\nit("x", { skip: "" }, () => fc.assert(fc.property(fc.nat(), () => true)));\n`, false],
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\nit("x", { skip: process.platform === "win32" }, () => fc.assert(fc.property(fc.nat(), () => true)));\n`, false],
+			[`${header}fc.assert(fc.property(fc.nat(), () => true), { seed: 1 });\ndescribe("x", { todo: process.env.CI !== undefined }, () => { it("y", () => fc.assert(fc.property(fc.nat(), () => true))); });\n`, false],
+			[`${header}it("x", { skip: process.platform === "win32" }, () => fc.assert(fc.property(fc.nat(), () => true), { seed: 1 }));\n`, true],
 		];
 		assert.deepEqual(cases.map(([source]) => isSeededPropertySource(source)), cases.map(([, seeded]) => seeded));
 	});
