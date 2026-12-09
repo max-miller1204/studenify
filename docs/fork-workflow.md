@@ -56,13 +56,14 @@ Dependabot keeps npm (the root and every `plugins/*` package) and GitHub Actions
 - **One minor/patch PR per ecosystem** with everything that has a minor or patch update (`npm-minor-patch`, `actions-minor-patch`).
 - **One PR per major**, across all directories (`npm-major`, `actions-major`). A backlog trickles in five open PRs at a time.
 - **A `pi` PR** (npm only) for `@earendil-works/*` (Pi) and `typebox`, kept out of the minor/patch batch.
+- **An `e2e` PR** (npm only) for the e2e test framework (`e2e` and `@e2e-dev/*`), with every update type, majors included, kept out of the minor/patch batch and the per-major PRs. The packages move together, and a bump also means refreshing the checked-in skill `.agents/skills/e2e/`.
 
 Security fixes don't wait for Monday. They arrive as one grouped PR per ecosystem as soon as an advisory needs one.
 
 | PR | How it merges |
 |---|---|
-| Minor/patch batch, or a security PR whose biggest change is minor or patch | The fork bot merges it (squash) once `Check` passes. `.github/workflows/dependabot-merge.yml` runs on `workflow_run` after CI, so it always runs `main`'s copy, and merges the exact commit `Check` passed on with the fork bot App token, so the merge runs CI and the nightly on `main`. The App is a bypass actor of the `main` ruleset, so no review is needed; GitHub auto-merge would wait for one, because it never uses a bypass. |
-| A major, or a security PR that needs a major | Waits for an agent, then goes through the merge gate (`.agents/merge-gate.md`) like any other PR. In the gate, a major of `electron`, `electron-builder` or `electron-updater`, or of a GitHub Action (it changes `.github/`), is Held for the owner. The minor and patch updates the fork bot merges (first row) do not go through the gate. |
+| Minor/patch batch, an `e2e` PR whose updates are all minor or patch, or a security PR whose biggest change is minor or patch | The fork bot merges it (squash) once `Check` passes. `.github/workflows/dependabot-merge.yml` runs on `workflow_run` after CI, so it always runs `main`'s copy, and merges the exact commit `Check` passed on with the fork bot App token, so the merge runs CI and the nightly on `main`. The App is a bypass actor of the `main` ruleset, so no review is needed; GitHub auto-merge would wait for one, because it never uses a bypass. |
+| A major, an `e2e` PR with a major, or a security PR that needs a major | Waits for an agent, then goes through the merge gate (`.agents/merge-gate.md`) like any other PR. In the gate, a major of `electron`, `electron-builder` or `electron-updater`, or of a GitHub Action (it changes `.github/`), is Held for the owner. The minor and patch updates the fork bot merges (first row) do not go through the gate. |
 | `pi`, or any PR touching Pi or typebox | Arrives red by design. The SDK plugins' lockfiles pin Pi and typebox through their generated `.sdk/package.json`. An agent runs `npm install` at the root, then `npm run sdk && npm install` in each SDK plugin, adapts code to Pi's changes, pushes to the Dependabot branch, and then treats it like a major. |
 
 Dependabot reads the SDK plugins through their committed `.sdk/package.json` (only that file is committed; the rest of `.sdk/` stays generated). `Lint` fails when one is missing or differs from what `npm run sdk` writes.

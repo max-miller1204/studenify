@@ -42,6 +42,7 @@ Groups, in order (a dependency joins the first group it matches):
 | Group | Matches | PRs |
 |---|---|---|
 | `pi` | `@earendil-works/*`, `typebox`, all update types | One a week |
+| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together, and a bump also means refreshing the checked-in skill `.agents/skills/e2e/` |
 | `npm-minor-patch` | everything else, `update-types: [minor, patch]` | One a week, across all six directories |
 | `npm-major` | everything else, `update-types: [major]`, `group-by: dependency-name` | One per package, across all directories (TypeScript 7 is one PR, not five) |
 | `npm-security` | `*`, `applies-to: security-updates` | One per ecosystem when an advisory needs a fix |
@@ -82,9 +83,9 @@ Bot PRs get full CI and the required `Check` (CI uses no secrets, so Dependabot'
 
 | PR | Gate |
 |---|---|
-| Weekly minor/patch batch (npm or Actions) | The fork bot merges it (squash) when `Check` is green |
+| Weekly minor/patch batch (npm or Actions), or an `e2e` PR whose updates are all minor or patch | The fork bot merges it (squash) when `Check` is green |
 | Security PR whose highest change is minor or patch | The fork bot merges it (squash) when `Check` is green |
-| Major (one each), or a security PR that needs a major | Agent: review round, `prove-learnharness`, then `gh pr merge <N> --auto --squash`, which merges once the owner approves |
+| Major (one each), an `e2e` PR with a major, or a security PR that needs a major | Agent: review round, `prove-learnharness`, then `gh pr merge <N> --auto --squash`, which merges once the owner approves |
 | `pi` group, or any PR that touches Pi or typebox | Agent finishes it (see "Pi"), then the same as a major |
 
 ### `.github/workflows/dependabot-merge.yml`

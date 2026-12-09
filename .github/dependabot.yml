@@ -1,7 +1,8 @@
 # Dependency updates: weekly grouped minor/patch PRs, one PR per major, Pi and
-# typebox in their own group, security fixes right away (grouped). The fork bot
-# merges minor/patch PRs once `Check` passes (.github/workflows/dependabot-merge.yml);
-# majors and the Pi group wait for an agent. See docs/specs/dependency-updates.md.
+# typebox in their own group, the e2e test packages in theirs, security fixes
+# right away (grouped). The fork bot merges minor/patch PRs once `Check` passes
+# (.github/workflows/dependabot-merge.yml); majors and the Pi group wait for an
+# agent. See docs/specs/dependency-updates.md.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -27,12 +28,21 @@ updates:
         patterns:
           - "@earendil-works/*"
           - "typebox"
+      # The e2e test framework packages move together, and a bump also means
+      # refreshing the checked-in skill (.agents/skills/e2e/), so every update
+      # of them, minor, patch or major, comes in one PR of its own.
+      e2e:
+        patterns:
+          - "e2e"
+          - "@e2e-dev/*"
       npm-minor-patch:
         patterns:
           - "*"
         exclude-patterns:
           - "@earendil-works/*"
           - "typebox"
+          - "e2e"
+          - "@e2e-dev/*"
         update-types:
           - minor
           - patch
@@ -42,6 +52,8 @@ updates:
         exclude-patterns:
           - "@earendil-works/*"
           - "typebox"
+          - "e2e"
+          - "@e2e-dev/*"
         update-types:
           - major
         group-by: dependency-name
