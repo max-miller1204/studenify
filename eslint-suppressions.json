@@ -1,9 +1,4 @@
 {
-  ".github/scripts/e2e-comment.test.cjs": {
-    "studenify/exact-assertions": {
-      "count": 8
-    }
-  },
   ".github/scripts/merge-gate.test.cjs": {
     "studenify/exact-assertions": {
       "count": 4
