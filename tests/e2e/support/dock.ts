@@ -16,12 +16,20 @@ export async function dockAcceptsAnswers(browser: Browser) {
 	}), { timeout: 30_000 }).toBe(true);
 }
 
-export async function answerQuestion(screen: Screen, label: RegExp) {
+export async function answerQuestion(screen: Screen, label: RegExp, answered: () => boolean) {
 	const dock = screen.getByTestId("question-dock");
 	const option = dock.getByRole("radio", label);
 	await option.check();
 	await expect(option).toBeChecked();
-	const closes = (timeout: number) => expect(dock).not.toBeVisible({ timeout }).then(() => true, () => false);
+	const closes = async (timeout: number) => {
+		if (!(await expect(dock).not.toBeVisible({ timeout }).then(() => true, () => false))) return false;
+		let reached = false;
+		await expect.poll(async () => {
+			reached = answered();
+			return reached || (await dock.isVisible());
+		}, { timeout: 30_000, message: "the question dock closed, but the answer never reached the model and the dock did not come back" }).toBe(true);
+		return reached;
+	};
 	for (let press = 1; ; press++) {
 		const clicked = await dock.getByRole("button", "Submit answer").click({ timeout: 5000 }).then(() => true, () => false);
 		if (await closes(clicked ? 8000 : 3000)) return;

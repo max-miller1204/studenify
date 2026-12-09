@@ -44,5 +44,5 @@ export default {
 		chatgpt: { model: chatgpt("gpt-6-luna"), context: `${context} ${fakeModel}`, maxSteps: 40, maxModelCalls: 40 },
 	},
 	secrets: { "pairing-code": () => pairingCode(launchId) },
-	reporters: ["list", github()],
+	reporters: ["list", "ctrf", github()],
 } satisfies E2EConfig;
