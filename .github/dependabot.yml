@@ -1,7 +1,8 @@
 # Dependency updates: weekly grouped minor/patch PRs, one PR per major, Pi and
-# typebox in their own group, security fixes right away (grouped). The fork bot
-# merges minor/patch PRs once `Check` passes (.github/workflows/dependabot-merge.yml);
-# majors and the Pi group wait for an agent. See docs/specs/dependency-updates.md.
+# typebox in their own group, the e2e test packages in theirs, security fixes
+# right away (grouped). The fork bot merges minor/patch PRs once `Check` passes
+# (.github/workflows/dependabot-merge.yml); majors, the Pi group and any e2e
+# update wait for an agent. See docs/specs/dependency-updates.md.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -27,12 +28,28 @@ updates:
         patterns:
           - "@earendil-works/*"
           - "typebox"
+      # The e2e test framework packages move together, so every version
+      # update of them, minor, patch or major, comes in one PR of its own. A
+      # security update of them goes into the grouped npm-security PR instead
+      # (version-update groups never apply to security updates). Whatever its
+      # update type, an agent finishes it: refreshes the checked-in skill
+      # (.agents/skills/e2e/) with `npx e2e upgrade` until
+      # `diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints
+      # nothing, checks the release for breaking 0.x changes (matcher
+      # semantics, say) and runs the e2e suite, then finishes the PR; the
+      # owner merges it under .agents/merge-gate.md.
+      e2e:
+        patterns:
+          - "e2e"
+          - "@e2e-dev/*"
       npm-minor-patch:
         patterns:
           - "*"
         exclude-patterns:
           - "@earendil-works/*"
           - "typebox"
+          - "e2e"
+          - "@e2e-dev/*"
         update-types:
           - minor
           - patch
@@ -42,6 +59,8 @@ updates:
         exclude-patterns:
           - "@earendil-works/*"
           - "typebox"
+          - "e2e"
+          - "@e2e-dev/*"
         update-types:
           - major
         group-by: dependency-name

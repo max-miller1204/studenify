@@ -62,7 +62,7 @@ The same installer and commands work on a Mac. The differences:
 
 Updates are offered on their own, and download and install only when you say so (the T3 Code model; see [the spec](specs/t3-style-updates.md)).
 
-Every update is signed. The nightly signs the update feed with a key only its signing job holds, and your install trusts two keys built into it. Nothing is staged or switched to unless the feed's signature verifies and the archive matches the hash the feed signs ([decision](decisions/0001-signed-self-host-updates.md)). A refused update says why in Settings → General, `lh update` and `lh status`: `Update refused (<reason>): ...`, where the reason is one of:
+Every update is signed. The nightly signs the update feed with a key only its signing job holds, and your install trusts two keys built into it. Nothing is staged or switched to unless the feed's signature verifies and the archive matches the hash the feed signs ([INV-UPDATE-1](invariants.md#inv-update-1)). A refused update says why in Settings → General, `lh update` and `lh status`: `Update refused (<reason>): ...`, where the reason is one of:
 
 | Reason | Meaning |
 | --- | --- |

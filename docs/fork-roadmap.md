@@ -84,7 +84,7 @@ One structural rule carries over to every entry: **the launcher stays a separate
 
 ### 18. Signed releases
 
-Decided in [docs/decisions/0001-signed-self-host-updates.md](decisions/0001-signed-self-host-updates.md): the nightly signs the self-host update feed with an Ed25519 key held only by its `release-signing` job, and installs, `install.sh` included, refuse anything without a valid signature from a trusted key ([INV-UPDATE-1](invariants.md#inv-update-1)).
+Kept as [INV-UPDATE-1](invariants.md#inv-update-1): the nightly signs the self-host update feed with an Ed25519 key held only by its `release-signing` job, and installs, `install.sh` included, refuse anything without a valid signature from a trusted key.
 
 ---
 

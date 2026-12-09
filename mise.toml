@@ -7,7 +7,7 @@ postinstall = "lefthook install"
 # Project commands: `mise run <task> [-- args]`. Arguments after the task
 # name go to the script.
 
-# Signed self-host updates (docs/decisions/0001-signed-self-host-updates.md).
+# Signed self-host updates (docs/invariants.md#inv-update-1).
 [tasks."feed:keys"]
 description = "Make throwaway test keys for the feed fixture and test builds"
 run = "node selfhost/scripts/feed-fixture.ts keys"
