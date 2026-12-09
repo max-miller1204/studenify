@@ -1,5 +1,6 @@
 import { expect, type Screen } from "e2e";
-import type { Browser } from "@e2e-dev/web";
+import { test, type Browser } from "@e2e-dev/web";
+import { probeResults, storedChat, type InstanceState } from "./instance.ts";
 
 export async function turnSettled(browser: Browser, chatId: string) {
 	await expect.poll(() => browser.evaluate(async (id: string) => {
@@ -21,18 +22,40 @@ export async function answerQuestion(screen: Screen, label: RegExp, answered: ()
 	const option = dock.getByRole("radio", label);
 	await option.check();
 	await expect(option).toBeChecked();
-	const closes = async (timeout: number) => {
-		if (!(await expect(dock).not.toBeVisible({ timeout }).then(() => true, () => false))) return false;
-		let reached = false;
-		await expect.poll(async () => {
-			reached = answered();
-			return reached || (await dock.isVisible());
-		}, { timeout: 30_000, message: "the question dock closed, but the answer never reached the model and the dock did not come back" }).toBe(true);
-		return reached;
-	};
-	for (let press = 1; ; press++) {
-		const clicked = await dock.getByRole("button", "Submit answer").click({ timeout: 5000 }).then(() => true, () => false);
-		if (await closes(clicked ? 8000 : 3000)) return;
-		if (press >= 6) throw new Error(`the question dock was still open after ${press} presses of Submit answer`);
+	let presses = 0;
+	let pressAgainAt = 0;
+	let hiddenSince: number | undefined;
+	for (;;) {
+		if (answered()) return;
+		const open = await dock.isVisible();
+		const now = Date.now();
+		if (!open) {
+			hiddenSince ??= now;
+			if (now - hiddenSince > 30_000) throw new Error("the question dock closed, but the answer never reached the model and the dock did not come back");
+		} else {
+			hiddenSince = undefined;
+			if (now >= pressAgainAt) {
+				if (presses >= 6) throw new Error(`the question dock was still open after ${presses} presses of Submit answer`);
+				if (presses > 0) await option.check({ timeout: 5000 }).catch(() => {});
+				if (answered()) return;
+				presses++;
+				const clicked = await dock.getByRole("button", "Submit answer").click({ timeout: 5000 }).then(() => true, () => false);
+				pressAgainAt = Date.now() + (clicked ? 8000 : 3000);
+			}
+		}
+		await new Promise((r) => setTimeout(r, 250));
 	}
+}
+
+export function answerStoredOnce(screen: Screen, browser: Browser, state: InstanceState) {
+	return test.step("the settled session stores the answer once", async () => {
+		const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
+		await turnSettled(browser, chatId);
+		await expect.poll(() => JSON.stringify(storedChat(state, chatId)), { timeout: 10_000 }).toContain("acknowledged your answer");
+		const stored = probeResults(state, chatId);
+		expect(stored.toolCallId).toMatch(/^call_/);
+		expect(stored.results).toHaveLength(1);
+		await expect(screen.getByTestId("composer").getByRole("button", "Send")).toBeVisible({ timeout: 30_000 });
+		await expect(screen.getByTestId("question-dock")).not.toBeVisible();
+	});
 }
