@@ -7,6 +7,6 @@
 - Steps:
   1. Open `/` and press Extract files… (`import-notes`).
   2. Press Folder and pick a folder.
-  3. Read the review dialog.
-  4. Confirm, or Cancel.
-- Done when: the review lists the contents, skipped files and the cost estimate; confirm extracts them
+  3. Read the review dialog (`folder-review-dialog`, "Extract <folder>?").
+  4. Press Extract (`folder-review-confirm`), or Cancel (`folder-review-cancel`).
+- Done when: the review lists the contents, skipped files and the cost estimate; Extract extracts them

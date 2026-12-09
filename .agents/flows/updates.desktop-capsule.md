@@ -5,7 +5,7 @@
 - Reader: browser
 - Code folders: `components/sidebar-update-pill.tsx`, `components/sidebar-update-capsule.tsx`, `components/sidebar-keyboard.ts`, `app/api/updates/`, `src/server/self-update.ts`, `components/update-everything-logic.ts`
 - Steps:
-  1. Press Update everything on the pill.
+  1. Press the pill (`update-pill`), which reads "Update this app and 1 server" (or "Update 1 server"); "Update everything" is only the details popover's accessible name.
   2. Open the capsule's details (`update-capsule-button`).
   3. In the countdown run, while the capsule reads "Restart in <n>s", press Later.
   4. In the failed run, while the capsule reads "<server> failed", press Retry.

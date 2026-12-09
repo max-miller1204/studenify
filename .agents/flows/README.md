@@ -4,6 +4,7 @@ A flow is one thing a learner or a native client does in the app, from a startin
 
 - A flow ID is `<area>.<flow>`: lowercase letters, digits and hyphens on each side of one dot, the area first. An ID is never renamed and never reused for another flow; a removed flow's ID is retired.
 - A PR that adds or changes a user flow adds or updates its entry here, and its line below, in the same PR.
+- "Starts as" uses the words `paired`, `not paired`, `empty` and `with data`, defined once in the skill's [Starting states](../skills/verify-learnharness/SKILL.md#starting-states); a step's targets and the named ones (the composer, a fresh goal, send a fresh goal, a row's menu, close Settings) are in its [Targets](../skills/verify-learnharness/SKILL.md#targets).
 - The [verify-learnharness](../skills/verify-learnharness/SKILL.md) skill drives these flows. Statuses and verdicts live in the flow registry that [AGENTS.md](../../AGENTS.md) names, not here.
 
 ## Pairing and sign-in
