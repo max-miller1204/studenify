@@ -24,6 +24,8 @@ export type InstanceState = {
 export const instanceDir = (port: string) => path.join(os.tmpdir(), "learnharness-e2e", port);
 export const stateFile = (port: string) => path.join(instanceDir(port), "state.json");
 
+export const HOST_ENV_KEYS = ["PATH", "TMPDIR", "TMP", "TEMP", "SystemRoot", "windir", "COMSPEC", "PATHEXT"];
+
 export const LAUNCH_ID_ENV = "LH_E2E_LAUNCH_ID";
 export const LAUNCH_HANDOFF_ENV = "LH_E2E_LAUNCH";
 const LAUNCH_ID = /^[0-9a-f-]{36}$/;

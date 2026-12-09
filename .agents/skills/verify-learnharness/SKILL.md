@@ -445,8 +445,11 @@ does not load there: the verifier reads this file.
 - On Ubuntu 26.04 the `visual` test matches CI's baseline. A thread on an
   older container (Debian 12 and Node 22; `node --version` tells) fails it:
   there, exclude `agent,visual` and say so in the handover.
-- The `agent` tests need a signed-in ACP agent, which the container does not
-  have: they are not driven there.
+- The `agent` tests run on Codex, the default agent in `e2e.config.ts`, which
+  the container has signed in when `~/.codex/auth.json` exists: run them there
+  (`--tag agent`) when the change reaches what they drive. CI is where they
+  never run. Without that file they are not driven, and the handover says so
+  (shims.md).
 
 **The cold sequence**: CI's, plus `--retries 0`, with the `list` reporter
 only (CI adds `junit,markdown`):
@@ -588,9 +591,17 @@ again. The instance folder stays until the next start on that port wipes it.
 
 Follow topic `bug-bash`. Explorers run on Codex: pass `--agent explore`
 (the config's Codex agent with the fake model's notes and `maxSteps: 40,
-maxModelCalls: 40`), or give each posture in the bug-bash config the same
-`codex()` executor. Each explorer is a Codex session on the owner's login, so
-ask before a large fan-out. Here: explore a standalone build
+maxModelCalls: 40`), or give each posture an agents entry of its own in the
+bug-bash config. An entry with an `executor` rejects `system`
+(`INVALID_CONFIG`), so the posture's prompt goes in the executor, not beside
+it as the topic's config shows:
+
+```ts
+skeptic: { ...base.agents.explore, executor: codex({ system: "Distrust every number, date, count and claim on screen; cross-check each against every other place it appears." }) },
+```
+
+Each explorer is a Codex session on the owner's login, so ask before a large
+fan-out. Here: explore a standalone build
 (`LH_E2E_SERVER=standalone`); port `0` already gives each explorer its own
 app, so no `reuseExisting`. Write an untracked `e2e.bugbash.config.ts` that
 spreads `e2e.config.ts` and gives its agents this context: "The local app has no provider key and its model is a

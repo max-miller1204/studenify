@@ -2,7 +2,7 @@ import { beforeEach, describe, test } from "@e2e-dev/web";
 import type { Browser } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 import * as fs from "node:fs";
-import { answerQuestion, turnSettled } from "./support/dock.ts";
+import { answerQuestion, answerStoredOnce } from "./support/dock.ts";
 import { instance, probeResults, sessionRequests, storedChat, type InstanceState } from "./support/instance.ts";
 
 describe("teaching session", { session: "learner" }, () => {
@@ -57,16 +57,7 @@ describe("teaching session", { session: "learner" }, () => {
 			expect(quiz.answers.map((a) => a.label)).toEqual(["Blue"]);
 			expect(quiz.correct).toBe(true);
 		});
-		await test.step("the settled session stores the answer once", async () => {
-			const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
-			await turnSettled(browser, chatId);
-			await expect.poll(() => JSON.stringify(storedChat(state, chatId)), { timeout: 10_000 }).toContain("acknowledged your answer");
-			const stored = probeResults(state, chatId);
-			expect(stored.toolCallId).toMatch(/^call_/);
-			expect(stored.results).toHaveLength(1);
-			await expect(screen.getByTestId("composer").getByRole("button", "Send")).toBeVisible({ timeout: 30_000 });
-			await expect(screen.getByTestId("question-dock")).not.toBeVisible();
-		});
+		await answerStoredOnce(screen, browser, state);
 	});
 
 	test("the session is stored and survives a reload", async ({ screen, browser }) => {

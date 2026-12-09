@@ -2,8 +2,8 @@ import { beforeEach, describe, test } from "@e2e-dev/web";
 import type { Browser } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 import * as fs from "node:fs";
-import { dockAcceptsAnswers, turnSettled } from "./support/dock.ts";
-import { instance, probeResults, storedChat } from "./support/instance.ts";
+import { answerStoredOnce, dockAcceptsAnswers } from "./support/dock.ts";
+import { instance } from "./support/instance.ts";
 
 const pageVersion = (JSON.parse(fs.readFileSync("package.json", "utf8")) as { version: string }).version;
 
@@ -157,18 +157,11 @@ describe("sidebar update pill and capsule", { session: "learner" }, () => {
 			}
 		});
 
-		await test.step("the tutor replies and the answer is stored once", async () => {
+		await test.step("the tutor replies and the pill stays unpressed", async () => {
 			await expect(screen.getByText(/zz-e2e acknowledged your answer/, { visible: true })).toBeVisible({ timeout: 60_000 });
 			await expect(dock).not.toBeVisible();
 			expect((await calls(browser)).filter((c) => c === "everything").length).toBe(before);
-			const chatId = new URL(await browser.url()).pathname.split("/").pop() ?? "";
-			await turnSettled(browser, chatId);
-			await expect.poll(() => JSON.stringify(storedChat(state, chatId)), { timeout: 10_000 }).toContain("acknowledged your answer");
-			const stored = probeResults(state, chatId);
-			expect(stored.toolCallId).toMatch(/^call_/);
-			expect(stored.results).toHaveLength(1);
-			await expect(screen.getByTestId("composer").getByRole("button", "Send")).toBeVisible({ timeout: 30_000 });
-			await expect(dock).not.toBeVisible();
 		});
+		await answerStoredOnce(screen, browser, state);
 	});
 });

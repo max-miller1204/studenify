@@ -6,7 +6,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { issueSession } from "../../../selfhost/src/auth-store.ts";
 import { startFakeModel } from "./fake-model.ts";
-import { instanceDir, LAUNCH_ID_ENV, publishLaunch, stateFile, unpublishLaunch, type InstanceState } from "./instance.ts";
+import { HOST_ENV_KEYS, instanceDir, LAUNCH_ID_ENV, publishLaunch, stateFile, unpublishLaunch, type InstanceState } from "./instance.ts";
+import { killTree, startWatchdog } from "./watchdog.ts";
 
 const port = process.argv[2];
 if (!port || !/^\d+$/.test(port)) {
@@ -52,10 +53,14 @@ if (mode === "standalone") {
 	}
 	server = [process.execPath, entry];
 } else {
-	for (const script of ["plugins:build-core", "plugins:build-authoring"]) {
-		const built = windows
-			? spawnSync(`npm run --silent ${script}`, { cwd: root, stdio: "inherit", shell: true })
-			: spawnSync("npm", ["run", "--silent", script], { cwd: root, stdio: "inherit" });
+	const nodeDir = path.dirname(process.execPath);
+	const npmCli = process.env.npm_execpath ?? [path.join(nodeDir, "node_modules/npm/bin/npm-cli.js"), path.join(nodeDir, "../lib/node_modules/npm/bin/npm-cli.js")].find((file) => fs.existsSync(file));
+	if (!npmCli) {
+		console.error(`serve: no npm-cli.js beside ${process.execPath}, which scripts/build-core-plugins.mjs runs; set npm_execpath to it`);
+		process.exit(1);
+	}
+	for (const script of ["scripts/build-core-plugins.mjs", "scripts/build-plugin-authoring.mjs"]) {
+		const built = spawnSync(process.execPath, [path.join(root, script)], { cwd: root, stdio: "inherit", env: { ...process.env, npm_execpath: npmCli } });
 		if (built.status !== 0) process.exit(built.status ?? 1);
 	}
 	server = [process.execPath, path.join(root, "node_modules/next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", port];
@@ -83,6 +88,10 @@ const isolatedEnv: Record<string, string> = {
 	LH_DATA_DIR: dataDir,
 	LH_AUTH_FILE: authFile,
 	LH_HOME: path.join(dir, "lh-home"),
+	HOME: home,
+	USERPROFILE: home,
+	APPDATA: path.join(home, "AppData", "Roaming"),
+	LOCALAPPDATA: path.join(home, "AppData", "Local"),
 	XDG_CONFIG_HOME: path.join(home, ".config"),
 	CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
 	LH_SELFHOST: "0",
@@ -100,15 +109,11 @@ const isolatedEnv: Record<string, string> = {
 	NODE_OPTIONS: "",
 	CHROME_PATH: "",
 };
-const windowsEnv: Record<string, string> = {};
-if (windows) {
-	for (const key of ["SystemRoot", "windir", "COMSPEC", "PATHEXT", "TEMP", "TMP"]) {
-		const value = process.env[key];
-		if (value !== undefined) windowsEnv[key] = value;
-	}
-	Object.assign(windowsEnv, { USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local") });
-	fs.mkdirSync(windowsEnv.APPDATA!, { recursive: true });
-	fs.mkdirSync(windowsEnv.LOCALAPPDATA!, { recursive: true });
+if (windows) for (const appData of [isolatedEnv.APPDATA!, isolatedEnv.LOCALAPPDATA!]) fs.mkdirSync(appData, { recursive: true });
+const hostEnv: Record<string, string> = {};
+for (const key of HOST_ENV_KEYS) {
+	const value = process.env[key];
+	if (value !== undefined) hostEnv[key] = value;
 }
 
 const app: ChildProcess = spawn(server[0], server.slice(1), {
@@ -117,11 +122,10 @@ const app: ChildProcess = spawn(server[0], server.slice(1), {
 	stdio: ["ignore", "pipe", "pipe"],
 	env: {
 		...blankedEnv,
-		PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-		HOME: home,
-		...windowsEnv,
+		PATH: "/usr/local/bin:/usr/bin:/bin",
+		TMPDIR: os.tmpdir(),
+		...hostEnv,
 		LANG: "C.UTF-8",
-		TMPDIR: process.env.TMPDIR ?? os.tmpdir(),
 		...(mode === "standalone" ? { NODE_ENV: "production" } : {}),
 		HOSTNAME: "127.0.0.1",
 		PORT: port,
@@ -148,20 +152,9 @@ passThrough(app.stderr!, process.stderr);
 
 const appRunning = () => app.exitCode === null && app.signalCode === null;
 function signalApp(pid: number, signal: NodeJS.Signals) {
-	if (!windows) process.kill(-pid, signal);
-	else if (appRunning()) spawnSync("taskkill", ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
+	if (!windows || appRunning()) killTree(pid, signal);
 }
-const watchdog = windows && app.pid ? spawn(process.execPath, ["-e", [
-	"let gone = false;",
-	"process.stdin.on('data', () => { gone = true; });",
-	"process.stdin.on('error', () => {});",
-	"process.stdin.on('close', () => {",
-	"\tif (!gone) require('node:child_process').spawnSync('taskkill', ['/T', '/F', '/PID', process.argv[1]], { stdio: 'ignore', windowsHide: true });",
-	"\tprocess.exit(0);",
-	"});",
-].join("\n"), String(app.pid)], { detached: true, stdio: ["pipe", "ignore", "ignore"], windowsHide: true }) : undefined;
-watchdog?.stdin?.on("error", () => {});
-watchdog?.unref();
+const watchdog = app.pid ? startWatchdog(app.pid) : undefined;
 
 let stopping = false;
 async function stop(code: number) {
@@ -175,7 +168,7 @@ async function stop(code: number) {
 	}
 	if (launchId) unpublishLaunch(launchId);
 	await fake.close();
-	if (watchdog?.stdin && !appRunning()) await new Promise<void>((resolve) => watchdog.stdin!.end("gone", () => resolve()));
+	if (watchdog && !appRunning()) await watchdog.appGone();
 	process.exit(code);
 }
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => void stop(0));
