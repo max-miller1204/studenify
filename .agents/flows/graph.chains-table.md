@@ -8,6 +8,6 @@
   1. Open `/` and press Chains (`open-chain-table`).
   2. Type in its search (`chain-table-search`, "Search nodes").
   3. Sort by Name, Props and Created (`sort-name`, `sort-props`, `sort-created`).
-  4. Expand a source (`role=button[name="Expand source <title>"]`); its button then reads `Collapse source <title>`. While a search is typed, matching sources are already open and their button reads `Collapse source <title>`.
+  4. With the search still typed, press Collapse on a matching source (`role=button[name="Collapse source <title>"]`): its chain rows hide and its button then reads `Expand source <title>`; press Expand (`role=button[name="Expand source <title>"]`) and its chain rows show again.
   5. Press Close chains (`chain-table-close`; a bare "Close" also matches "Close sidebar").
-- Done when: each session is a source with its proposition count; search and sort reorder; Close chains returns to the graph
+- Done when: each session is a source with its proposition count; search and sort reorder; a source's button names what it does (Expand while shut, Collapse while open); Close chains returns to the graph
