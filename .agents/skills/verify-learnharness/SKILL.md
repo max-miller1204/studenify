@@ -167,7 +167,7 @@ failing model) is planned in Setup: none can start after the first Act step.
 - **empty**: the data folder as `tests/e2e/support/serve.ts` leaves it: the
   fake model connected as the custom endpoint and the strong, cheap and vision
   slots set, and no sessions, folders, sources or graph nodes. Home shows
-  "Knowledge graph" and "Start a session to grow your knowledge graph."; the sidebar
+  "Knowledge graph" and "Start your first session to begin learning."; the sidebar
   "No sessions yet.". A folder an earlier flow used still counts as empty
   when no earlier flow made a record of the kind this flow reads; otherwise
   start a fresh instance.
