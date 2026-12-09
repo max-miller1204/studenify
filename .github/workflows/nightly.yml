@@ -192,7 +192,7 @@ jobs:
       # approach), or the plain commit list when that fails. The items go into
       # the release body and into latest.json, where the app reads them. The
       # previous feed's tag and notes count only when its signature verifies
-      # (docs/decisions/0001-signed-self-host-updates.md).
+      # (docs/invariants.md#inv-update-1).
       - name: Previous tag and feed
         id: prev
         run: |
@@ -270,7 +270,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Signs latest.json (docs/decisions/0001-signed-self-host-updates.md). The
+  # Signs latest.json (docs/invariants.md#inv-update-1). The
   # only job that holds FEED_SIGNING_KEY, in the `release-signing` environment
   # (deployments from main only). It checks out nothing, runs no repo or build
   # code and reads no release data: its inputs are this run's archives and feed
