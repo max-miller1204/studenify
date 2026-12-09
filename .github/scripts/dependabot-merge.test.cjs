@@ -292,6 +292,36 @@ test("Pi or typebox keeps its own reason", () => {
 	});
 });
 
+test("a PR updating both typebox and e2e waits, and its reason names both", () => {
+	const both = `chore(deps): bump the npm-security group with 2 updates
+
+Bumps the npm-security group with 2 updates: [typebox](https://example.test/typebox) and [e2e](https://example.test/e2e).
+
+Updates \`typebox\` from 1.3.27 to 1.3.28
+- [Release notes](https://example.test/typebox/releases)
+
+Updates \`e2e\` from 0.26.1 to 0.26.2
+- [Release notes](https://example.test/e2e/releases)
+
+---
+updated-dependencies:
+- dependency-name: typebox
+  dependency-version: 1.3.28
+  dependency-type: direct:production
+  dependency-group: npm-security
+- dependency-name: e2e
+  dependency-version: 0.26.2
+  dependency-type: direct:development
+  dependency-group: npm-security
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>`;
+	assert.deepEqual(decide(input({ commits: [commit(both)] })), {
+		action: "none",
+		reason: "waits for an agent: it touches Pi or typebox (typebox) and e2e (e2e)",
+	});
+});
+
 test("other packages with e2e in the name are not e2e", () => {
 	for (const name of ["e2e-utils", "@foo/e2e", "@e2e-devtools/web", "my-e2e"]) {
 		assert.equal(decide(input({ commits: [commit(message("1.2.0", "1.3.0", name))] })).action, "merge", name);

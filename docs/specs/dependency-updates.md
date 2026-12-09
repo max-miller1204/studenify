@@ -12,7 +12,7 @@ Goal: keep the fork's dependencies current on its own (upstream is mostly inacti
 4. Security updates: right away, outside the weekly batch.
 5. Plugins: commit each SDK plugin's generated `.sdk/package.json`, plus a CI check that it matches the generator (see "Plugins").
 6. Pi and typebox get their own group, and an agent finishes those PRs (see "Pi").
-7. Minor/patch PRs (weekly batches and security PRs) merge when `Check` is green, merged by a workflow using the fork bot App token.
+7. Minor/patch PRs (weekly batches and security PRs) merge when `Check` is green, merged by a workflow using the fork bot App token, except a PR that touches Pi or typebox or updates e2e, which waits for an agent (item 8).
 8. Only majors, the Pi group and e2e updates wait for an agent: one review round plus a `verify-learnharness` run, then the merge gate (`.agents/merge-gate.md`) like any other PR. For an `e2e` PR, whatever its update types (decided 2026-12-09), the agent first refreshes `.agents/skills/e2e/` with `npx e2e upgrade` until `diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints nothing, checks the release for breaking 0.x changes (matcher semantics, say) and runs the e2e suite.
 9. The PR-Agent Docker image stays manual, with a note (Dependabot can't update `docker://` refs).
 10. The two security settings are turned on with `gh api` right after this PR merges, and read back to confirm.
@@ -42,7 +42,7 @@ Groups, in order (a dependency joins the first group it matches):
 | Group | Matches | PRs |
 |---|---|---|
 | `pi` | `@earendil-works/*`, `typebox`, all update types | One a week |
-| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together. A security update of them goes into `npm-security` instead, since version-update groups never apply to security updates. An agent finishes it whatever its update types: refreshes the checked-in skill `.agents/skills/e2e/` with `npx e2e upgrade` (`diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints nothing), checks the release for breaking 0.x changes and runs the e2e suite, then merges it under the merge gate |
+| `e2e` | `e2e`, `@e2e-dev/*`, all update types | One a week. The e2e test framework packages move together. A security update of them goes into `npm-security` instead, since version-update groups never apply to security updates. An agent finishes it whatever its update types: refreshes the checked-in skill `.agents/skills/e2e/` with `npx e2e upgrade` (`diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints nothing), checks the release for breaking 0.x changes and runs the e2e suite, then finishes the PR, and the owner merges it under `.agents/merge-gate.md` |
 | `npm-minor-patch` | everything else, `update-types: [minor, patch]` | One a week, across all six directories |
 | `npm-major` | everything else, `update-types: [major]`, `group-by: dependency-name` | One per package, across all directories (TypeScript 7 is one PR, not five) |
 | `npm-security` | `*`, `applies-to: security-updates` | One per ecosystem when an advisory needs a fix |

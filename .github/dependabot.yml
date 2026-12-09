@@ -36,8 +36,8 @@ updates:
       # (.agents/skills/e2e/) with `npx e2e upgrade` until
       # `diff -r .agents/skills/e2e node_modules/e2e/skills/e2e` prints
       # nothing, checks the release for breaking 0.x changes (matcher
-      # semantics, say) and runs the e2e suite, then merges it under
-      # .agents/merge-gate.md.
+      # semantics, say) and runs the e2e suite, then finishes the PR; the
+      # owner merges it under .agents/merge-gate.md.
       e2e:
         patterns:
           - "e2e"

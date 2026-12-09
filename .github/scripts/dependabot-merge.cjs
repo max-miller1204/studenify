@@ -18,7 +18,8 @@
 // entry changed anywhere in the PR's package.json or lockfiles. An e2e update
 // waits for an agent, who refreshes the checked-in skill (.agents/skills/e2e/)
 // with `npx e2e upgrade`, checks the release for breaking 0.x changes and runs
-// the e2e suite, then merges under .agents/merge-gate.md.
+// the e2e suite, then finishes the PR; the owner merges it under
+// .agents/merge-gate.md.
 // Everything comes from the signed commit and the PR's files, never from the
 // PR title or body, which anyone with write access can edit. The update types
 // follow dependabot/fetch-metadata v3.1.0 (src/dependabot/update_metadata.ts)
