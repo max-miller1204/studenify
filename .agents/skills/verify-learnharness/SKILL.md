@@ -88,7 +88,7 @@ A pairing code signs a browser in, and it is never visible: not in a
 screenshot, a video, a log, setup.log, a command's text, `report.json`, a
 trace, the handover, the Slack thread or an issue. The one exception: by
 hand, the live view shows the field between the fill and Pair (jeb's
-container says why). A code in CI's artifact is a dead one (e2e, below). The
+container says why). A code in a CI artifact is a dead one (e2e, below). The
 "Pairing code" field on `/pair` is a plain text input, not masked (e2e masks
 secure fields only): anything that captures the screen while it holds the
 code captures the code.
@@ -113,9 +113,10 @@ screenshot while it shows. Its evidence is a text read that leaves them out
   with a pairing test or any signed-in test (a test with
   `{ session: "learner" }` runs `auth.setup` first, even selected alone), and
   never post or upload the failure screenshot of `auth.setup` or a pairing
-  test. CI's `e2e-report` artifact uploads all of `.e2e/results`, so it can
-  hold one: that code belonged to a throwaway instance on a CI runner that is
-  gone and signs nothing in, but never re-post the image; link the run.
+  test. CI's `e2e-report-<platform>` artifacts upload all of `.e2e/results`,
+  so they can hold one: that code belonged to a throwaway instance on a CI
+  runner that is gone and signs nothing in, but never re-post the image; link
+  the run.
 - **Live over MCP.** In a plain session, go to `/pair`, call `type_secret`
   with the secret name `pairing-code` into the "Pairing code" field, then tap
   Pair. Or `open_session {test: "tests/e2e/pairing.e2e.ts:<line>"}` with the
@@ -414,20 +415,26 @@ boxes). Baselines sit beside the test in `<file>-snapshots/`, named per OS
 antialiasing differ between machines. A change that alters a drawing on
 purpose updates its baseline in the same commit: run the test with `-u`, look
 at the new image, and if CI then fails on it, take the image CI drew from the
-`e2e-report` artifact (`results/<test>/`) and commit that. Never update a
-baseline to make an unexplained diff pass. A `-darwin.png` baseline does not
-exist: on a Mac, run with `--exclude-tag visual` (or `agent,visual`) or leave
-the missing-baseline failure out of the verdict.
+`e2e-report-linux-x64` artifact (`results/<test>/`) and commit that. Never
+update a baseline to make an unexplained diff pass. Only Linux baselines
+exist, so CI's macOS and Windows legs exclude `visual`: on a Mac, run with
+`--exclude-tag visual` (or `agent,visual`) or leave the missing-baseline
+failure out of the verdict.
 
-CI runs `npx e2e run --exclude-tag agent` on the Linux standalone build
-(`.github/workflows/ci.yml`, job Standalone (linux-x64)). It writes the results
-to the job summary (`@e2e-dev/github`, with no token), uploads
-`.e2e/report.json`, `junit.xml` and `results/` as the `e2e-report` artifact and
-`summary.md` as `e2e-summary-<run attempt>`. The `e2e comment` workflow
-(`.github/workflows/e2e-comment.yml`, run from the default branch after CI, the
-only place with `pull-requests: write`) posts that summary as one PR comment
-under a header built from GitHub's own metadata; it runs no PR code, never fails
-its run, and skips fork, Dependabot and cancelled runs.
+CI runs the suite on the standalone build of each OS
+(`.github/workflows/ci.yml`, jobs Standalone (linux-x64), (mac-arm64) and
+(windows-x64)): `npx e2e run --exclude-tag agent --retries 1` on Linux, with
+`agent,visual` excluded on macOS and Windows. A test that fails and then passes
+on its retry is flaky: its leg stays green, and the PR comment lists it. A test
+that fails twice fails the leg. Each leg writes its results to its job summary
+(`@e2e-dev/github`, with no token), uploads `.e2e/report.json`, `junit.xml`,
+`ctrf.json` and `results/` as the `e2e-report-<platform>` artifact and
+`summary.md` and `ctrf.json` as `e2e-summary-<run attempt>-<platform>`. The
+`e2e comment` workflow (`.github/workflows/e2e-comment.yml`, run from the
+default branch after CI, the only place with `pull-requests: write`) posts one
+PR comment under a header built from GitHub's own metadata: the flaky tests
+from each leg's `ctrf.json`, then each leg's summary. It runs no PR code, never
+fails its run, and skips fork, Dependabot and cancelled runs.
 CI is a backstop, not the proof: it never runs agent steps.
 
 ## jeb's container
@@ -443,14 +450,14 @@ does not load there: the verifier reads this file.
   beside a build. Read memory from the cgroup
   (`/sys/fs/cgroup/memory.current`, `memory.events`): `/usr/bin/time`'s max
   RSS misses the server and Chromium.
-- On Ubuntu 26.04 the `visual` test matches CI's baseline. A thread on an
-  older container (Debian 12 and Node 22; `node --version` tells) fails it:
+- On Ubuntu 26.04 the `visual` test matches CI's Linux baseline. A thread on
+  an older container (Debian 12 and Node 22; `node --version` tells) fails it:
   there, exclude `agent,visual` and say so in the handover.
 - The `agent` tests need a signed-in ACP agent, which the container does not
   have: they are not driven there.
 
-**The cold sequence**: CI's, plus `--retries 0`, with the `list` reporter
-only (CI adds `junit,markdown`):
+**The cold sequence**: CI's Linux one, with `--retries 0` for CI's
+`--retries 1` and the `list` reporter only (CI adds `junit,markdown,ctrf`):
 
 ```bash
 npm ci && npm run plugins:setup && npm run build && node scripts/build-server.mjs \

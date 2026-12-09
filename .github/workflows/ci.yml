@@ -151,16 +151,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # browsers is Playwright's default browser folder on that OS, for the
+        # e2e browser cache. e2e_exclude: tests with agent steps need a
+        # signed-in coding agent, so they run locally only, and the screenshot
+        # tests (visual) run on Linux only, since their baselines are Linux's.
         include:
           # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
           - os: macos-15
             platform: mac-arm64
+            browsers: ~/Library/Caches/ms-playwright
+            e2e_exclude: agent,visual
           - os: windows-2025
             platform: windows-x64
+            browsers: ~\AppData\Local\ms-playwright
+            e2e_exclude: agent,visual
           - os: ubuntu-26.04
             platform: linux-x64
+            browsers: ~/.cache/ms-playwright
+            e2e_exclude: agent
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    # Headroom for e2e's worst case: with one retry, each of the three
+    # failures --max-failures 3 allows can run to the test timeout twice. A
+    # job past its timeout is cancelled before it uploads the report.
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -195,54 +208,65 @@ jobs:
       - run: node scripts/smoke-plan-labels.mjs
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
-      # The e2e suite (tests/e2e/) on the build above, Linux only, with its
-      # screenshot baselines (taken on this runner). Tests with agent steps
-      # need a signed-in coding agent, so they run locally only.
-      # Keyed by the runner image, so a browser cached on one Ubuntu release is
-      # never restored on another.
+      # The e2e suite (tests/e2e/) on the build above, on every OS, without the
+      # tags in matrix.e2e_exclude. Keyed by the runner image, so a browser
+      # cached on one image is never restored on another.
       - name: Restore the e2e browser
-        if: matrix.platform == 'linux-x64'
         uses: actions/cache@v6
         with:
-          path: ~/.cache/ms-playwright
+          path: ${{ matrix.browsers }}
           key: e2e-browsers-v1-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      # --with-deps installs the browser's system libraries, which only Linux
+      # needs.
       - name: Install the e2e browser
-        if: matrix.platform == 'linux-x64'
-        run: npx e2e-web install chromium --with-deps
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            npx e2e-web install chromium --with-deps
+          else
+            npx e2e-web install chromium
+          fi
       # No GITHUB_TOKEN here: this matrix runs PR code and stays read-only. The
       # GitHub reporter then writes the job summary only. The PR comment comes
       # from e2e-comment.yml, which runs from the default branch after this
-      # workflow and reads the e2e-summary artifact below (named by attempt, so a rerun has its own).
+      # workflow and reads each leg's e2e-summary artifact below (named by
+      # attempt, so a rerun has its own). A failed test runs once more: one
+      # that passes on its retry is flaky (the ctrf reporter flags it, and the
+      # PR comment lists it) and keeps the job green; one that fails twice
+      # fails it.
       - name: e2e
-        if: matrix.platform == 'linux-x64'
         env:
           LH_E2E_SERVER: standalone
           E2E_TELEMETRY_DISABLED: "1"
-        run: npx e2e run --exclude-tag agent --max-failures 3 --reporter list,junit,markdown
+          EXCLUDE_TAGS: ${{ matrix.e2e_exclude }}
+        run: npx e2e run --exclude-tag "$EXCLUDE_TAGS" --retries 1 --max-failures 3 --reporter list,junit,markdown,ctrf
       # .e2e/ is a hidden folder, which upload-artifact skips unless told not to.
       - name: Upload the e2e report
-        if: ${{ !cancelled() && matrix.platform == 'linux-x64' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.platform }}
           # The report and each failed test's trace and screenshots; not the
           # app log, which holds the throwaway instance's pairing link.
           path: |
             .e2e/report.json
             .e2e/junit.xml
+            .e2e/ctrf.json
             .e2e/results
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
-      # Only the summary, so the comment workflow downloads no traces or
-      # screenshots. Best effort: a failed upload never fails this job.
+      # Only the summary and the CTRF report (which flags flaky tests), so the
+      # comment workflow downloads no traces or screenshots. Best effort: a
+      # failed upload never fails this job.
       - name: Upload the e2e summary
-        if: ${{ !cancelled() && matrix.platform == 'linux-x64' }}
+        if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-summary-${{ github.run_attempt }}
-          path: .e2e/summary.md
+          name: e2e-summary-${{ github.run_attempt }}-${{ matrix.platform }}
+          path: |
+            .e2e/summary.md
+            .e2e/ctrf.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 1
