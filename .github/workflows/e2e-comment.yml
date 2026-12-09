@@ -1,25 +1,22 @@
 name: e2e comment
 
 # Posts the e2e results of a CI run as one pull request comment, kept current.
+# .github/scripts/e2e-comment.cjs does the work and says how it treats the
+# artifacts.
 #
 # Trusted half: workflow_run always runs the default branch's copy of this
 # file, so a pull request cannot change the steps that hold the write token.
-# It checks out nothing and runs no PR code. What each leg of the CI run
-# uploaded (e2e-summary-<attempt>-<platform>: summary.md from the e2e markdown
-# reporter and ctrf.json from its ctrf reporter) is data. Each is downloaded
-# by its exact name into a folder of its own and read from there only. A
-# summary is cleaned, has its @ defused and is cut to its share of GitHub's
-# size limit; a ctrf.json is size-capped and parsed as JSON, malformed ones
-# are skipped, and only the names of its flaky tests are used, cleaned the
-# same way and quoted as code. All of it goes to `gh` as a file and never into
-# a shell word. A header built from GitHub's own metadata (the commit, the
-# run, its conclusion) comes first, so nothing in a summary can stand in for
-# it. The PR comes from the CI run's own `pull_requests`, which is empty for a
-# fork's PR, so those are skipped (a fork's run has only a read-only token and
-# its results stay in the job summaries); so are Dependabot's runs and
-# cancelled runs. Posting is best effort and never fails this workflow.
-# Because GitHub reads this file from the default branch, a change to it takes
-# effect only after it merges.
+# It checks out only the default branch's .github/scripts and runs no PR code.
+# What each leg of the CI run uploaded (e2e-summary-<attempt>-<platform>:
+# summary.md and ctrf.json) is data: downloaded by its exact name into a
+# folder of its own, read without following links and up to a size cap,
+# cleaned, and passed to `gh` as a file. The PR comes from the CI run's own
+# `pull_requests`, which is empty for a fork's PR, so those are skipped (a
+# fork's run has only a read-only token and its results stay in the job
+# summaries); so are Dependabot's runs and cancelled runs. Posting is best
+# effort and never fails this workflow. Because GitHub reads this file and
+# the script from the default branch, a change to either takes effect only
+# after it merges.
 
 on:
   workflow_run:
@@ -43,36 +40,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      contents: read
       actions: read
       pull-requests: write
     steps:
-      # The attempt is in the names: a rerun keeps the run id and the commit,
-      # and must read its own summaries, not the first attempt's. One download
-      # per CI leg, by its exact name, so the folders are known in advance.
-      - name: Download the linux-x64 summary
-        uses: actions/download-artifact@v8
+      # The default branch's scripts only, never the PR's code (the same as
+      # ci-runner-retry.yml).
+      - uses: actions/checkout@v7
         continue-on-error: true
         with:
-          name: e2e-summary-${{ github.event.workflow_run.run_attempt }}-linux-x64
-          path: ${{ runner.temp }}/e2e-summary/linux-x64
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Download the mac-arm64 summary
-        uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          name: e2e-summary-${{ github.event.workflow_run.run_attempt }}-mac-arm64
-          path: ${{ runner.temp }}/e2e-summary/mac-arm64
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Download the windows-x64 summary
-        uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          name: e2e-summary-${{ github.event.workflow_run.run_attempt }}-windows-x64
-          path: ${{ runner.temp }}/e2e-summary/windows-x64
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      # The script finds the attempt each leg last ran on, downloads that
+      # leg's summary by its exact name, and posts or edits the comment. Best
+      # effort: it only warns, and continue-on-error covers a crash.
       - name: Post the comment
         continue-on-error: true
         env:
@@ -80,159 +62,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          SUMMARY_DIR: ${{ runner.temp }}/e2e-summary
-        run: |
-          # Each step that can fail ends in `|| return 1`: `if ! post` turns errexit off inside it.
-          post() {
-            case "$PR_NUMBER" in ''|*[!0-9]*) echo "no pull request for this run"; return 0 ;; esac
-            # A run for an older commit must not overwrite the newer one's comment.
-            current=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha) || return 1
-            if [ "$current" != "$HEAD_SHA" ]; then echo "the pull request moved on to $current"; return 0; fi
-            marker='<!-- learnharness-e2e-summary -->'
-            body="$RUNNER_TEMP/body.md"
-            short=$(printf '%.7s' "$HEAD_SHA")
-            {
-              echo "$marker"
-              printf '**e2e** for commit `%s`, [CI run](%s) attempt %s, conclusion: %s\n\n' "$short" "$RUN_URL" "$RUN_ATTEMPT" "$RUN_CONCLUSION"
-            } > "$body"
-            # The CI legs, each downloaded into the folder of its name.
-            platforms=(linux-x64 mac-arm64 windows-x64)
-            have=0
-            for platform in "${platforms[@]}"; do
-              summary="$SUMMARY_DIR/$platform/summary.md"
-              if [ -f "$summary" ] && [ ! -L "$summary" ] && [ -s "$summary" ]; then have=1; fi
-            done
-            if [ "$have" = 1 ]; then
-              # The files are data. -I: no environment variable, user site or
-              # current folder reaches Python. The flaky tests come first, from
-              # each leg's ctrf.json, then each leg's summary under its own
-              # heading. A summary drops invalid UTF-8 and control characters,
-              # has its @mentions defused, and only then is cut, on a character
-              # boundary, to its share of GitHub's 65536-character limit. A
-              # fold, code block or HTML comment it leaves open is closed, so
-              # it cannot hide the next leg.
-              python3 -I - "$SUMMARY_DIR" "${platforms[@]}" >> "$body" <<'PY'
-          import json, os, re, stat, sys
-
-          root, platforms = sys.argv[1], sys.argv[2:]
-          SUMMARY_BYTES = 18000
-          CTRF_BYTES = 16 << 20
-          FLAKY_BYTES = 6000
-          NAME_CHARS = 200
-          MAX_CLOSERS = 20
-
-          def read(path, limit):
-              try:
-                  fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-              except OSError:
-                  return None
-              with os.fdopen(fd, "rb") as f:
-                  if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                      return None
-                  return f.read(limit + 1)
-
-          def strip(text):
-              text = text.encode("utf-8", "ignore").decode("utf-8")
-              return "".join(c for c in text if c in "\n\t" or (ord(c) >= 32 and ord(c) != 127))
-
-          def defuse(text):
-              return re.sub("@(?!\u200b)", "@\u200b", text)
-
-          def fit(text, limit):
-              data = text.encode("utf-8")
-              if len(data) <= limit:
-                  return text, False
-              text = data[:limit].decode("utf-8", "ignore")
-              newline = text.rfind("\n")
-              if newline >= len(text) // 2:
-                  text = text[:newline + 1]
-              return defuse(text), True
-
-          def closers(text):
-              tail = []
-              if sum(1 for line in text.split("\n") if re.match(" {0,3}```", line)) % 2:
-                  tail.append("```")
-              if text.rfind("<!--") > text.rfind("-->"):
-                  tail.append("-->")
-              opened = len(re.findall(r"<details\b", text, re.I)) - len(re.findall(r"</details\s*>", text, re.I))
-              tail += ["</details>"] * min(max(opened, 0), MAX_CLOSERS)
-              return tail
-
-          def test_name(text):
-              text = " ".join(strip(text).split())
-              if len(text) > NAME_CHARS:
-                  text = text[:NAME_CHARS] + "..."
-              return defuse(text.replace("`", "'")) or "(no name)"
-
-          flaky, reports = {}, []
-          for platform in platforms:
-              data = read(os.path.join(root, platform, "ctrf.json"), CTRF_BYTES)
-              if data is None or len(data) > CTRF_BYTES:
-                  continue
-              try:
-                  tests = json.loads(data.decode("utf-8", "ignore"))["results"]["tests"]
-              except (ValueError, RecursionError, LookupError, TypeError):
-                  continue
-              if not isinstance(tests, list):
-                  continue
-              reports.append(platform)
-              for test in tests:
-                  if isinstance(test, dict) and test.get("flaky") is True and isinstance(test.get("name"), str):
-                      seen = flaky.setdefault(test_name(test["name"]), [])
-                      if platform not in seen:
-                          seen.append(platform)
-
-          out = []
-          if flaky:
-              out.append("**Flaky tests** (failed, then passed on a retry):")
-              size, shown = 0, 0
-              for name in sorted(flaky):
-                  line = f"- `{name}` on {', '.join(flaky[name])}"
-                  size += len(line.encode("utf-8")) + 1
-                  if size > FLAKY_BYTES:
-                      break
-                  out.append(line)
-                  shown += 1
-              if shown < len(flaky):
-                  out.append(f"- and {len(flaky) - shown} more")
-          elif reports:
-              out.append("No flaky tests.")
-          missing = [platform for platform in platforms if platform not in reports]
-          if missing:
-              if out:
-                  out.append("")
-              out.append(f"No CTRF report from {', '.join(missing)}, so flaky tests there are not listed.")
-
-          for platform in platforms:
-              out += ["", f"## {platform}", ""]
-              data = read(os.path.join(root, platform, "summary.md"), SUMMARY_BYTES * 4)
-              text = defuse(strip(data[:SUMMARY_BYTES * 4].decode("utf-8", "ignore"))) if data else ""
-              if not text.strip():
-                  out.append(f"No e2e summary for {platform}.")
-                  continue
-              text, cut = fit(text, SUMMARY_BYTES)
-              out.append(text.rstrip("\n"))
-              out += closers(text)
-              if cut:
-                  out += ["", f"_Cut to fit one comment; the whole report is in the e2e-report-{platform} artifact._"]
-          sys.stdout.write("\n".join(out) + "\n")
-          PY
-              [ "$?" = 0 ] || return 1
-            else
-              echo "No e2e summary was written for this run." >> "$body"
-            fi
-            gh api --paginate "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
-              --jq '.[] | select(.user.login == "github-actions[bot]") | select(.body | startswith("<!-- learnharness-e2e-summary -->")) | .id' > "$RUNNER_TEMP/ids.txt" || return 1
-            id=$(sed -n 1p "$RUNNER_TEMP/ids.txt")
-            if [ -n "$id" ]; then
-              gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@"$body" > /dev/null || return 1
-            elif [ "$have" = 1 ]; then
-              gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/comments" -F body=@"$body" > /dev/null || return 1
-            fi
-          }
-          # Best effort: a read-only token or an API error is reported, never a failed run.
-          if ! (post); then echo "::warning::the e2e comment was not posted"; fi
-          exit 0
+        run: node .github/scripts/e2e-comment.cjs

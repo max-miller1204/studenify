@@ -120,9 +120,9 @@ act.mjs by hand has no mask, e2e's `app.screenshot(label)` takes no mask
 option and masks secure fields only, and `--video` masks nothing. The one
 case where an unmasked capture can exist is the e2e runner's own: its
 automatic screenshot (and a `--video` recording) of a pairing attempt that
-fails after the fill, and CI's `e2e-report` artifact, which uploads
-`.e2e/results`. Such a capture holds only a dead code from a throwaway
-instance, and is never posted, uploaded, re-shared or used for the Atlas.
+fails after the fill, and CI's `e2e-report-<run attempt>-<platform>`
+artifacts, which upload `.e2e/results`. Such a capture holds only a dead
+code from a throwaway instance, and is never posted, uploaded, re-shared or used for the Atlas.
 The pairing screen is still shot, its code box masked, where a masked
 capture is available.
 
@@ -136,10 +136,10 @@ capture is available.
   with a pairing test or any signed-in test (a test with
   `{ session: "learner" }` runs `auth.setup` first, even selected alone), and
   never post or upload the failure screenshot of `auth.setup` or a pairing
-  test. CI's `e2e-report-<platform>` artifacts upload all of `.e2e/results`,
-  so they can hold one: that code belonged to a throwaway instance on a CI
-  runner that is gone and signs nothing in, but never re-post the image; link
-  the run.
+  test. CI's `e2e-report-<run attempt>-<platform>` artifacts upload all of
+  `.e2e/results`, so they can hold one: that code belonged to a throwaway
+  instance on a CI runner that is gone and signs nothing in, but never re-post
+  the image; link the run.
 - **Live over MCP.** In a plain session, go to `/pair`, call `type_secret`
   with the secret name `pairing-code` into the "Pairing code" field, then tap
   Pair. Or `open_session {test: "tests/e2e/pairing.e2e.ts:<line>"}` with the
@@ -437,7 +437,7 @@ boxes). Baselines sit beside the test in `<file>-snapshots/`, named per OS
 antialiasing differ between machines. A change that alters a drawing on
 purpose updates its baseline in the same commit: run the test with `-u`, look
 at the new image, and if CI then fails on it, take the image CI drew from the
-`e2e-report-linux-x64` artifact (`results/<test>/`) and commit that. Never
+`e2e-report-<run attempt>-linux-x64` artifact (`results/<test>/`) and commit that. Never
 update a baseline to make an unexplained diff pass. Only Linux baselines
 exist, so CI's macOS and Windows legs exclude `visual`: on a Mac, run with
 `--exclude-tag visual` (or `agent,visual`) or leave the missing-baseline
@@ -450,12 +450,14 @@ CI runs the suite on the standalone build of each OS
 on its retry is flaky: its leg stays green, and the PR comment lists it. A test
 that fails twice fails the leg. Each leg writes its results to its job summary
 (`@e2e-dev/github`, with no token), uploads `.e2e/report.json`, `junit.xml`,
-`ctrf.json` and `results/` as the `e2e-report-<platform>` artifact and
+`ctrf.json` and `results/` as the `e2e-report-<run attempt>-<platform>` artifact and
 `summary.md` and `ctrf.json` as `e2e-summary-<run attempt>-<platform>`. The
 `e2e comment` workflow (`.github/workflows/e2e-comment.yml`, run from the
 default branch after CI, the only place with `pull-requests: write`) posts one
 PR comment under a header built from GitHub's own metadata: the flaky tests
-from each leg's `ctrf.json`, then each leg's summary. It runs no PR code, never
+from each leg's `ctrf.json`, then each leg's summary, each from the attempt
+that leg last ran on (after a re-run of failed jobs, the legs that passed
+keep their earlier attempt's). It runs no PR code, never
 fails its run, and skips fork, Dependabot and cancelled runs.
 CI is a backstop, not the proof: it never runs agent steps.
 
