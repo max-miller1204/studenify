@@ -6,7 +6,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { issueSession } from "../../../selfhost/src/auth-store.ts";
 import { startFakeModel } from "./fake-model.ts";
-import { instanceDir, LAUNCH_ID_ENV, publishLaunch, stateFile, unpublishLaunch, type InstanceState } from "./instance.ts";
+import { HOST_ENV_KEYS, instanceDir, LAUNCH_ID_ENV, publishLaunch, stateFile, unpublishLaunch, type InstanceState } from "./instance.ts";
+import { killTree, startWatchdog } from "./watchdog.ts";
 
 const port = process.argv[2];
 if (!port || !/^\d+$/.test(port)) {
@@ -14,6 +15,7 @@ if (!port || !/^\d+$/.test(port)) {
 	process.exit(2);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const windows = process.platform === "win32";
 const mode = process.env.LH_E2E_SERVER === "standalone" ? "standalone" : "dev";
 const scenario = path.resolve(root, process.env.LH_E2E_SCENARIO ?? "tests/e2e/support/scenarios/teach.json");
 const launchId = process.env[LAUNCH_ID_ENV];
@@ -52,7 +54,7 @@ if (mode === "standalone") {
 	server = [process.execPath, entry];
 } else {
 	for (const script of ["plugins:build-core", "plugins:build-authoring"]) {
-		const built = spawnSync("npm", ["run", "--silent", script], { cwd: root, stdio: "inherit" });
+		const built = spawnSync("npm", ["run", "--silent", script], { cwd: root, stdio: "inherit", shell: windows });
 		if (built.status !== 0) process.exit(built.status ?? 1);
 	}
 	server = [process.execPath, path.join(root, "node_modules/next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", port];
@@ -80,6 +82,10 @@ const isolatedEnv: Record<string, string> = {
 	LH_DATA_DIR: dataDir,
 	LH_AUTH_FILE: authFile,
 	LH_HOME: path.join(dir, "lh-home"),
+	HOME: home,
+	USERPROFILE: home,
+	APPDATA: path.join(home, "AppData", "Roaming"),
+	LOCALAPPDATA: path.join(home, "AppData", "Local"),
 	XDG_CONFIG_HOME: path.join(home, ".config"),
 	CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
 	LH_SELFHOST: "0",
@@ -97,17 +103,23 @@ const isolatedEnv: Record<string, string> = {
 	NODE_OPTIONS: "",
 	CHROME_PATH: "",
 };
+if (windows) for (const appData of [isolatedEnv.APPDATA!, isolatedEnv.LOCALAPPDATA!]) fs.mkdirSync(appData, { recursive: true });
+const hostEnv: Record<string, string> = {};
+for (const key of HOST_ENV_KEYS) {
+	const value = process.env[key];
+	if (value !== undefined) hostEnv[key] = value;
+}
 
 const app: ChildProcess = spawn(server[0], server.slice(1), {
 	cwd: mode === "standalone" ? path.join(root, ".next/standalone") : root,
-	detached: true,
+	detached: !windows,
 	stdio: ["ignore", "pipe", "pipe"],
 	env: {
 		...blankedEnv,
-		PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
-		HOME: home,
+		PATH: "/usr/local/bin:/usr/bin:/bin",
+		TMPDIR: os.tmpdir(),
+		...hostEnv,
 		LANG: "C.UTF-8",
-		TMPDIR: process.env.TMPDIR ?? os.tmpdir(),
 		...(mode === "standalone" ? { NODE_ENV: "production" } : {}),
 		HOSTNAME: "127.0.0.1",
 		PORT: port,
@@ -132,18 +144,25 @@ function passThrough(from: NodeJS.ReadableStream, to: NodeJS.WritableStream) {
 passThrough(app.stdout!, process.stdout);
 passThrough(app.stderr!, process.stderr);
 
+const appRunning = () => app.exitCode === null && app.signalCode === null;
+function signalApp(pid: number, signal: NodeJS.Signals) {
+	if (!windows || appRunning()) killTree(pid, signal);
+}
+const watchdog = app.pid ? startWatchdog(app.pid) : undefined;
+
 let stopping = false;
 async function stop(code: number) {
 	if (stopping) return;
 	stopping = true;
 	if (app.pid && app.exitCode === null) {
-		try { process.kill(-app.pid, "SIGTERM"); } catch { }
+		try { signalApp(app.pid, "SIGTERM"); } catch { }
 		const deadline = Date.now() + 10_000;
 		while (app.exitCode === null && app.signalCode === null && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
-		try { process.kill(-app.pid, "SIGKILL"); } catch { }
+		try { signalApp(app.pid, "SIGKILL"); } catch { }
 	}
 	if (launchId) unpublishLaunch(launchId);
 	await fake.close();
+	if (watchdog && !appRunning()) await watchdog.appGone();
 	process.exit(code);
 }
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => void stop(0));
