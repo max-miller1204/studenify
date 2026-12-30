@@ -66,29 +66,33 @@ function getChat(id: string): ChatRecord | null {
 	return parsed as ChatRecord;
 }
 
+function summarizeChat(id: string): ChatSummary | null {
+	try {
+		const record = getChat(id);
+		if (!record) return null;
+		if (typeof record.updatedAt !== "string") throw new Error("updatedAt is not text");
+		const { messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary } = record;
+		return {
+			...summary,
+			kind: summary.kind ?? "teach",
+			messageCount: messages.length,
+			phase: phaseAt3Lh(messages),
+			pendingQuestion: danglingQuestionOf(messages) !== null,
+			pendingProblem: activeProblemOf(messages) !== null,
+		};
+	} catch (err) {
+		console.error(`[chat ${id}] summary projection failed:`, err);
+		return null;
+	}
+}
+
 function listChats(): ChatSummary[] {
 	try {
 		fs.mkdirSync(PATHS.chats, { recursive: true });
 		return fs
 			.readdirSync(/* turbopackIgnore: true */ PATHS.chats)
 			.filter((f) => f.endsWith(".json"))
-			.map((f) => getChat(f.slice(0, -5)))
-			.filter((r): r is ChatRecord => r !== null)
-			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary }) => {
-				try {
-					return {
-						...summary,
-						kind: summary.kind ?? "teach",
-						messageCount: messages.length,
-						phase: phaseAt3Lh(messages),
-						pendingQuestion: danglingQuestionOf(messages) !== null,
-						pendingProblem: activeProblemOf(messages) !== null,
-					};
-				} catch (err) {
-					console.error(`[chat ${summary.id}] summary projection failed:`, err);
-					return null;
-				}
-			})
+			.map((f) => summarizeChat(f.slice(0, -5)))
 			.filter((s) => s !== null)
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	} catch {

@@ -32,3 +32,14 @@ for (const content of ["null", '"x"', "42", "true", "[]", '{"id":"chat_bad","mes
 		assert.deepEqual(fs.readdirSync(CHATS).sort(), [...goodIds, BAD_ID].map((id) => `${id}.json`).sort(), "no chat file is moved, added or deleted");
 	});
 }
+
+for (const content of ['{"messages":[]}', '{"messages":[],"updatedAt":null}', '{"messages":[],"updatedAt":5}', "{}", '{"messages":null,"updatedAt":"2026-01-01T00:00:00.000Z"}']) {
+	test(`a chat file holding ${content} is left out of the list and logged`, (t) => {
+		const log = t.mock.method(console, "error", () => {});
+		fs.writeFileSync(BAD_FILE, content, "utf-8");
+
+		assert.deepEqual(chatStore.listChats().map((chat) => chat.id).sort(), goodIds, "every other chat is still listed");
+		assert.deepEqual(log.mock.calls.map((call) => call.arguments[0]), ["[chat chat_bad] summary projection failed:"], "the log names the file left out");
+		assert.equal(fs.readFileSync(BAD_FILE, "utf-8"), content, "the bad file is left as it was");
+	});
+}
