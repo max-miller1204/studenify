@@ -54,6 +54,10 @@ function getChat(id: string): ChatRecord | null {
 	} catch {
 		return null;
 	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		console.error(`[chat ${id}] file does not hold a chat record; refusing to read it`);
+		return null;
+	}
 	const v = (parsed as { version?: unknown }).version;
 	if (typeof v === "number" && v > CURRENT_CHAT_VERSION) {
 		console.error(`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`);
